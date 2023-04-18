@@ -15,6 +15,12 @@ if __name__ == '__main__':
         project_urls={
             "Bug Tracker": "https://github.com/DIAGNijmegen/dicomselect"
         },
-        license='Apache License, Version 2.0',
-        packages=setuptools.find_packages('dicomselect', exclude=['tests'])
+        license='MIT License',
+        packages=setuptools.find_packages('./dicomselect'),
+        install_requires=[
+            'pandas',
+            'pydicom',
+            'SimpleITK',
+            'tqdm'
+        ]
     )

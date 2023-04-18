@@ -1,5 +1,6 @@
 from pathlib import Path
 from datetime import datetime
+from typing import List
 
 import pydicom
 import SimpleITK as sitk
@@ -85,7 +86,8 @@ dcm_tags = {  # Attributes
 
 class Dossier:
     def __init__(self, input_dir: Path, dcm_dir: Path, dcms: list):
-        self.dcm_dir = dcm_dir
+        self.dcm_dir = Path(dcm_dir)
+        self.files = None
         self.sample = dcms[-1]
         self.sample_path = str(input_dir / dcm_dir / self.sample)
         self.dcms = dcms
