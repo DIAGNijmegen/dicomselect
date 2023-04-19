@@ -1,85 +1,137 @@
-import sqlite3, os
+import io
+import os
+import sqlite3
+import tempfile
+import zipfile
 from concurrent.futures import ThreadPoolExecutor, as_completed
+from datetime import datetime
 from pathlib import Path
-from typing import Union, List, Dict
+from typing import Union, List, Dict, Callable
 
-from tqdm import tqdm
+import SimpleITK as sitk
 import pandas as pd
+import pydicom
+from tqdm import tqdm
 
 PathLike = Union[str, bytes, os.PathLike]
 
 
-def _create_row(relative_path: Path, filenames: List[str], prefer_zip: bool):
-    columns = dict()
+class Database:
+    def __init__(self, db_path: PathLike):
+        self._db_path = Path(db_path).resolve()
+        self._warnings = []
+        self._errors = []
+        self._dcm_tags = dcm_tags
 
-    path = relative_path
-    dcms, zip = [], []
-    for file in filenames:
-        if file.endswith('.dcm'):
-            dcms.append(file)
-        elif file.endswith('.zip'):
-            zip.append(file)
+    @staticmethod
+    def get_pydicom_value(data: pydicom.dataset.FileDataset, key: str):
+        key = '0x' + key.replace('|', '')
+        if key in data:
+            result = data[key]
+            return result.value if not result.is_empty else None
+        return None
 
+    def _get_columns(self, get_func: Callable[[str], str], **init_headers):
+        headers = init_headers
+        for key, header in self._dcm_tags.items():
+            try:
+                header = header.replace(' ', '_').strip()
+                val = get_func(key)
+                try:
+                    if 'Date' in header:
+                        val = datetime(int(val[:4]), int(val[4:6]), int(val[6:]))
+                    # if 'Time' in header:
+                    #     return f'{val[0:2]}:{val[2:4]}:{val[4:6]}.{int(val[7:])}'
+                finally:
+                    val = val.strip()
+                headers[header] = val
+            except:
+                headers[header] = ''
 
+        return headers
 
-def create_database(input_dir: PathLike, output_db: PathLike, max_workers: int = 4, prefer_zip: bool = True, **additional_tags: Dict[str, str]):
-    try:
-        all_tags = dcm_tags | additional_tags
+    def _create_row(self, relative_path: Path, filenames: List[str]) -> Dict[str, str]:
+        try:
+            dcms = []
+            zip = None
+            for file in filenames:
+                if file.endswith('.dcm'):
+                    dcms.append(file)
+                elif file == 'dicom.zip':
+                    zip = file
 
-        input_dir, output_db = Path(input_dir), Path(output_db)
-        assert input_dir.is_dir(), NotADirectoryError(f'{input_dir} is not a directory')
-        assert not output_db.is_dir(), IsADirectoryError(f'{output_db} is a directory')
+            if len(dcms) == 0 and not zip:
+                return dict()
 
-        sqlite3.connect(output_db).close()
+            with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as temp_dir:
+                if zip:
+                    with zipfile.ZipFile(relative_path / zip, 'r') as z:
+                        dcms = z.namelist()
+                        dcm_path = z.extract(dcms[-1], temp_dir)
+                else:
+                    dcm_path = relative_path / dcms[-1]
 
-        print(f"Creating database from DICOMs in {input_dir} and its subdirectories")
+                columns = {'SeriesLength': str(len(dcms)), 'Path': str(relative_path)}
+
+                try:
+                    data = pydicom.dcmread(dcm_path)
+                    get_metadata = lambda key: self.get_pydicom_value(data, key)
+                except:
+                    try:
+                        ifr = sitk.ImageFileReader()
+                        ifr.LoadPrivateTagsOn()
+                        ifr.SetFileName(dcm_path)
+                        ifr.ReadImageInformation()
+                        get_metadata = lambda key: ifr.GetMetaData(key)
+                    except Exception as e:
+                        self._errors.append(f'Skipped: {relative_path}\n\t{str(e)}')
+
+                    columns = self._get_columns(get_metadata, **columns)
+        except Exception as e:
+            self._errors.append(f'Unexpected: {relative_path}\n\t{str(e)}')
+            return dict()
+        else:
+            return columns
+
+    def _thread_execute_dir(self, subdir: Path):
+        r = []
+        for dirpath, dirnames, filenames in os.walk(subdir, onerror=lambda err: self._errors.append(err)):
+            row = self._create_row(Path(dirpath).relative_to(subdir.parent), filenames)
+            if row:
+                r.append(row)
+        return r
+
+    def create(self, data_dir: PathLike, max_workers: int = 4, **additional_tags: Dict[str, str]):
+        self._warnings, self._errors = [], []
+        self._dcm_tags = dcm_tags | additional_tags
+
+        data_dir = Path(data_dir).resolve()
+        os.chdir(data_dir)
+
+        print(f"Creating database from DICOMs in {data_dir} and its subdirectories")
 
         rows = []
-        dirs = os.listdir(input_dir)
-        errors: List[Exception] = []
-
-        def walk_input(dir: Path):
-            r = []
-            for dirpath, dirnames, filenames in os.walk(input_dir / dir, onerror=lambda err: errors.append(err)):
-                r.append(_create_row(Path(dirpath).relative_to(input_dir), filenames, prefer_zip))
-            return r
+        dirs = [Path(str(dir)).resolve() for dir in os.listdir(data_dir)]
 
         with tqdm(total=len(dirs)) as progress:
             with ThreadPoolExecutor(max_workers=max_workers) as executor:
-                futures = {executor.submit(walk_input, dir): dir for dir in dirs}
+                futures = {executor.submit(self._thread_execute_dir, dir): dir for dir in dirs}
                 for future in as_completed(futures):
-                    exc = future.exception()
-                    if not exc:
-                        rows.append(future.result())
-                    else:
-                        errors.append(exc)
+                    try:
+                        rows.extend(future.result())
+                    except:
+                        self._errors.append(future.exception())
                     progress.update(1)
 
-        # print(f"Creating database from {len(dossiers)} DICOM directories")
+        df_rows = pd.DataFrame.from_dict(rows, orient='columns')
+        df_meta = pd.DataFrame({'Input': str(data_dir)}, index=[0])
 
-        rows = []
-
-        def process_dossier(dossier):
-            headers = dossier.headers
-            if headers:
-                rows.append(dossier.headers)
-
-        with ThreadPoolExecutor(max_workers=max_workers) as executor:
-            list(tqdm(executor.map(process_dossier, dossiers), total=len(dossiers)))
-
-        print(f"Writing {len(rows)} rows to SQL database: {output_db}")
-
-        df_dossiers = pd.DataFrame.from_dict(rows, orient='columns')
-        df_inputpath = pd.DataFrame({'Input': str(input_dir)}, index=[0])
-
-        conn = sqlite3.connect(output_db, timeout=60)
+        conn = sqlite3.connect(self._db_path, timeout=60)
         with conn:
-            df_inputpath.to_sql(name=TABLE_PATH, con=conn, if_exists='replace')
-            df_dossiers.to_sql(name=TABLE_DOSSIERS, con=conn, if_exists='replace')
+            df_rows.to_sql(name='DATA', con=conn, if_exists='replace')
+            df_meta.to_sql(name='META', con=conn, if_exists='replace')
 
-        print(f"Database created at {output_db}")
-    except Exception as e:
-        print(f'Error: {str(e)}')
+        print(f"Database created at {self._db_path}")
 
 
 dcm_tags = {  # Attributes

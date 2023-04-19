@@ -1,5 +1,6 @@
-from dicomselect.database import create_database
+from dicomselect.database import Database
 
 
 def test_create():
-    create_database('./input/input_dir', './output/test.db')
+    db = Database('./output/test.db')
+    db.create('./input/input_dir')
