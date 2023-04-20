@@ -1,15 +1,13 @@
 import os
 import sqlite3
-import tempfile
-import zipfile
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from os import PathLike
 from pathlib import Path
-from typing import Callable, Dict, List
+from typing import Callable, Dict
 
 import pandas as pd
 import pydicom
-import SimpleITK as sitk
+from picai_prep.dcm2mha import DICOMImageReader
 from pyparsing import Optional
 from tqdm import tqdm
 
@@ -23,7 +21,7 @@ class DatabaseBuilder:
         self._errors = []
 
     def create(self, data_dir: PathLike, max_workers: int = 4, additional_dicom_tags: Optional[Dict[str, str]] = None):
-        """Build a database from DICOMs in data_dir and its subdirectories."""
+        """Build a database from DICOMs in subdirectories of data_dir."""
         self._errors = []
         if additional_dicom_tags is not None:
             self._dcm_tags |= additional_dicom_tags
@@ -32,13 +30,13 @@ class DatabaseBuilder:
         curr_dir = os.getcwd()
         os.chdir(data_dir)  # is this necessary?
 
-        print(f"Creating database from DICOMs in {data_dir} and its subdirectories")
+        print(f"Creating database from DICOMs subdirectories of {data_dir}. Collecting all subdirectories...")
 
         rows = []
-        dirs = list(data_dir.glob('*'))
+        subdirectories = list(data_dir.glob('**'))
 
-        with tqdm(total=len(dirs)) as pbar, ThreadPoolExecutor(max_workers=max_workers) as pool:
-            futures = {pool.submit(self._thread_execute_dir, path): path for path in dirs}
+        with tqdm(total=len(subdirectories)) as pbar, ThreadPoolExecutor(max_workers=max_workers) as pool:
+            futures = {pool.submit(self._thread_execute_dir, path): path for path in subdirectories}
             for future in as_completed(futures):
                 try:
                     rows.extend(future.result())
@@ -87,55 +85,12 @@ class DatabaseBuilder:
 
         return columns
 
-    def _create_row(self, relative_path: Path, filenames: List[str]) -> Dict[str, str]:
+    def _create_row(self, path: Path) -> Dict[str, str]:
         try:
-            dcms = []
-            zip = ''
-            for file in filenames:
-                if file.endswith('.dcm'):
-                    dcms.append(file)
-                elif file == 'dicom.zip':
-                    zip = file
-
-            if len(dcms) == 0 and not zip:
-                return dict()
-
-            with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as temp_dir:
-                if zip:
-                    with zipfile.ZipFile(relative_path / zip, 'r', allowZip64=True) as z:
-                        dcms = z.namelist()
-                        dcm_path = z.extract(dcms[-1], temp_dir)
-                else:
-                    dcm_path = relative_path / dcms[-1]
-
-                columns: Dict[str, str] = {'SeriesLength': str(len(dcms)), 'Path': str(relative_path)}
-
-                try:
-                    ifr = sitk.ImageFileReader()
-                    ifr.LoadPrivateTagsOn()
-                    ifr.SetFileName(dcm_path)
-                    ifr.ReadImageInformation()
-                    get_metadata = lambda key: ifr.GetMetaData(key)
-                    columns['Shape'] = str(ifr.GetSize())
-                except:
-                    try:
-                        data = pydicom.dcmread(dcm_path)
-                        get_metadata = lambda key: self.get_pydicom_value(data, key)
-                        columns['Shape'] = str(data.pixel_array.shape)
-                    except Exception as e:
-                        self._errors.append(f'Skipped: {relative_path}\n\t{str(e)}')
-
-                columns.update(self._get_metadata(get_metadata))
+            reader = DICOMImageReader(path)
+            metadata = reader.metadata
+            metadata["Path"] = str(path)
+            return metadata
         except Exception as e:
-            self._errors.append(f'Unexpected: {relative_path}\n\t{str(e)}')
+            self._errors.append(f'Unexpected: {path}\n\t{str(e)}')
             return dict()
-        else:
-            return columns
-
-    def _thread_execute_dir(self, subdir: Path):
-        r = []
-        for dirpath, dirnames, filenames in os.walk(subdir, onerror=lambda err: self._errors.append(err)):
-            row = self._create_row(Path(dirpath).relative_to(subdir.parent), filenames)
-            if row:
-                r.append(row)
-        return r
