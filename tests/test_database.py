@@ -1,6 +1,6 @@
-from dicomselect.database import DatabaseBuilder
+from dicomselect.database import Database
 
 
 def test_create():
-    db = DatabaseBuilder('./output/test.db')
+    db = Database('./output/test.db')
     db.create('./input/input_dir', max_workers=4)

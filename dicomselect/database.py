@@ -11,13 +11,23 @@ import pandas as pd
 from tqdm import tqdm
 
 from dicomselect.reader import DICOMImageReader
+from dicomselect.select1 import Select
 
 
-class DatabaseBuilder:
+class Database:
     def __init__(self, db_path: PathLike):
         self._db_path = Path(db_path).absolute()
         self._dcm_tags = dict()
         self._errors = []
+
+    def __enter__(self):
+        self._cursor = sqlite3.connect(self._db_path)
+        self._cursor.execute('CREATE TABLE FILTER (id INTEGER PRIMARY KEY, filtered BOOL DEFAULT 0);')
+        return Select(self._cursor)
+
+    def __exit__(self, exc_type, exc_val, exc_tb):
+        self._cursor.execute('DROP TABLE SELECT IF EXISTS')
+        self._cursor.close()
 
     def create(self, data_dir: PathLike, max_workers: int = 4, **additional_dicom_tags: Dict[str, str]):
         """Build a database from DICOMs in subdirectories of data_dir."""
@@ -32,26 +42,25 @@ class DatabaseBuilder:
 
             subdirectories = [data_dir / path for path in os.listdir(data_dir)]
             with tqdm(total=len(subdirectories)) as pbar, ThreadPoolExecutor(max_workers=max_workers) as pool:
-                futures = [pool.submit(self._thread_execute_dir, path.absolute(), additional_dicom_tags) for path in subdirectories[:2]]
-                for future in as_completed(futures):
-                    df_rows = pd.DataFrame.from_dict(future.result(), orient='columns')
-                    with sqlite3.connect(temp_db, timeout=10, check_same_thread=False) as cursor:
-                        df_rows.to_sql(name='DATA', con=cursor, if_exists='append')
+                futures = [pool.submit(self._thread_execute_dir, temp_db, path.absolute(), additional_dicom_tags) for path in subdirectories[:2]]
+                for _ in as_completed(futures):
                     pbar.update()
 
-            with sqlite3.connect(temp_db, timeout=60) as cursor:
-                df_meta = pd.DataFrame({'DataDirectory': str(data_dir)}, index=[0])
-                df_meta.to_sql(name='META', con=cursor, if_exists='replace')
+            cursor = sqlite3.connect(temp_db, timeout=10)
+            df_meta = pd.DataFrame({'DataDirectory': str(data_dir)}, index=[0])
+            df_meta.to_sql(name='META', con=cursor, if_exists='replace')
+            cursor.close()
 
             os.remove(self._db_path)
             shutil.copy(temp_db, self._db_path)
+            shutil.rmtree(temp_dir)
 
             print(f"Database created at {self._db_path} with {len(self._errors)} errors.")
             for e in self._errors:
                 if e:
                     print('\t' + str(e))
 
-    def _thread_execute_dir(self, subdir: Path, additional_tags: Dict[str, str]):
+    def _thread_execute_dir(self, db: Path, subdir: Path, additional_tags: Dict[str, str]):
         rows = []
         for dirpath, dirnames, filenames in os.walk(subdir, onerror=lambda err: self._errors.append(err)):
             if any([file.endswith('.dcm') for file in filenames]) or 'dicom.zip' in filenames:
@@ -66,4 +75,8 @@ class DatabaseBuilder:
                     self._errors.append(str(e))
                 if metadata:
                     rows.append(metadata)
-        return rows
+
+        cursor = sqlite3.connect(db, timeout=10, check_same_thread=False)
+        df_rows = pd.DataFrame.from_dict(rows, orient='columns')
+        df_rows.to_sql(name='DATA', con=cursor, if_exists='append', index_label='id')
+        cursor.close()
