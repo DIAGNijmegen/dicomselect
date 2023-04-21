@@ -22,9 +22,6 @@ class Database:
 
     def __enter__(self):
         self._cursor = sqlite3.connect(self._db_path)
-        self._cursor.execute('DROP TABLE IF EXISTS FILTER')
-        self._cursor.execute('CREATE TABLE FILTER (id INTEGER PRIMARY KEY, filtered BOOL DEFAULT false, FOREIGN KEY(id) REFERENCES DATA(id));')
-        self._cursor.execute('INSERT INTO FILTER (id, filtered) SELECT id FROM DATA;')
         return Select(self._cursor)
 
     def __exit__(self, exc_type, exc_val, exc_tb):
@@ -52,7 +49,7 @@ class Database:
 
             cursor = sqlite3.connect(temp_db)
             columns = ', '.join([f'{c} TEXT' for c in example_metadata.keys()])
-            cursor.execute(f'CREATE TABLE DATA (id INTEGER PRIMARY KEY AUTOINCREMENT, {columns});')
+            cursor.execute(f'CREATE TABLE data (id INTEGER PRIMARY KEY AUTOINCREMENT, {columns});')
             cursor.close()
 
             print(f"Creating database from DICOMs subdirectories of {data_dir}. Collecting all subdirectories...")
@@ -66,7 +63,7 @@ class Database:
 
             cursor = sqlite3.connect(temp_db, timeout=10)
             df_meta = pd.DataFrame({'DataDirectory': str(data_dir)}, index=[0])
-            df_meta.to_sql(name='META', con=cursor, if_exists='replace')
+            df_meta.to_sql(name='meta', con=cursor, if_exists='replace')
             cursor.close()
 
             os.remove(self._db_path)
@@ -95,5 +92,5 @@ class Database:
     def _thread_execute_dir(self, db: Path, subdir: Path, additional_tags: Dict[str, str]):
         cursor = sqlite3.connect(db, timeout=10, check_same_thread=False)
         df_rows = pd.DataFrame.from_dict(list(self._metadata_in_dir(subdir, additional_tags)), orient='columns')
-        df_rows.to_sql(name='DATA', con=cursor, if_exists='append', index=False)
+        df_rows.to_sql(name='data', con=cursor, if_exists='append', index=False)
         cursor.close()

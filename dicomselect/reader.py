@@ -53,7 +53,7 @@ class DICOMImageReader:
 
     def __init__(self, path: PathLike, verify_dicom_filenames: bool = True, allow_raw_tags: bool = True, **additional_tags: Dict[str, str]):
         self._dcm_tags = DEFAULT_DICOM_TAGS | additional_tags
-        self._raw_tags = allow_raw_tags
+        self._allow_raw_tags = allow_raw_tags
 
         self.path = Path(path)
         self.verify_dicom_filenames = verify_dicom_filenames
@@ -281,7 +281,7 @@ class DICOMImageReader:
         for key, name in self._dcm_tags.items():
             # collect metadata with DICOM names, e.g. patientsage, as keys)
             metadata[name] = ref.GetMetaData(key).strip() if ref.HasMetaDataKey(key) else ''
-        if self._raw_tags:
+        if self._allow_raw_tags:
             for key in ref.GetMetaDataKeys():
                 # collect all available metadata (with DICOM tags, e.g. 0010|1010, as keys)
                 if key not in self._dcm_tags:
@@ -297,7 +297,7 @@ class DICOMImageReader:
             # collect metadata with DICOM names, e.g. patientsage, as keys)
             value = self.get_pydicom_value(ds, key)
             metadata[name] = value if value is not None else ''
-        if self._raw_tags:
+        if self._allow_raw_tags:
             for key in ds.keys():
                 # collect all available metadata (with DICOM tags, e.g. 0010|1010, as keys)
                 sitk_key = '|'.join([str(x).zfill(4) for x in [key.group, key.elem]])
