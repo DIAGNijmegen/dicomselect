@@ -11,22 +11,24 @@ import pandas as pd
 from tqdm import tqdm
 
 from dicomselect.reader import DICOMImageReader
+from dicomselect.constants import DEFAULT_DICOM_TAGS
 from dicomselect.select1 import Select
 
 
 class Database:
     def __init__(self, db_path: PathLike):
         self._db_path = Path(db_path).absolute()
-        self._dcm_tags = dict()
         self._errors = []
 
     def __enter__(self):
         self._cursor = sqlite3.connect(self._db_path)
-        self._cursor.execute('CREATE TABLE FILTER (id INTEGER PRIMARY KEY, filtered BOOL DEFAULT 0);')
+        self._cursor.execute('DROP TABLE IF EXISTS FILTER')
+        self._cursor.execute('CREATE TABLE FILTER (id INTEGER PRIMARY KEY, filtered BOOL DEFAULT 0, FOREIGN KEY(id) REFERENCES DATA(id));')
+        self._cursor.execute('INSERT INTO FILTER (id) SELECT id FROM DATA;')
         return Select(self._cursor)
 
     def __exit__(self, exc_type, exc_val, exc_tb):
-        self._cursor.execute('DROP TABLE SELECT IF EXISTS')
+        # self._cursor.execute('DROP TABLE FILTER IF EXISTS')
         self._cursor.close()
 
     def create(self, data_dir: PathLike, max_workers: int = 4, **additional_dicom_tags: Dict[str, str]):
@@ -36,14 +38,20 @@ class Database:
         data_dir = Path(data_dir).absolute()
         with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as temp_dir:
             temp_db = Path(temp_dir) / 'temp.db'
-            sqlite3.connect(temp_db).close()
+            cursor = sqlite3.connect(temp_db)
+            dicom_tags = set((DEFAULT_DICOM_TAGS | additional_dicom_tags).values())
+            bonus_dicom_tags = {'SeriesLength', 'Path', 'ImageDirection', 'SpacingInPlane'}
+            columns = ', '.join([f'{c} TEXT' for c in dicom_tags.union(bonus_dicom_tags)])
+            cursor.execute(f'CREATE TABLE DATA (id INTEGER PRIMARY KEY AUTOINCREMENT, {columns});')
+            cursor.close()
 
             print(f"Creating database from DICOMs subdirectories of {data_dir}. Collecting all subdirectories...")
 
             subdirectories = [data_dir / path for path in os.listdir(data_dir)]
             with tqdm(total=len(subdirectories)) as pbar, ThreadPoolExecutor(max_workers=max_workers) as pool:
                 futures = [pool.submit(self._thread_execute_dir, temp_db, path.absolute(), additional_dicom_tags) for path in subdirectories[:2]]
-                for _ in as_completed(futures):
+                for future in as_completed(futures):
+                    self._errors.append(future.exception())
                     pbar.update()
 
             cursor = sqlite3.connect(temp_db, timeout=10)
@@ -53,7 +61,6 @@ class Database:
 
             os.remove(self._db_path)
             shutil.copy(temp_db, self._db_path)
-            shutil.rmtree(temp_dir)
 
             print(f"Database created at {self._db_path} with {len(self._errors)} errors.")
             for e in self._errors:
@@ -78,5 +85,5 @@ class Database:
 
         cursor = sqlite3.connect(db, timeout=10, check_same_thread=False)
         df_rows = pd.DataFrame.from_dict(rows, orient='columns')
-        df_rows.to_sql(name='DATA', con=cursor, if_exists='append', index_label='id')
+        df_rows.to_sql(name='DATA', con=cursor, if_exists='append', index=False)
         cursor.close()
