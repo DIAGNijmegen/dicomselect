@@ -11,8 +11,7 @@ import pandas as pd
 from tqdm import tqdm
 
 from dicomselect.reader import DICOMImageReader
-from dicomselect.constants import DEFAULT_DICOM_TAGS
-from dicomselect.select1 import Select
+from dicomselect.query import QueryFactory
 
 
 class Database:
@@ -21,12 +20,14 @@ class Database:
         self._errors = []
 
     def __enter__(self):
-        self._cursor = sqlite3.connect(self._db_path)
-        return Select(self._cursor)
+        self._conn = sqlite3.connect(self._db_path)
+        self._query_factory = QueryFactory(self._conn.cursor())
+        return self._query_factory.create(None)
 
     def __exit__(self, exc_type, exc_val, exc_tb):
-        # self._cursor.execute('DROP TABLE FILTER IF EXISTS')
-        self._cursor.close()
+        for view in self._query_factory.views.keys():
+            self._query_factory.cursor.execute(f'DROP VIEW IF EXISTS {view};')
+        self._conn.close()
 
     def create(self, data_dir: PathLike, max_workers: int = 4, **additional_dicom_tags: Dict[str, str]):
         """Build a database from DICOMs in subdirectories of data_dir."""
