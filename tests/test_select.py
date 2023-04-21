@@ -1,11 +1,8 @@
-from dicomselect.select import Select, Row
+from dicomselect.database import Database
 
 
 def test_select():
-    s = Select('./output/test.db')
+    db = Database('./output/test.db')
+    with db as s:
+        pass
 
-    def group_func(row: Row) -> str:
-        return 'a'
-
-    s.group_by(group_func)
-    pass
