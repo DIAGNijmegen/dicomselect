@@ -150,4 +150,5 @@ export/
 .idea/workspace.xml
 
 # dicomselect
-tests/input/*
+tests/input/input_dir/*
+*.db-journal
