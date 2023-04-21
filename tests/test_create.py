@@ -8,7 +8,7 @@ from dicomselect.database import Database
 
 def test_input_dir():
     db_path = Path('./output/test.db')
-    db_path.mkdir(exist_ok=True)
+    db_path.parent.mkdir(exist_ok=True)
     db = Database(db_path)
     db.create('./input/ProstateX', max_workers=4)
 

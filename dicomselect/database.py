@@ -56,7 +56,7 @@ class Database:
 
             subdirectories = [data_dir / path for path in os.listdir(data_dir)]
             with tqdm(total=len(subdirectories)) as pbar, ThreadPoolExecutor(max_workers=max_workers) as pool:
-                futures = [pool.submit(self._thread_execute_dir, temp_db, path.absolute(), additional_dicom_tags) for path in subdirectories[:2]]
+                futures = [pool.submit(self._thread_execute_dir, temp_db, path.absolute(), additional_dicom_tags) for path in subdirectories]
                 for future in as_completed(futures):
                     self._errors.append(future.exception())
                     pbar.update()
@@ -66,7 +66,8 @@ class Database:
             df_meta.to_sql(name='meta', con=cursor, if_exists='replace')
             cursor.close()
 
-            os.remove(self._db_path)
+            if self._db_path.exists():
+                os.remove(self._db_path)
             shutil.copy(temp_db, self._db_path)
 
             print(f"Database created at {self._db_path} with {len(self._errors)} errors.")
