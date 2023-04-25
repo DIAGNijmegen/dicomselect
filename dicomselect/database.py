@@ -30,7 +30,14 @@ class Database:
         self._conn.close()
 
     def create(self, data_dir: PathLike, max_workers: int = 4, **additional_dicom_tags: Dict[str, str]):
-        """Build a database from DICOMs in subdirectories of data_dir."""
+        """Build a database from DICOMs in subdirectories of data_dir.
+
+        Parameters
+        ----------
+        data_dir
+        max_workers
+        additional_dicom_tags
+        """
         self._errors = []
 
         data_dir = Path(data_dir).absolute()

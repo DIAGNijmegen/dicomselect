@@ -21,43 +21,28 @@ class Query:
         self._factory = factory
         self._view = view
 
-    def _create_new_view(self, sql: str) -> str:
-        new_view = 'view' + str(len(self._factory.views))
-        if self._view:
-            self._factory.cursor.execute(
-                f'CREATE VIEW {new_view} AS SELECT id FROM {self._view} WHERE id in (SELECT id FROM DATA {sql});')
-        else:
-            self._factory.cursor.execute(f'CREATE VIEW {new_view} AS SELECT id FROM data {sql};')
-
-        self._factory.views[new_view] = self._factory.cursor.execute(f'SELECT COUNT(id) FROM {new_view};').fetchone()[0]
-        self._factory.views = OrderedDict(sorted(self._factory.views.items(), key=lambda x: x[1]))
-        return new_view
-
     def info(self):
+        """
+        TODO
+        """
         if self._view:
             pass
         else:
             raise MemoryError('unfiltered info() operation too costly, recommended to use database browser instead')
 
     @property
-    def columns_list(self):
+    def get_all_columns(self):
         """
         Return a tuple containing the names of all the columns in the database.
 
-        :return:
+        Returns
+        -------
+        Tuple
             A tuple of column names.
         """
         return self._factory.columns
 
-    @staticmethod
-    def _check_if_exists(item_type: str, possible_items: Iterable, *items):
-        for item in items:
-            if item is not None and item not in possible_items:
-                suggest = process.extractOne(item, possible_items, score_cutoff=25)
-                suggest = f', did you mean {suggest[0]}?' if suggest else ''
-                raise ValueError(f'{item_type} "{item}" does not exist{suggest}')
-
-    def distinct_from_column_list(self, column: str) -> tuple:
+    def get_distinct_from_column(self, column: str) -> tuple:
         """
         Retrieve distinct values from a specified column.
 
@@ -76,6 +61,11 @@ class Query:
         ----------
         sql : str
             SQL query. "... WHERE" is prefixed.
+
+        Raises
+        ------
+        ValueError
+            Invalid SQL.
         """
         new_view = self._create_new_view('WHERE ' + sql)
         return self._factory.create(new_view)
@@ -104,7 +94,7 @@ class Query:
             each group, and the results of all the groups passing the query are returned.
         """
         loc = locals()
-        self._check_if_exists('column', self.columns_list, loc['column'], loc['groupby_any'], loc['groupby_all'])
+        self._check_if_exists('column', self.get_all_columns, loc['column'], loc['groupby_any'], loc['groupby_all'])
 
         valid_operators = '=', '<>', '!=', '>', '>=', '<', '<=', 'like', 'regexp', 'between', 'in'
         if operator in valid_operators[:9]:
@@ -135,11 +125,6 @@ class Query:
         new_view = self._create_new_view(sql_where)
         return self._factory.create(new_view)
 
-    def _set_operation_create_new_view(self, where: str, operation: str):
-        self._check_if_exists('query', self._factory.views.keys(), where)
-        views = [key for key in self._factory.views.keys() if key == self._view or key == where]
-        return self._create_new_view(f'IN {views[0]} {operation} {views[1]}', self._view)
-
     def intersect(self, where: str) -> 'Query':
         """
         Create a new view by intersecting the results of the specified queries.
@@ -154,7 +139,7 @@ class Query:
         ValueError
             If any of the specified queries do not exist.
         """
-        new_view = self._set_operation_create_new_view(where, 'INTERSECT')
+        new_view = self._create_new_view_set_operation(where, 'INTERSECT')
         return self._factory.create(new_view)
 
     def union(self, where: str):
@@ -171,7 +156,7 @@ class Query:
         ValueError
             If any of the specified queries do not exist.
         """
-        new_view = self._set_operation_create_new_view(where, 'UNION')
+        new_view = self._create_new_view_set_operation(where, 'UNION')
         return self._factory.create(new_view)
 
     def difference(self, where: str):
@@ -188,8 +173,36 @@ class Query:
         ValueError
             If any of the specified queries do not exist.
         """
-        new_view = self._set_operation_create_new_view(where, 'EXCEPT')
+        new_view = self._create_new_view_set_operation(where, 'EXCEPT')
         return self._factory.create(new_view)
 
     def as_sql(self) -> Tuple[str, str]:
+        """
+        TODO
+        """
         pass  # TODO: print the entire sql query in both verbose form and simplified (just ids)
+
+    def _create_new_view(self, sql: str) -> str:
+        new_view = 'view' + str(len(self._factory.views))
+        if self._view:
+            self._factory.cursor.execute(
+                f'CREATE VIEW {new_view} AS SELECT id FROM {self._view} WHERE id in (SELECT id FROM DATA {sql});')
+        else:
+            self._factory.cursor.execute(f'CREATE VIEW {new_view} AS SELECT id FROM data {sql};')
+
+        self._factory.views[new_view] = self._factory.cursor.execute(f'SELECT COUNT(id) FROM {new_view};').fetchone()[0]
+        self._factory.views = OrderedDict(sorted(self._factory.views.items(), key=lambda x: x[1]))
+        return new_view
+
+    def _create_new_view_set_operation(self, where: str, operation: str):
+        self._check_if_exists('query', self._factory.views.keys(), where)
+        views = [key for key in self._factory.views.keys() if key == self._view or key == where]
+        return self._create_new_view(f'IN {views[0]} {operation} {views[1]}', self._view)
+
+    @staticmethod
+    def _check_if_exists(item_type: str, possible_items: Iterable, *items):
+        for item in items:
+            if item is not None and item not in possible_items:
+                suggest = process.extractOne(item, possible_items, score_cutoff=25)
+                suggest = f', did you mean {suggest[0]}?' if suggest else ''
+                raise ValueError(f'{item_type} "{item}" does not exist{suggest}')
