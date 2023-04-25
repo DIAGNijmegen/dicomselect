@@ -1,6 +1,6 @@
 import sqlite3
 from collections import OrderedDict
-from typing import Iterable, Tuple, Union
+from typing import Iterable, Optional, Tuple
 
 from rapidfuzz import process
 
@@ -12,7 +12,7 @@ class QueryFactory:
         self.columns: Tuple[str] = tuple([c[1] for c in column_info if c[2] == 'TEXT'])
         self.views = OrderedDict()
 
-    def create(self, view: Union['Query', None]):
+    def create(self, view: Optional['Query'] = None) -> 'Query':
         return Query(self, view)
 
 
