@@ -1,6 +1,6 @@
 import sqlite3
-from typing import Iterable, Union, Tuple
 from collections import OrderedDict
+from typing import Iterable, Tuple, Union
 
 from rapidfuzz import process
 
@@ -8,8 +8,8 @@ from rapidfuzz import process
 class QueryFactory:
     def __init__(self, cursor: sqlite3.Cursor):
         self.cursor = cursor
-        self.columns = self.cursor.execute('PRAGMA TABLE_INFO(data)').fetchall()
-        self.columns = tuple([c[1] for c in self.columns if c[2] == 'TEXT'])
+        column_info = self.cursor.execute('PRAGMA TABLE_INFO(data)').fetchall()
+        self.columns: Tuple[str] = tuple([c[1] for c in column_info if c[2] == 'TEXT'])
         self.views = OrderedDict()
 
     def create(self, view: Union['Query', None]):
