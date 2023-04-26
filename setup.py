@@ -1,5 +1,4 @@
 import setuptools
-from dicomselect.__version__ import __version__
 
 if __name__ == '__main__':
     with open("README.md", "r", encoding="utf-8") as fh:
@@ -7,7 +6,7 @@ if __name__ == '__main__':
 
     setuptools.setup(
         name='dicomselect',
-        version=__version__,
+        version='0.0.0',
         author_email='Stan.Noordman@radboudumc.nl',
         long_description=long_description,
         long_description_content_type="text/markdown",
@@ -17,10 +16,4 @@ if __name__ == '__main__':
         },
         license='MIT License',
         packages=setuptools.find_packages('./dicomselect'),
-        install_requires=[
-            'pandas',
-            'pydicom',
-            'SimpleITK',
-            'tqdm'
-        ]
     )

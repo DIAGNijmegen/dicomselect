@@ -1,4 +1,4 @@
-DEFAULT_DICOM_TAGS = {  # Attributes
+DEFAULT_DICOM_TAGS = {  # DICOM Attributes
     "0008|0005": "SpecificCharacterSet",
     "0008|0008": "ImageType",
     "0008|0012": "InstanceCreationDate",

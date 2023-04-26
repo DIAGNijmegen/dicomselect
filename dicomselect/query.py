@@ -1,0 +1,223 @@
+import sqlite3
+from collections import OrderedDict
+from typing import Iterable, Optional, Tuple
+
+from rapidfuzz import process
+
+
+class QueryFactory:
+    def __init__(self, cursor: sqlite3.Cursor):
+        self.cursor = cursor
+        column_info = self.cursor.execute('PRAGMA TABLE_INFO(data)').fetchall()
+        self.columns: Tuple[str] = tuple([c[1] for c in column_info if c[2] == 'TEXT'])
+        self.views = dict()
+        self.total = -1
+
+    def create(self, view: Optional['Query'] = None) -> 'Query':
+        return Query(self, view)
+
+    def clear_views(self):
+        for v in self.cursor.execute('SELECT name FROM sqlite_master WHERE type="view"').fetchall():
+            view_name: str = v[0]
+            if view_name.startswith(__package__):
+                self.cursor.execute(f'DROP VIEW {view_name}')
+
+
+class Query:
+    def __init__(self, factory: QueryFactory, view: str):
+        self._factory = factory
+        self._view = view
+
+    @property
+    def count(self) -> int:
+        if self._view:
+            return self._factory.views[self._view]
+        if self._factory.total == -1:
+            self._factory.total = self._factory.cursor.execute('SELECT COUNT(*) FROM data').fetchone()[0]
+        return self._factory.total
+
+    @property
+    def columns(self):
+        """
+        Return a tuple containing the names of all the columns in the database.
+
+        Returns
+        -------
+        Tuple
+            A tuple of column names.
+        """
+        return self._factory.columns
+
+    def info(self):
+        """
+        TODO
+        """
+        if self._view:
+            pass
+        else:
+            raise MemoryError('unfiltered info() operation too costly, recommended to use a database browser instead')
+
+    def distinct_values(self, column: str) -> tuple:
+        """
+        Retrieve distinct values from a specified column.
+
+        Parameters
+        ----------
+        column : str
+            The name of the column to retrieve distinct values from.
+        """
+        return self._factory.cursor.execute(f'SELECT DISTINCT ({column}) FROM data').fetchall()
+
+    def where_raw(self, sql: str) -> 'Query':
+        """
+        Create a query based on a raw SQL query.
+
+        Parameters
+        ----------
+        sql : str
+            SQL query. "... WHERE" is prefixed.
+
+        Raises
+        ------
+        ValueError
+            Invalid SQL.
+        """
+        new_view = self._create_new_view('WHERE ' + sql)
+        return self._factory.create(new_view)
+
+    def where(self, column: str, operator: str, *values: str, groupby_any: str = None, groupby_all: str = None):
+        """
+        Filter the dataset based on the given column, operator, and values. The result can be combined with other queries
+        using the union(), difference(), and intersect() methods.
+
+        Parameters
+        ----------
+        name : str
+            Query identifier. Used to operate with union(), difference(), and intersect() methods.
+        column : str
+            Name of the column to query. The name is case-sensitive. The view_columns() method can be used to obtain a list
+            of all available columns.
+        operator : str
+            Valid operators include '=', '<>', '!=', '>', '>=', '<', '<=', 'like', 'regexp', 'between', and 'in'.
+        *values : str
+            Values to query.
+        groupby_any : str, optional
+            If provided, the rows are grouped by the given column before the query is executed. The query is performed on
+            each group, and if any in a group passes the query, those groups are returned.
+        groupby_all : str, optional
+            If provided, the rows are grouped by the given column before the query is executed. The query is performed on
+            each group, and if all in a group passes the query, those groups are returned.
+        """
+        loc = locals()
+        self._check_if_exists('column', self.columns, loc['column'], loc['groupby_any'], loc['groupby_all'])
+
+        valid_operators = '=', '<>', '!=', '>', '>=', '<', '<=', 'like', 'regexp', 'between', 'in'
+        if operator in valid_operators[:9]:
+            value_error = ValueError(f'expected 1 value, got {len(values)}: {values}')
+            assert len(values) == 1, value_error
+            values = values[0]
+        elif operator in valid_operators[9:10]:  # between
+            value_error = ValueError(f'expected 2 values, got {len(values)}: {values}')
+            assert len(values) == 2, value_error
+            values = f'{values[0]} AND {values[1]}'
+        elif operator in valid_operators[10:]:  # in
+            value_error = ValueError(f'expected values, got {len(values)}')
+            assert len(values) > 0, value_error
+            values = '(' + ', '.join(values) + ')'
+        else:
+            raise ValueError(f'{operator} is an invalid operator, valid operators are {valid_operators}')
+
+        condition = f'{column} {operator} {values}'
+        if groupby_any and groupby_all:
+            raise ValueError(f'only group_by_any or group_by_all may be defined, not both')
+        if groupby_any:
+            sql_where = f'WHERE {condition} GROUP BY {groupby_any} HAVING COUNT(*) > 0'
+        elif groupby_all:
+            sql_where = f'WHERE {condition} GROUP BY {groupby_all} HAVING COUNT(*) = SUM(CASE WHEN {condition} THEN 1 ELSE 0 END)'
+        else:
+            sql_where = f'WHERE {condition}'
+
+        new_view = self._create_new_view(sql_where)
+        return self._factory.create(new_view)
+
+    def intersect(self, where: str) -> 'Query':
+        """
+        Create a new view by intersecting the results of the specified queries.
+
+        Parameters
+        ----------
+        where : str
+            The query to intersect.
+
+        Raises
+        ------
+        ValueError
+            If any of the specified queries do not exist.
+        """
+        new_view = self._create_new_view_set_operation(where, 'INTERSECT')
+        return self._factory.create(new_view)
+
+    def union(self, where: str):
+        """
+        Create a new query by taking the union of the results of the specified queries.
+
+        Parameters
+        ----------
+        where : str
+            The query to union.
+
+        Raises
+        ------
+        ValueError
+            If any of the specified queries do not exist.
+        """
+        new_view = self._create_new_view_set_operation(where, 'UNION')
+        return self._factory.create(new_view)
+
+    def difference(self, where: str):
+        """
+        Create a new query by taking the difference of the results of the specified queries.
+
+        Parameters
+        ----------
+        where : str
+            The query to subtract.
+
+        Raises
+        ------
+        ValueError
+            If any of the specified queries do not exist.
+        """
+        new_view = self._create_new_view_set_operation(where, 'EXCEPT')
+        return self._factory.create(new_view)
+
+    def as_sql(self) -> Tuple[str, str]:
+        """
+        TODO
+        """
+        pass  # TODO: print the entire sql query in both verbose form and simplified (just ids)
+
+    def _create_new_view(self, sql: str) -> str:
+        new_view = __package__ + str(len(self._factory.views))
+        if self._view:
+            self._factory.cursor.execute(
+                f'CREATE VIEW {new_view} AS SELECT id FROM {self._view} WHERE id IN (SELECT id FROM DATA {sql});')
+        else:
+            self._factory.cursor.execute(f'CREATE VIEW {new_view} AS SELECT id FROM data {sql};')
+
+        self._factory.views[new_view] = self._factory.cursor.execute(f'SELECT COUNT(id) FROM {new_view};').fetchone()[0]
+        self._factory.views = dict(sorted(self._factory.views.items(), key=lambda x: x[1]))
+        return new_view
+
+    def _create_new_view_set_operation(self, where: str, operation: str):
+        self._check_if_exists('query', self._factory.views.keys(), where)
+        views = [key for key in self._factory.views.keys() if key == self._view or key == where]
+        return self._create_new_view(f'IN {views[0]} {operation} {views[1]}')
+
+    @staticmethod
+    def _check_if_exists(item_type: str, possible_items: Iterable, *items):
+        for item in items:
+            if item is not None and item not in possible_items:
+                suggest = process.extractOne(item, possible_items, score_cutoff=25)
+                suggest = f', did you mean {suggest[0]}?' if suggest else ''
+                raise ValueError(f'{item_type} "{item}" does not exist{suggest}')
