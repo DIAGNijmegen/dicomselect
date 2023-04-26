@@ -102,9 +102,4 @@ class Database:
         with sqlite3.connect(db, timeout=10, check_same_thread=False) as conn:
             df_rows = pd.DataFrame.from_dict(list(self._metadata_in_dir(subdir, additional_tags)), orient='columns')
             df_rows.to_sql(name='data', con=conn, if_exists='append', index=False)
-
-    def num_entries(self):
-        """Return the number of entries in the database."""
-        with sqlite3.connect(self._db_path) as conn:
-            count = conn.execute('SELECT COUNT(*) FROM DATA;').fetchone()[0]
-        return count
+            
