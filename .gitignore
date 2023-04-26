@@ -151,4 +151,4 @@ export/
 
 # dicomselect
 *.db-journal
-output/
+tests/output/

@@ -1,6 +1,5 @@
 import sqlite3
-from collections import OrderedDict
-from typing import Iterable, Optional, Tuple
+from typing import Iterable, Optional, Tuple, List, Dict
 
 from rapidfuzz import process
 
@@ -53,9 +52,20 @@ class Query:
         TODO
         """
         if self._view:
-            pass
+            rows: List[tuple] = self._factory.cursor.execute(f'SELECT DISTINCT * FROM data WHERE id IN (SELECT id FROM {self._view})').fetchall()
+            cols: Dict[Dict[str, int]] = dict()
+            col_len = -1
+            for i, c in enumerate(self.columns, 1):
+                if len(c) > col_len:
+                    col_len = c
+                cols[c] = {}
+                for r in rows:
+                    value = r[i]
+                    cols[c][value] = cols[c].get(value, 0) + 1
+
+
         else:
-            raise MemoryError('unfiltered info() operation too costly, recommended to use a database browser instead')
+            raise MemoryError('unfiltered info() operation is not recommended, use a database browser instead')
 
     def distinct_values(self, column: str) -> tuple:
         """
@@ -66,6 +76,8 @@ class Query:
         column : str
             The name of the column to retrieve distinct values from.
         """
+        if self._view:
+            return self._factory.cursor.execute(f'SELECT DISTINCT {column} FROM data WHERE id IN (SELECT id FROM {self._view})').fetchall()
         return self._factory.cursor.execute(f'SELECT DISTINCT ({column}) FROM data').fetchall()
 
     def where_raw(self, sql: str) -> 'Query':
@@ -111,6 +123,7 @@ class Query:
         loc = locals()
         self._check_if_exists('column', self.columns, loc['column'], loc['groupby_any'], loc['groupby_all'])
 
+        values = [f'"{v}"' for v in values]
         valid_operators = '=', '<>', '!=', '>', '>=', '<', '<=', 'like', 'regexp', 'between', 'in'
         if operator in valid_operators[:9]:
             value_error = ValueError(f'expected 1 value, got {len(values)}: {values}')
@@ -127,7 +140,7 @@ class Query:
         else:
             raise ValueError(f'{operator} is an invalid operator, valid operators are {valid_operators}')
 
-        condition = f'{column} {operator} {values}'
+        condition = f'{column} {operator} ({values})'
         if groupby_any and groupby_all:
             raise ValueError(f'only group_by_any or group_by_all may be defined, not both')
         if groupby_any:
@@ -140,13 +153,13 @@ class Query:
         new_view = self._create_new_view(sql_where)
         return self._factory.create(new_view)
 
-    def intersect(self, where: str) -> 'Query':
+    def intersect(self, where: 'Query') -> 'Query':
         """
         Create a new view by intersecting the results of the specified queries.
 
         Parameters
         ----------
-        where : str
+        where : Query
             The query to intersect.
 
         Raises
@@ -157,13 +170,13 @@ class Query:
         new_view = self._create_new_view_set_operation(where, 'INTERSECT')
         return self._factory.create(new_view)
 
-    def union(self, where: str):
+    def union(self, where: 'Query'):
         """
         Create a new query by taking the union of the results of the specified queries.
 
         Parameters
         ----------
-        where : str
+        where : Query
             The query to union.
 
         Raises
@@ -174,13 +187,13 @@ class Query:
         new_view = self._create_new_view_set_operation(where, 'UNION')
         return self._factory.create(new_view)
 
-    def difference(self, where: str):
+    def difference(self, where: 'Query'):
         """
         Create a new query by taking the difference of the results of the specified queries.
 
         Parameters
         ----------
-        where : str
+        where : Query
             The query to subtract.
 
         Raises
@@ -191,11 +204,10 @@ class Query:
         new_view = self._create_new_view_set_operation(where, 'EXCEPT')
         return self._factory.create(new_view)
 
-    def as_sql(self) -> Tuple[str, str]:
+    def as_sql(self) -> str:
         """
         TODO
         """
-        pass  # TODO: print the entire sql query in both verbose form and simplified (just ids)
 
     def _create_new_view(self, sql: str) -> str:
         new_view = __package__ + str(len(self._factory.views))
@@ -209,9 +221,10 @@ class Query:
         self._factory.views = dict(sorted(self._factory.views.items(), key=lambda x: x[1]))
         return new_view
 
-    def _create_new_view_set_operation(self, where: str, operation: str):
-        self._check_if_exists('query', self._factory.views.keys(), where)
-        views = [key for key in self._factory.views.keys() if key == self._view or key == where]
+    def _create_new_view_set_operation(self, where: 'Query', operation: str):
+        self._check_if_exists('query', self._factory.views.keys(), where._view)
+        views = [key for key in self._factory.views.keys() if key == self._view or key == where._view]
+        # CREATE VIEW my_union_view AS SELECT id FROM view1 {operation} SELECT id FROM view2;
         return self._create_new_view(f'IN {views[0]} {operation} {views[1]}')
 
     @staticmethod

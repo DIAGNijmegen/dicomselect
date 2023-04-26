@@ -10,7 +10,7 @@ from typing import Dict
 import pandas as pd
 from tqdm import tqdm
 
-from dicomselect.query import QueryFactory
+from dicomselect.query import QueryFactory, Query
 from dicomselect.reader import DICOMImageReader
 
 
@@ -19,13 +19,19 @@ class Database:
         self._db_path = Path(db_path).absolute()
         self._errors = []
 
-    def __enter__(self):
+    def __enter__(self) -> Query:
+        return self.open()
+
+    def __exit__(self, exc_type, exc_val, exc_tb):
+        self.close()
+
+    def open(self) -> Query:
         self._conn = sqlite3.connect(self._db_path)
         self._query_factory = QueryFactory(self._conn.cursor())
         self._query_factory.clear_views()
         return self._query_factory.create(None)
 
-    def __exit__(self, exc_type, exc_val, exc_tb):
+    def close(self):
         self._query_factory.clear_views()
         self._conn.close()
 
