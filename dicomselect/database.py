@@ -10,8 +10,8 @@ from typing import Dict
 import pandas as pd
 from tqdm import tqdm
 
-from dicomselect.reader import DICOMImageReader
 from dicomselect.query import QueryFactory
+from dicomselect.reader import DICOMImageReader
 
 
 class Database:
@@ -99,7 +99,7 @@ class Database:
                     yield metadata
 
     def _thread_execute_dir(self, db: Path, subdir: Path, additional_tags: Dict[str, str]):
-        cursor = sqlite3.connect(db, timeout=10, check_same_thread=False)
-        df_rows = pd.DataFrame.from_dict(list(self._metadata_in_dir(subdir, additional_tags)), orient='columns')
-        df_rows.to_sql(name='data', con=cursor, if_exists='append', index=False)
-        cursor.close()
+        with sqlite3.connect(db, timeout=10, check_same_thread=False) as conn:
+            df_rows = pd.DataFrame.from_dict(list(self._metadata_in_dir(subdir, additional_tags)), orient='columns')
+            df_rows.to_sql(name='data', con=conn, if_exists='append', index=False)
+            
