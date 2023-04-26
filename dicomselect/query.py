@@ -54,18 +54,23 @@ class Query:
         if self._view:
             rows: List[tuple] = self._factory.cursor.execute(f'SELECT DISTINCT * FROM data WHERE id IN (SELECT id FROM {self._view})').fetchall()
             cols: Dict[Dict[str, int]] = dict()
-            col_len = -1
             for i, c in enumerate(self.columns, 1):
-                if len(c) > col_len:
-                    col_len = c
                 cols[c] = {}
                 for r in rows:
                     value = r[i]
                     cols[c][value] = cols[c].get(value, 0) + 1
+            sorted_by_dissimilarity = sorted(sorted(cols.keys()), key=lambda k: len(cols[k]), reverse=True)
+            for key in sorted_by_dissimilarity:
+                print(key)
+                items = sorted(cols[key].items(), key=lambda a: a[1], reverse=True)
+                for value, count in items:
+                    count: str = f'({count})'.ljust(len(str(len(rows))) + 2)
+                    print(f'\t{count} {value}')
 
 
         else:
             raise MemoryError('unfiltered info() operation is not recommended, use a database browser instead')
+        return self
 
     def distinct_values(self, column: str) -> tuple:
         """
