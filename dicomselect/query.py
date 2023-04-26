@@ -10,7 +10,7 @@ class QueryFactory:
         self.cursor = cursor
         column_info = self.cursor.execute('PRAGMA TABLE_INFO(data)').fetchall()
         self.columns: Tuple[str] = tuple([c[1] for c in column_info if c[2] == 'TEXT'])
-        self.views = OrderedDict()
+        self.views = dict()
 
     def create(self, view: Optional['Query'] = None) -> 'Query':
         return Query(self, view)
@@ -88,10 +88,10 @@ class Query:
             Values to query.
         groupby_any : str, optional
             If provided, the rows are grouped by the given column before the query is executed. The query is performed on
-            each group, and the results of any of the groups passing the query are returned.
+            each group, and if any in a group passes the query, those groups are returned.
         groupby_all : str, optional
             If provided, the rows are grouped by the given column before the query is executed. The query is performed on
-            each group, and the results of all the groups passing the query are returned.
+            each group, and if all in a group passes the query, those groups are returned.
         """
         loc = locals()
         self._check_if_exists('column', self.get_all_columns, loc['column'], loc['groupby_any'], loc['groupby_all'])
@@ -191,13 +191,13 @@ class Query:
             self._factory.cursor.execute(f'CREATE VIEW {new_view} AS SELECT id FROM data {sql};')
 
         self._factory.views[new_view] = self._factory.cursor.execute(f'SELECT COUNT(id) FROM {new_view};').fetchone()[0]
-        self._factory.views = OrderedDict(sorted(self._factory.views.items(), key=lambda x: x[1]))
+        self._factory.views = dict(sorted(self._factory.views.items(), key=lambda x: x[1]))
         return new_view
 
     def _create_new_view_set_operation(self, where: str, operation: str):
         self._check_if_exists('query', self._factory.views.keys(), where)
         views = [key for key in self._factory.views.keys() if key == self._view or key == where]
-        return self._create_new_view(f'IN {views[0]} {operation} {views[1]}', self._view)
+        return self._create_new_view(f'IN {views[0]} {operation} {views[1]}')
 
     @staticmethod
     def _check_if_exists(item_type: str, possible_items: Iterable, *items):
