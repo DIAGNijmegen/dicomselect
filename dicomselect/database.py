@@ -22,11 +22,11 @@ class Database:
     def __enter__(self):
         self._conn = sqlite3.connect(self._db_path)
         self._query_factory = QueryFactory(self._conn.cursor())
+        self._query_factory.clear_views()
         return self._query_factory.create(None)
 
     def __exit__(self, exc_type, exc_val, exc_tb):
-        for view in self._query_factory.views.keys():
-            self._query_factory.cursor.execute(f'DROP VIEW IF EXISTS {view};')
+        self._query_factory.clear_views()
         self._conn.close()
 
     def create(self, data_dir: PathLike, max_workers: int = 4, **additional_dicom_tags: Dict[str, str]):
