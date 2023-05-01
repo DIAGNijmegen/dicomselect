@@ -3,6 +3,8 @@ from typing import Iterable, Optional, Tuple, List, Dict
 
 from rapidfuzz import process
 
+from dicomselect.info import Info
+
 
 class QueryFactory:
     def __init__(self, cursor: sqlite3.Cursor):
@@ -28,8 +30,12 @@ class Query:
         self._view = view
 
     @property
+    def is_base(self) -> bool:
+        return not bool(self._view)
+
+    @property
     def count(self) -> int:
-        if self._view:
+        if not self.is_base:
             return self._factory.views[self._view]
         if self._factory.total == -1:
             self._factory.total = self._factory.cursor.execute('SELECT COUNT(*) FROM data').fetchone()[0]
@@ -49,9 +55,9 @@ class Query:
 
     def info(self):
         """
-        TODO
+        Returns an Info object which can print out the current query selection
         """
-        if self._view:
+        if not self.is_base:
             rows: List[tuple] = self._factory.cursor.execute(f'SELECT DISTINCT * FROM data WHERE id IN (SELECT id FROM {self._view})').fetchall()
             cols: Dict[Dict[str, int]] = dict()
             for i, c in enumerate(self.columns, 1):
@@ -59,16 +65,9 @@ class Query:
                 for r in rows:
                     value = r[i]
                     cols[c][value] = cols[c].get(value, 0) + 1
-            sorted_by_dissimilarity = sorted(sorted(cols.keys()), key=lambda k: len(cols[k]), reverse=True)
-            for key in sorted_by_dissimilarity:
-                print(key)
-                items = sorted(cols[key].items(), key=lambda a: a[1], reverse=True)
-                for value, count in items:
-                    count: str = f'({count})'.ljust(len(str(len(rows))) + 2)
-                    print(f'\t{count} {value}')
+            return Info(rows, cols)
         else:
             raise MemoryError('unfiltered info() operation is not recommended, use a database browser instead')
-        return self
 
     def distinct_values(self, column: str) -> List[str]:
         """
@@ -79,7 +78,7 @@ class Query:
         column : str
             The name of the column to retrieve distinct values from.
         """
-        if self._view:
+        if not self.is_base:
             distinct: List[Tuple[str]] = self._factory.cursor.execute(f'SELECT DISTINCT {column} FROM data WHERE id IN (SELECT id FROM {self._view})').fetchall()
         else:
             distinct: List[Tuple[str]] = self._factory.cursor.execute(f'SELECT DISTINCT ({column}) FROM data').fetchall()
@@ -216,7 +215,7 @@ class Query:
 
     def _create_new_view(self, sql: str) -> str:
         new_view = __package__ + str(len(self._factory.views))
-        if self._view:
+        if not self.is_base:
             self._factory.cursor.execute(
                 f'CREATE VIEW {new_view} AS SELECT id FROM {self._view} WHERE id IN (SELECT id FROM DATA {sql});')
         else:
