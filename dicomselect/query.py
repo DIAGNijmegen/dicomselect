@@ -1,31 +1,14 @@
-import sqlite3
-from typing import Iterable, Optional, Tuple, List, Dict
+from typing import Iterable, Optional, Tuple, List, Dict, TYPE_CHECKING
+if TYPE_CHECKING:
+    from dicomselect.queryfactory import QueryFactory
 
 from rapidfuzz import process
 
 from dicomselect.info import Info
 
 
-class QueryFactory:
-    def __init__(self, cursor: sqlite3.Cursor):
-        self.cursor = cursor
-        column_info = self.cursor.execute('PRAGMA TABLE_INFO(data)').fetchall()
-        self.columns: Tuple[str] = tuple([c[1] for c in column_info if c[2] == 'TEXT'])
-        self.views = dict()
-        self.total = -1
-
-    def create(self, view: Optional['Query'] = None) -> 'Query':
-        return Query(self, view)
-
-    def clear_views(self):
-        for v in self.cursor.execute('SELECT name FROM sqlite_master WHERE type="view"').fetchall():
-            view_name: str = v[0]
-            if view_name.startswith(__package__):
-                self.cursor.execute(f'DROP VIEW {view_name}')
-                
-
 class Query:
-    def __init__(self, factory: QueryFactory, view: str):
+    def __init__(self, factory: 'QueryFactory', view: str):
         self._factory = factory
         self._view = view
 
@@ -37,6 +20,7 @@ class Query:
     def count(self) -> int:
         if not self.is_base:
             return self._factory.views[self._view]
+
         if self._factory.total == -1:
             self._factory.total = self._factory.cursor.execute('SELECT COUNT(*) FROM data').fetchone()[0]
         return self._factory.total
@@ -101,7 +85,7 @@ class Query:
         new_view = self._create_new_view('WHERE ' + sql)
         return self._factory.create(new_view)
 
-    def where(self, column: str, operator: str, *values: str, groupby_any: str = None, groupby_all: str = None):
+    def where(self, column: str, operator: str, *values: str, groupby_any: str = None, groupby_all: str = None) -> 'Query':
         """
         Filter the dataset based on the given column, operator, and values. The result can be combined with other queries
         using the union(), difference(), and intersect() methods.
@@ -174,7 +158,7 @@ class Query:
         new_view = self._create_new_view_set_operation(where, 'INTERSECT')
         return self._factory.create(new_view)
 
-    def union(self, where: Optional['Query']):
+    def union(self, where: Optional['Query']) -> 'Query':
         """
         Create a new query by taking the union of the results of the specified queries.
 
@@ -191,7 +175,7 @@ class Query:
         new_view = self._create_new_view_set_operation(where, 'UNION')
         return self._factory.create(new_view)
 
-    def difference(self, where: Optional['Query']):
+    def difference(self, where: Optional['Query']) -> 'Query':
         """
         Create a new query by taking the difference of the results of the specified queries.
 

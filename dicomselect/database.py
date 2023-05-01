@@ -11,7 +11,8 @@ from typing import Dict
 import pandas as pd
 from tqdm import tqdm
 
-from dicomselect.query import QueryFactory, Query
+from dicomselect.query import Query
+from dicomselect.queryfactory import QueryFactory
 from dicomselect.reader import DICOMImageReader
 
 

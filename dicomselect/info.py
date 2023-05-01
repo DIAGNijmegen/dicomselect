@@ -2,8 +2,8 @@ from typing import List, Dict
 
 
 class Info:
-    def __init__(self, parent, rows: List[tuple], cols: Dict[str, Dict[str, int]]):
-        self._query_parent = parent
+    def __init__(self, rows: List[tuple], cols: Dict[str, Dict[str, int]]):
+        # self._query_parent = parent
         self._rows = rows
         self._cols = cols
 
@@ -11,8 +11,8 @@ class Info:
     def count(self) -> int:
         return len(self._rows)
 
-    def query(self) -> 'Query':
-        return self._query_parent
+    # def query(self) -> 'Query':
+    #     return self._query_parent
 
     def print(self, sort_by_homogeneous: bool = True) -> 'Info':
         """
