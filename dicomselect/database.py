@@ -1,5 +1,6 @@
 import os
 import shutil
+import binascii
 import sqlite3
 import tempfile
 from concurrent.futures import ThreadPoolExecutor, as_completed
@@ -26,6 +27,11 @@ class Database:
         self.close()
 
     def open(self) -> Query:
+        with open(self._db_path, "rb") as f:
+            file_header = binascii.hexlify(f.read(16)).decode("utf-8")
+        if not file_header.startswith("53514c69746520666f726d6174203300"):
+            sqlite3.DatabaseError(f'{self._db_path} does not appear to be a valid database')
+
         self._conn = sqlite3.connect(self._db_path)
         self._query_factory = QueryFactory(self._conn.cursor())
         self._query_factory.clear_views()

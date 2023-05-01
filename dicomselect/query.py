@@ -20,7 +20,7 @@ class QueryFactory:
             view_name: str = v[0]
             if view_name.startswith(__package__):
                 self.cursor.execute(f'DROP VIEW {view_name}')
-
+                
 
 class Query:
     def __init__(self, factory: QueryFactory, view: str):
@@ -66,13 +66,11 @@ class Query:
                 for value, count in items:
                     count: str = f'({count})'.ljust(len(str(len(rows))) + 2)
                     print(f'\t{count} {value}')
-
-
         else:
             raise MemoryError('unfiltered info() operation is not recommended, use a database browser instead')
         return self
 
-    def distinct_values(self, column: str) -> tuple:
+    def distinct_values(self, column: str) -> List[str]:
         """
         Retrieve distinct values from a specified column.
 
@@ -82,8 +80,10 @@ class Query:
             The name of the column to retrieve distinct values from.
         """
         if self._view:
-            return self._factory.cursor.execute(f'SELECT DISTINCT {column} FROM data WHERE id IN (SELECT id FROM {self._view})').fetchall()
-        return self._factory.cursor.execute(f'SELECT DISTINCT ({column}) FROM data').fetchall()
+            distinct: List[Tuple[str]] = self._factory.cursor.execute(f'SELECT DISTINCT {column} FROM data WHERE id IN (SELECT id FROM {self._view})').fetchall()
+        else:
+            distinct: List[Tuple[str]] = self._factory.cursor.execute(f'SELECT DISTINCT ({column}) FROM data').fetchall()
+        return [d[0] for d in distinct]
 
     def where_raw(self, sql: str) -> 'Query':
         """
@@ -112,12 +112,12 @@ class Query:
         name : str
             Query identifier. Used to operate with union(), difference(), and intersect() methods.
         column : str
-            Name of the column to query. The name is case-sensitive. The view_columns() method can be used to obtain a list
+            Name of the column to query. The name is case-sensitive. The columns property can be used to obtain a list
             of all available columns.
         operator : str
             Valid operators include '=', '<>', '!=', '>', '>=', '<', '<=', 'like', 'regexp', 'between', and 'in'.
         *values : str
-            Values to query.
+            Values to query. Providing more values than expected will create OR chains, eg. (column='a') OR (column='b')
         groupby_any : str, optional
             If provided, the rows are grouped by the given column before the query is executed. The query is performed on
             each group, and if any in a group passes the query, those groups are returned.
@@ -158,14 +158,14 @@ class Query:
         new_view = self._create_new_view(sql_where)
         return self._factory.create(new_view)
 
-    def intersect(self, where: 'Query') -> 'Query':
+    def intersect(self, where: Optional['Query']) -> 'Query':
         """
         Create a new view by intersecting the results of the specified queries.
 
         Parameters
         ----------
         where : Query
-            The query to intersect.
+            The query to intersect. Leave empty to intersect using the last two queries.
 
         Raises
         ------
@@ -175,14 +175,14 @@ class Query:
         new_view = self._create_new_view_set_operation(where, 'INTERSECT')
         return self._factory.create(new_view)
 
-    def union(self, where: 'Query'):
+    def union(self, where: Optional['Query']):
         """
         Create a new query by taking the union of the results of the specified queries.
 
         Parameters
         ----------
         where : Query
-            The query to union.
+            The query to union. Leave empty to union using the last two queries.
 
         Raises
         ------
@@ -192,14 +192,14 @@ class Query:
         new_view = self._create_new_view_set_operation(where, 'UNION')
         return self._factory.create(new_view)
 
-    def difference(self, where: 'Query'):
+    def difference(self, where: Optional['Query']):
         """
         Create a new query by taking the difference of the results of the specified queries.
 
         Parameters
         ----------
         where : Query
-            The query to subtract.
+            The query to subtract. Leave empty to subtract using the last two queries.
 
         Raises
         ------
