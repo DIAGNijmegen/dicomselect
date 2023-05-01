@@ -1,4 +1,5 @@
 from typing import Iterable, Optional, Tuple, List, Dict, TYPE_CHECKING
+
 if TYPE_CHECKING:
     from dicomselect.queryfactory import QueryFactory
 
@@ -42,7 +43,8 @@ class Query:
         Returns an Info object which can print out the current query selection
         """
         if not self.is_base:
-            rows: List[tuple] = self._factory.cursor.execute(f'SELECT DISTINCT * FROM data WHERE id IN (SELECT id FROM {self._view})').fetchall()
+            rows: List[tuple] = self._factory.cursor.execute(
+                f'SELECT DISTINCT * FROM data WHERE id IN (SELECT id FROM {self._view})').fetchall()
             cols: Dict[Dict[str, int]] = dict()
             for i, c in enumerate(self.columns, 1):
                 cols[c] = {}
@@ -63,9 +65,11 @@ class Query:
             The name of the column to retrieve distinct values from.
         """
         if not self.is_base:
-            distinct: List[Tuple[str]] = self._factory.cursor.execute(f'SELECT DISTINCT {column} FROM data WHERE id IN (SELECT id FROM {self._view})').fetchall()
+            distinct: List[Tuple[str]] = self._factory.cursor.execute(
+                f'SELECT DISTINCT {column} FROM data WHERE id IN (SELECT id FROM {self._view})').fetchall()
         else:
-            distinct: List[Tuple[str]] = self._factory.cursor.execute(f'SELECT DISTINCT ({column}) FROM data').fetchall()
+            distinct: List[Tuple[str]] = self._factory.cursor.execute(
+                f'SELECT DISTINCT ({column}) FROM data').fetchall()
         return [d[0] for d in distinct]
 
     def where_raw(self, sql: str) -> 'Query':
@@ -85,7 +89,8 @@ class Query:
         new_view = self._create_new_view('WHERE ' + sql)
         return self._factory.create(new_view)
 
-    def where(self, column: str, operator: str, *values: str, groupby_any: str = None, groupby_all: str = None) -> 'Query':
+    def where(self, column: str, operator: str, *values: str, groupby_any: str = None,
+              groupby_all: str = None, invert: bool = False) -> 'Query':
         """
         Filter the dataset based on the given column, operator, and values. The result can be combined with other queries
         using the union(), difference(), and intersect() methods.
@@ -100,35 +105,41 @@ class Query:
         operator : str
             Valid operators include '=', '<>', '!=', '>', '>=', '<', '<=', 'like', 'regexp', 'between', and 'in'.
         *values : str
-            Values to query. Providing more values than expected will create OR chains, eg. (column='a') OR (column='b')
+            Values to query. Providing more values than expected will create OR chains, eg. (column='a') OR (column='b'),
+            where appropriate
         groupby_any : str, optional
             If provided, the rows are grouped by the given column before the query is executed. The query is performed on
             each group, and if any in a group passes the query, those groups are returned.
         groupby_all : str, optional
             If provided, the rows are grouped by the given column before the query is executed. The query is performed on
             each group, and if all in a group passes the query, those groups are returned.
+        invert: bool, optional
+            Invert the query, by prefixing the query with a NOT.
         """
         loc = locals()
         self._check_if_exists('column', self.columns, loc['column'], loc['groupby_any'], loc['groupby_all'])
 
+        invert = 'NOT' if invert else ''
         values = [f'"{v}"' for v in values]
+        len_values = len(values)
         valid_operators = '=', '<>', '!=', '>', '>=', '<', '<=', 'like', 'regexp', 'between', 'in'
-        if operator in valid_operators[:9]:
-            value_error = ValueError(f'expected 1 value, got {len(values)}: {values}')
-            assert len(values) == 1, value_error
-            values = values[0]
-        elif operator in valid_operators[9:10]:  # between
-            value_error = ValueError(f'expected 2 values, got {len(values)}: {values}')
-            assert len(values) == 2, value_error
-            values = f'{values[0]} AND {values[1]}'
-        elif operator in valid_operators[10:]:  # in
-            value_error = ValueError(f'expected values, got {len(values)}')
-            assert len(values) > 0, value_error
-            values = '(' + ', '.join(values) + ')'
-        else:
+        operator = operator.upper()
+        assert len_values > 0, ValueError('expected values, got 0')
+
+        if operator not in valid_operators:
             raise ValueError(f'{operator} is an invalid operator, valid operators are {valid_operators}')
 
-        condition = f'{column} {operator} ({values})'
+        if operator == 'BETWEEN':
+            value_error = ValueError(f'expected an even number of values, got {len(values)}: {values}')
+            assert len(values) % 2 == 0, value_error
+            values = [f'({column} BETWEEN {values[i]} AND {values[i + 1]})' for i in range(0, len(values), 2)]
+        elif operator == 'IN':
+            values = [f'{column} {invert} IN (' + ', '.join(values) + ')']
+        else:
+            values = [f'({column} {operator} {v})' for v in values]
+
+        values = ' OR '.join(values)
+        condition = f'{invert} ({values})'
         if groupby_any and groupby_all:
             raise ValueError(f'only group_by_any or group_by_all may be defined, not both')
         if groupby_any:
