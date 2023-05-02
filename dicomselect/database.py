@@ -14,7 +14,6 @@ from tqdm import tqdm
 from dicomselect.query import Query
 from dicomselect.queryfactory import QueryFactory
 from dicomselect.reader import DICOMImageReader
-from dicomselect.dicom import DICOMTag, DEFAULT_DICOM_TAGS
 
 
 class Database:
@@ -123,4 +122,3 @@ class Database:
         with sqlite3.connect(db, timeout=10, check_same_thread=False) as conn:
             df_rows = pd.DataFrame.from_dict(list(self._metadata_in_dir(subdir, additional_tags)), orient='columns')
             df_rows.to_sql(name='data', con=conn, if_exists='append', index=False)
-            

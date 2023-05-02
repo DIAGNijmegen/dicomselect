@@ -138,7 +138,7 @@ class Query:
         values = ' OR '.join(values)
         condition = f'{invert} ({values})'
         if groupby_any and groupby_all:
-            raise ValueError(f'only group_by_any or group_by_all may be defined, not both')
+            raise ValueError('only group_by_any or group_by_all may be defined, not both')
         if groupby_any:
             raise NotImplementedError()
             sql_where = f'GROUP BY {groupby_any} HAVING COUNT(CASE WHEN {condition} THEN 1 END) > 0;'
