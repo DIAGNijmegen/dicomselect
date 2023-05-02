@@ -21,6 +21,8 @@ class Database:
     def __init__(self, db_path: PathLike):
         self._db_path = Path(db_path).absolute()
         self._errors = []
+        self._conn = None
+        self._query_factory = None
 
     def __enter__(self) -> Query:
         return self.open()
@@ -35,7 +37,6 @@ class Database:
             sqlite3.DatabaseError(f'{self._db_path} does not appear to be a valid database')
 
         self._conn = sqlite3.connect(self._db_path)
-        self._conn.enable_load_extension(True)
         self._query_factory = QueryFactory(self._conn)
         return self._query_factory.create_query(None)
 
