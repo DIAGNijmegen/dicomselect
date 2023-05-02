@@ -12,7 +12,7 @@ if __name__ == '__main__':
     with open('tags.csv') as f:
         tags = f.readlines()
 
-    version = 'DICOM PS3.6 version 2013c'
+    version = 'DICOM PS3 2023b'
     output = [f'# Generated on {datetime.now().isoformat()}', f'version = "{version}"', 'tags_generated = {']
     for i, line in enumerate(tags, 1):
         try:

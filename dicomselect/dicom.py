@@ -22,15 +22,15 @@ def convert_DT(value: str):
     r = re.search(r'^(\d{14}).?(\d+)?', value)
     return r.group()
 
-
+# https://dicom.nema.org/medical/dicom/current/output/chtml/part05/sect_6.2.html
 VR = {
     "AS": ("INTEGER", convert_AS),
     "DA": "INTEGER",
     "DT": ("REAL", convert_DT),
     "DS": "REAL",
-    "IS": "INTEGER",
     "FL": "REAL",
     "FD": "REAL",
+    "IS": "INTEGER",
     "SL": "INTEGER",
     "SS": "INTEGER",
     "TM": "REAL",
