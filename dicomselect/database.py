@@ -37,11 +37,9 @@ class Database:
         self._conn = sqlite3.connect(self._db_path)
         self._conn.enable_load_extension(True)
         self._query_factory = QueryFactory(self._conn)
-        self._query_factory.clear_views()
-        return self._query_factory.create(None)
+        return self._query_factory.create_query(None)
 
     def close(self):
-        self._query_factory.clear_views()
         self._conn.close()
 
     def create(self, data_dir: PathLike, max_workers: int = 4, *additional_dicom_tags: str):
