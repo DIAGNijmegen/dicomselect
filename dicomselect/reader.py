@@ -10,7 +10,7 @@ import numpy as np
 import pydicom
 import pydicom.errors
 
-from dicomselect.constants import DEFAULT_DICOM_TAGS
+from dicomselect.dicom import DICOMTag, DEFAULT_DICOM_TAGS
 
 PathLike = os.PathLike
 
@@ -36,9 +36,14 @@ class DICOMImageReader:
 
     Parameters
     ----------
-    image_series_path: PathLike
+    path: PathLike
         path to the folder containing the DICOM slices. The folder should contain the DICOM slices,
         or a zip file named "dicom.zip" containing the DICOM slices.
+    allow_raw_tags: bool
+        Allow loading of any tags contained in DICOM, irrelevant of whether they are valid
+    additional_tags: *str
+        Load more strings than is defined in dicomselect.constants.
+        A full list of all DICOM tags is available in dicomselect.tags_generated
 
     Usage
     -----
@@ -51,8 +56,11 @@ class DICOMImageReader:
     >>> metadata = reader.metadata
     """
 
-    def __init__(self, path: PathLike, verify_dicom_filenames: bool = True, allow_raw_tags: bool = True, **additional_tags: Dict[str, str]):
-        self._dcm_tags = DEFAULT_DICOM_TAGS | additional_tags
+    def __init__(self, path: PathLike, verify_dicom_filenames: bool = True, allow_raw_tags: bool = True, *additional_tags: str):
+        self._dcm_tags: List[DICOMTag] = DEFAULT_DICOM_TAGS
+        for tag in additional_tags:
+            self._dcm_tags.append(DICOMTag(tag))
+
         self._allow_raw_tags = allow_raw_tags
 
         self.path = Path(path)
@@ -86,6 +94,13 @@ class DICOMImageReader:
         if self._metadata is None:
             self._metadata = self._read_metadata()
         return self._metadata
+
+    def column_info(self):
+        columns = {tag.name: tag.column_type for tag in self._dcm_tags}
+        for key in self.metadata.keys():
+            if key not in columns:
+                columns[key] = "TEXT"
+        return columns
 
     def _read_image(self, path: Optional[PathLike] = None) -> sitk.Image:
         if path is None:
@@ -278,40 +293,41 @@ class DICOMImageReader:
 
     def _collect_metadata_sitk(self, ref: Union[sitk.Image, sitk.ImageFileReader]) -> Dict[str, str]:
         metadata = {}
-        for key, name in self._dcm_tags.items():
+        for tag in self._dcm_tags:
             # collect metadata with DICOM names, e.g. patientsage, as keys)
-            metadata[name] = ref.GetMetaData(key).strip() if ref.HasMetaDataKey(key) else ''
+            metadata[tag.name] = tag.convert(ref.GetMetaData(tag.key).strip() if ref.HasMetaDataKey(tag.key) else '')
         if self._allow_raw_tags:
             for key in ref.GetMetaDataKeys():
                 # collect all available metadata (with DICOM tags, e.g. 0010|1010, as keys)
-                if key not in self._dcm_tags:
-                    metadata[key] = ref.GetMetaData(key).strip()
+                tag = DICOMTag(key)
+                if tag not in self._dcm_tags:
+                    metadata[tag.name] = tag.convert(ref.GetMetaData(tag.key).strip())
 
-        metadata["SpacingInPlane"] = str(ref.GetSpacing()[0:2])
-        metadata["ImageDirection"] = str(ref.GetDirection())
+        metadata["spacing_in_plane"] = str(ref.GetSpacing()[0:2])
+        metadata["image_direction"] = str(ref.GetDirection())
         return metadata
 
     def _collect_metadata_pydicom(self, ds: "pydicom.dataset.Dataset") -> Dict[str, str]:
         metadata = {}
-        for key, name in self._dcm_tags.items():
+        for tag in self._dcm_tags:
             # collect metadata with DICOM names, e.g. patientsage, as keys)
-            value = self.get_pydicom_value(ds, key)
-            metadata[name] = value if value is not None else ''
+            value = self.get_pydicom_value(ds, tag.key)
+            metadata[tag.name] = tag.convert(value if value is not None else '')
         if self._allow_raw_tags:
             for key in ds.keys():
                 # collect all available metadata (with DICOM tags, e.g. 0010|1010, as keys)
-                sitk_key = '|'.join([str(x).zfill(4) for x in [key.group, key.elem]])
-                if sitk_key not in self._dcm_tags:
-                    value = self.get_pydicom_value(ds, key)
+                tag = DICOMTag('|'.join([str(x).zfill(4) for x in [key.group, key.elem]]))
+                if tag not in self._dcm_tags:
+                    value = self.get_pydicom_value(ds, tag.key)
                     if value is not None:
-                        metadata[sitk_key] = value
+                        metadata[tag.name] = tag.convert(value)
 
-        metadata["SpacingInPlane"] = str(ds.PixelSpacing[0:2])
-        metadata["ImageDirection"] = ''
+        metadata["spacing_in_plane"] = str(ds.PixelSpacing[0:2])
+        metadata["image_direction"] = ''
         return metadata
 
     @staticmethod
-    def get_pydicom_value(ds: pydicom.dataset.Dataset, key: "Union[pydicom.tag.BaseTag, str]") -> str:
+    def get_pydicom_value(ds: pydicom.dataset.Dataset, key: "Union[pydicom.key.BaseTag, str]") -> str:
         if isinstance(key, str):
             key = '0x' + key.replace('|', '')
         if key in ds:

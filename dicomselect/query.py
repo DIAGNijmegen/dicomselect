@@ -1,4 +1,4 @@
-from typing import Iterable, Optional, Tuple, List, Dict, TYPE_CHECKING
+from typing import Iterable, Optional, Tuple, List, Dict, Union, TYPE_CHECKING
 
 if TYPE_CHECKING:
     from dicomselect.queryfactory import QueryFactory
@@ -89,7 +89,7 @@ class Query:
         new_view = self._create_new_view('WHERE ' + sql)
         return self._factory.create(new_view)
 
-    def where(self, column: str, operator: str, *values: str, groupby_any: str = None,
+    def where(self, column: str, operator: str, values: Union[List[str], str], groupby_any: str = None,
               groupby_all: str = None, invert: bool = False) -> 'Query':
         """
         Filter the dataset based on the given column, operator, and values. The result can be combined with other queries
@@ -97,7 +97,7 @@ class Query:
 
         Parameters
         ----------
-        name : str
+        name : str or list of str
             Query identifier. Used to operate with union(), difference(), and intersect() methods.
         column : str
             Name of the column to query. The name is case-sensitive. The columns property can be used to obtain a list
@@ -119,11 +119,12 @@ class Query:
         loc = locals()
         self._check_if_exists('column', self.columns, loc['column'], loc['groupby_any'], loc['groupby_all'])
 
-        invert = 'NOT' if invert else ''
+        values = values if isinstance(values, list) else [values]
         values = [f'"{v}"' for v in values]
         len_values = len(values)
         valid_operators = '=', '<>', '!=', '>', '>=', '<', '<=', 'like', 'regexp', 'between', 'in'
         operator = operator.upper()
+        invert = 'NOT' if invert else ''
         assert len_values > 0, ValueError('expected values, got 0')
 
         if operator not in valid_operators:
