@@ -1,13 +1,12 @@
 from dicomselect.database import Database
 
-
 import pytest
 
 
 def test_select():
     db = Database('tests/output/test.db')
     vals = ['75', '80', '97', '100']
-    col = 'PercentSampling'
+    col = 'percent_sampling'
 
     with db as query:
         def assert_query(operator, values, expected):
@@ -25,11 +24,8 @@ def test_select():
         assert_query('=', vals, 111)
         assert_query('>', vals[0], 100)
 
-        assert_query('reGeXp', vals[0], 11)
-        assert_query('regexp', vals, 111)
-
-        assert_query('LIKE', vals, 111)
-        assert_query('Like', '%0%', 97)
+        assert_query('LIKE', ['75%', '80%'], 17)  # 75 !=
+        assert_query('Like', '%7%', 14)
 
         with pytest.raises(ValueError):
             assert_query('between', vals[0], 0)
@@ -40,7 +36,3 @@ def test_select():
 
         assert_query('in', vals[0], 11)
         assert_query('in', vals, 111)
-        pass
-    query = db.open()
-    query.where('StudyDate', '=', '20110707')
-    db.close()

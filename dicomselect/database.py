@@ -35,7 +35,8 @@ class Database:
             sqlite3.DatabaseError(f'{self._db_path} does not appear to be a valid database')
 
         self._conn = sqlite3.connect(self._db_path)
-        self._query_factory = QueryFactory(self._conn.cursor())
+        self._conn.enable_load_extension(True)
+        self._query_factory = QueryFactory(self._conn)
         self._query_factory.clear_views()
         return self._query_factory.create(None)
 

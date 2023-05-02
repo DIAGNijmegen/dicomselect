@@ -27,6 +27,8 @@ VR = {
     "AS": ("INTEGER", convert_AS),
     "DA": "INTEGER",
     "DT": ("REAL", convert_DT),
+    "DS": "REAL",
+    "IS": "INTEGER",
     "FL": "REAL",
     "FD": "REAL",
     "SL": "INTEGER",

@@ -23,7 +23,7 @@ class Query:
             return self._factory.views[self._view]
 
         if self._factory.total == -1:
-            self._factory.total = self._factory.cursor.execute('SELECT COUNT(*) FROM data').fetchone()[0]
+            self._factory.total = self._factory.execute('SELECT COUNT(*) FROM data').fetchone()[0]
         return self._factory.total
 
     @property
@@ -43,7 +43,7 @@ class Query:
         Returns an Info object which can print out the current query selection
         """
         if not self.is_base:
-            rows: List[tuple] = self._factory.cursor.execute(
+            rows: List[tuple] = self._factory.execute(
                 f'SELECT DISTINCT * FROM data WHERE id IN (SELECT id FROM {self._view})').fetchall()
             cols: Dict[Dict[str, int]] = dict()
             for i, c in enumerate(self.columns, 1):
@@ -65,10 +65,10 @@ class Query:
             The name of the column to retrieve distinct values from.
         """
         if not self.is_base:
-            distinct: List[Tuple[str]] = self._factory.cursor.execute(
+            distinct: List[Tuple[str]] = self._factory.execute(
                 f'SELECT DISTINCT {column} FROM data WHERE id IN (SELECT id FROM {self._view})').fetchall()
         else:
-            distinct: List[Tuple[str]] = self._factory.cursor.execute(
+            distinct: List[Tuple[str]] = self._factory.execute(
                 f'SELECT DISTINCT ({column}) FROM data').fetchall()
         return [d[0] for d in distinct]
 
@@ -103,7 +103,7 @@ class Query:
             Name of the column to query. The name is case-sensitive. The columns property can be used to obtain a list
             of all available columns.
         operator : str
-            Valid operators include '=', '<>', '!=', '>', '>=', '<', '<=', 'like', 'regexp', 'between', and 'in'.
+            Valid operators include '=', '<>', '!=', '>', '>=', '<', '<=', 'like', 'between', and 'in'.
         *values : str
             Values to query. Providing more values than expected will create OR chains, eg. (column='a') OR (column='b'),
             where appropriate
@@ -122,7 +122,7 @@ class Query:
         values = values if isinstance(values, list) else [values]
         values = [f'"{v}"' for v in values]
         len_values = len(values)
-        valid_operators = '=', '<>', '!=', '>', '>=', '<', '<=', 'like', 'regexp', 'between', 'in'
+        valid_operators = '=', '<>', '!=', '>', '>=', '<', '<=', 'LIKE', 'BETWEEN', 'IN'
         operator = operator.upper()
         invert = 'NOT' if invert else ''
         assert len_values > 0, ValueError('expected values, got 0')
@@ -131,11 +131,11 @@ class Query:
             raise ValueError(f'{operator} is an invalid operator, valid operators are {valid_operators}')
 
         if operator == 'BETWEEN':
-            value_error = ValueError(f'expected an even number of values, got {len(values)}: {values}')
-            assert len(values) % 2 == 0, value_error
+            if len(values) % 2 != 0:
+                raise ValueError(f'expected an even number of values, got {len(values)}: {values}')
             values = [f'({column} BETWEEN {values[i]} AND {values[i + 1]})' for i in range(0, len(values), 2)]
         elif operator == 'IN':
-            values = [f'{column} {invert} IN (' + ', '.join(values) + ')']
+            values = [f'{column} IN (' + ', '.join(values) + ')']
         else:
             values = [f'({column} {operator} {v})' for v in values]
 
@@ -212,12 +212,12 @@ class Query:
     def _create_new_view(self, sql: str) -> str:
         new_view = __package__ + str(len(self._factory.views))
         if not self.is_base:
-            self._factory.cursor.execute(
+            self._factory.execute(
                 f'CREATE VIEW {new_view} AS SELECT id FROM {self._view} WHERE id IN (SELECT id FROM DATA {sql});')
         else:
-            self._factory.cursor.execute(f'CREATE VIEW {new_view} AS SELECT id FROM data {sql};')
+            self._factory.execute(f'CREATE VIEW {new_view} AS SELECT id FROM data {sql};')
 
-        self._factory.views[new_view] = self._factory.cursor.execute(f'SELECT COUNT(id) FROM {new_view};').fetchone()[0]
+        self._factory.views[new_view] = self._factory.execute(f'SELECT COUNT(id) FROM {new_view};').fetchone()[0]
         self._factory.views = dict(sorted(self._factory.views.items(), key=lambda x: x[1]))
         return new_view
 
