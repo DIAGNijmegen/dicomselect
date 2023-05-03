@@ -6,7 +6,7 @@ if __name__ == '__main__':
 
     setuptools.setup(
         name='dicomselect',
-        version='0.0.0',
+        version='0.1.0',
         author_email='Stan.Noordman@radboudumc.nl',
         long_description=long_description,
         long_description_content_type="text/markdown",

@@ -32,6 +32,7 @@ class Database:
     def open(self) -> Query:
         with open(self._db_path, "rb") as f:
             file_header = binascii.hexlify(f.read(16)).decode("utf-8")
+        # official sqlite3 file header
         if not file_header.startswith("53514c69746520666f726d6174203300"):
             sqlite3.DatabaseError(f'{self._db_path} does not appear to be a valid database')
 
