@@ -19,6 +19,8 @@ from dicomselect.reader import DICOMImageReader
 class Database:
     def __init__(self, db_path: PathLike):
         self._db_path = Path(db_path).absolute()
+        if self._db_path.is_dir() or self._db_path.suffix != '.db':
+            raise IsADirectoryError('Provide a file path with as extension, .db')
         self._errors = []
 
     def __enter__(self) -> Query:
