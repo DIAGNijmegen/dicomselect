@@ -8,12 +8,12 @@ from dicomselect.constants import DEFAULT_DICOM_TAGS
 def convert_AS(value: str):
     t = value[3]
     value = int(value[:3])
-    if t == 'Y':
-        value *= 365
+    if t == 'D':
+        value /= 365
     elif t == 'M':
-        value *= 30
+        value /= 12
     elif t == 'W':
-        value *= 7
+        value /= 52
     return value
 
 
@@ -25,7 +25,7 @@ def convert_DT(value: str):
 
 # https://dicom.nema.org/medical/dicom/current/output/chtml/part05/sect_6.2.html
 VR = {
-    "AS": ("INTEGER", convert_AS),
+    "AS": ("REAL", convert_AS),
     "DA": "INTEGER",
     "DT": ("REAL", convert_DT),
     "DS": "REAL",
