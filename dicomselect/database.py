@@ -1,4 +1,5 @@
 import os
+import re
 import shutil
 import binascii
 import sqlite3
@@ -6,7 +7,7 @@ import tempfile
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from os import PathLike
 from pathlib import Path
-from typing import Dict, Tuple
+from typing import Dict, Tuple, Union, Optional
 
 import pandas as pd
 from tqdm import tqdm
@@ -22,8 +23,8 @@ class Database:
         if self._db_path.is_dir() or self._db_path.suffix != '.db':
             raise IsADirectoryError('Provide a file path with as extension, .db')
         self._errors = []
-        self._conn = None
-        self._query_factory = None
+        self._conn: sqlite3.Connection = None
+        self._query_factory: QueryFactory = None
 
     def __enter__(self) -> Query:
         return self.open()
@@ -45,16 +46,66 @@ class Database:
     def close(self):
         self._conn.close()
 
-    # def convert(self, ):
+    def convert(self, target_dir: PathLike, filepath: str, *queries: Query, data_dir: Optional[PathLike] = None):
+        """
+
+        Parameters
+        ----------
+        target_dir
+        filepath
+        paths
+        data_dir
+        """
+        target_dir = Path(target_dir)
+        if target_dir.exists():
+            if not target_dir.is_dir():
+                raise NotADirectoryError(f'{target_dir} is not a directory')
+            with os.scandir(target_dir) as e:
+                if next(e, None) is not None:
+                    raise FileExistsError(f'{target_dir} is not empty.')
+        else:
+            target_dir.mkdir(parents=True)
+
+        if data_dir:
+            data_dir = Path(data_dir)
+            if not data_dir.exists() or not data_dir.is_dir():
+                raise NotADirectoryError(f'{data_dir} is not a directory')
+
+        with self as query:
+            cols = query.columns
+            requested_cols = [r.group(1) for r in re.finditer(r'{(.+?)}', filepath)]
+            QueryFactory.check_if_exists('column', cols, *requested_cols)
+
+            if not data_dir:
+                data_dir = Path(self._conn.execute('SELECT datadir FROM meta').fetchone()[0])
+
+            ids = set()
+            for q in queries:
+                ids = ids.union(q._ids)
+            self._conn.execute('CREATE TEMPORARY TABLE convert_ids (id INTEGER)')
+            self._conn.executemany('INSERT INTO convert_ids (id) VALUES (?)', [(i,) for i in ids])
+            to_convert = self._conn.execute(f'SELECT path, {", ".join(requested_cols)} FROM data JOIN convert_ids ON data.id = convert_ids.id').fetchall()
+
+        for conv in to_convert:
+            path = Path(data_dir / conv[0])
+            reader = DICOMImageReader(path)
+            spacing_inplane = reader.metadata["spacing_in_plane"]
+            filenames = reader.dicom_slice_paths
+
+
 
     def create(self, data_dir: PathLike, max_workers: int = 4, *additional_dicom_tags: str):
         """Build a database from DICOMs in subdirectories of data_dir.
 
         Parameters
         ----------
-        data_dir
+        data_dir: PathLike
+            Directory containing .dcm data or dicom.zip data.
         max_workers
+            Max number of workers for parallel execution of database creation.
         additional_dicom_tags
+            See https://www.dicomlibrary.com/dicom/dicom-tags/, input any additional tags that are not included by default
+            Each tag should be formatted as shown in the DICOM tag library, eg. '(0002,0000)'.
         """
         self._errors = []
 
@@ -90,7 +141,7 @@ class Database:
                     pbar.update()
 
             cursor = sqlite3.connect(temp_db, timeout=10)
-            df_meta = pd.DataFrame({'DataDirectory': str(data_dir)}, index=[0])
+            df_meta = pd.DataFrame({'datadir': str(data_dir)}, index=[0])
             df_meta.to_sql(name='meta', con=cursor, if_exists='replace')
             cursor.close()
 

@@ -9,7 +9,7 @@ import numpy as np
 import pydicom
 import pydicom.errors
 
-from dicomselect.dicom import DICOMTag, DEFAULT_DICOM_TAGS
+from dicomselect.dicom import DICOMTag, DEFAULT_DICOM_TAGS, InvalidTag
 
 PathLike = os.PathLike
 
@@ -298,9 +298,12 @@ class DICOMImageReader:
         if self._allow_raw_tags:
             for key in ref.GetMetaDataKeys():
                 # collect all available metadata (with DICOM tags, e.g. 0010|1010, as keys)
-                tag = DICOMTag(key)
-                if tag not in self._dcm_tags:
-                    metadata[tag.name] = tag.convert(ref.GetMetaData(tag.key).strip())
+                try:
+                    tag = DICOMTag(key)
+                    if tag not in self._dcm_tags:
+                        metadata[tag.name] = tag.convert(ref.GetMetaData(tag.key).strip())
+                except InvalidTag:
+                    continue
 
         metadata["spacing_in_plane"] = str(ref.GetSpacing()[0:2])
         metadata["image_direction"] = str(ref.GetDirection())

@@ -5,6 +5,10 @@ from dicomselect.tags_generated import tags_generated, version
 from dicomselect.constants import DEFAULT_DICOM_TAGS
 
 
+class InvalidTag(ValueError):
+    pass
+
+
 def convert_AS(value: str):
     t = value[3]
     value = int(value[:3])
@@ -44,12 +48,12 @@ class DICOMTag:
     def __init__(self, tag: str):
         r = re.search(r'(.{4})[,| ]+(.{4})', tag.upper())
         if not r:
-            raise ValueError(f'Invalid tag, could not parse {tag}')
+            raise InvalidTag(f'Invalid tag, could not parse {tag}')
         self._tag = r.groups()
 
         from_generated_tags = tags_generated.get(self.key, None)
         if from_generated_tags is None:
-            raise ValueError(f'Invalid tag, does not exist in {version}')
+            raise InvalidTag(f'Invalid tag, does not exist in {version}')
 
         self._name = from_generated_tags[0]
         vr = VR.get(from_generated_tags[1], "TEXT")
