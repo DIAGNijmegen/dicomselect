@@ -47,7 +47,7 @@ class Database:
     def close(self):
         self._conn.close()
 
-    def convert(self, target_dir: PathLike, filepath: str, *queries: Query, data_dir: Optional[PathLike] = None,
+    def convert(self, target_dir: PathLike, filepath: str, *queries: Query, max_workers: int = 4, data_dir: Optional[PathLike] = None,
                 postprocess_func: Optional[Callable[[sitk.Image], sitk.Image]] = None):
         """
         Convert the results of queries to MHA files.
@@ -130,25 +130,30 @@ class Database:
 
         # Convert
         print(f"Converting {converts_fetched_total} DICOM series from {data_dir} to {target_dir}")
-        for target, source in converts.items():
-            try:
-                reader = DICOMImageReader(data_dir / source)
-
-                image = reader.image
-                if postprocess_func:
-                    image = postprocess_func(image)
-
-                target = target_dir / (target + '.mha')
-                target.parent.mkdir(exist_ok=True)
-                target_tmp = target.with_name(f"tmp_{target.name}")
-                sitk.WriteImage(image, target_tmp.as_posix(), useCompression=True)
-                os.replace(target_tmp, target)
-            except Exception as e:
-                self._errors.append((source, e))
+        with tqdm(total=converts_fetched_total) as pbar, ThreadPoolExecutor(max_workers=max_workers) as pool:
+            futures = [pool.submit(self._convert_item, data_dir / source, target_dir / (target + '.mha'), postprocess_func)
+                       for target, source in converts.items()]
+            for _ in as_completed(futures):
+                pbar.update()
 
         print(f"Completed conversion with {len(self._errors)} errors.")
         self._print_errors()
         return [source for source, _ in self._errors]
+
+    def _convert_item(self, source: Path, target: Path, postprocess_func):
+        try:
+            reader = DICOMImageReader(source)
+
+            image = reader.image
+            if postprocess_func:
+                image = postprocess_func(image)
+
+            target.parent.mkdir(exist_ok=True)
+            target_tmp = target.with_name(f"tmp_{target.name}")
+            sitk.WriteImage(image, target_tmp.as_posix(), useCompression=True)
+            os.replace(target_tmp, target)
+        except Exception as e:
+            self._errors.append((source, e))
 
     def create(self, data_dir: PathLike, max_workers: int = 4, *additional_dicom_tags: str):
         """
