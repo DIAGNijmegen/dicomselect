@@ -45,6 +45,8 @@ class Database:
     def close(self):
         self._conn.close()
 
+    # def convert(self, ):
+
     def create(self, data_dir: PathLike, max_workers: int = 4, *additional_dicom_tags: str):
         """Build a database from DICOMs in subdirectories of data_dir.
 

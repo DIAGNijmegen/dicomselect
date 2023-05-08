@@ -48,7 +48,7 @@ class Query:
                 for r in rows:
                     value = r[i]
                     cols[c][value] = cols[c].get(value, 0) + 1
-            return Info(rows, cols)
+            return Info(self, rows, cols)
         else:
             raise MemoryError('unfiltered info() operation is not recommended, use a database browser instead')
 
@@ -85,8 +85,7 @@ class Query:
         """
         return self._factory.create_query_from_sql('WHERE ' + sql, self._name if not self.is_base else '')
 
-    def where(self, column: str, operator: str, values: Union[List[str], str], groupby_any: str = None,
-              groupby_all: str = None, invert: bool = False) -> 'Query':
+    def where(self, column: str, operator: str, values: Union[List[str], str], invert: bool = False) -> 'Query':
         """
         Filter the dataset based on the given column, operator, and values. The result can be combined with other queries
         using the union(), difference(), and intersect() methods.
@@ -103,17 +102,11 @@ class Query:
         *values : str
             Values to query. Providing more values than expected will create OR chains, eg. (column='a') OR (column='b'),
             where appropriate
-        groupby_any : str, optional
-            If provided, the rows are grouped by the given column before the query is executed. The query is performed on
-            each group, and if any in a group passes the query, those groups are returned.
-        groupby_all : str, optional
-            If provided, the rows are grouped by the given column before the query is executed. The query is performed on
-            each group, and if all in a group passes the query, those groups are returned.
         invert: bool, optional
             Invert the query, by prefixing the query with a NOT.
         """
         loc = locals()
-        self._factory.check_if_exists('column', self.columns, loc['column'], loc['groupby_any'], loc['groupby_all'])
+        self._factory.check_if_exists('column', self.columns, loc['column'])
 
         values = values if isinstance(values, list) else [values]
         values = [f"'{v}'" for v in values]
@@ -136,19 +129,8 @@ class Query:
             values = [f'({column} {operator} {v})' for v in values]
 
         values = ' OR '.join(values)
-        condition = f'{invert} ({values})'
-        if groupby_any and groupby_all:
-            raise ValueError('only group_by_any or group_by_all may be defined, not both')
-        if groupby_any:
-            raise NotImplementedError()
-            sql_where = f'GROUP BY {groupby_any} HAVING COUNT(CASE WHEN {condition} THEN 1 END) > 0;'
-        elif groupby_all:
-            raise NotImplementedError()
-            sql_where = f'WHERE {condition} GROUP BY {groupby_all} HAVING COUNT(*) = SUM(CASE WHEN {condition} THEN 1 ELSE 0 END)'
-        else:
-            sql_where = f'WHERE {condition}'
-
-        return self._factory.create_query_from_sql(sql_where, self._name if not self.is_base else '')
+        sql = f'WHERE {invert} ({values})'
+        return self._factory.create_query_from_sql(sql, self._name if not self.is_base else '')
 
     def intersect(self, where: 'Query') -> 'Query':
         """

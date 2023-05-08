@@ -1,9 +1,12 @@
-from typing import List, Dict
+from typing import List, Dict, TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from dicomselect.query import Query
 
 
 class Info:
-    def __init__(self, rows: List[tuple], cols: Dict[str, Dict[str, int]]):
-        # self._query_parent = parent
+    def __init__(self, parent: 'Query', rows: List[tuple], cols: Dict[str, Dict[str, int]]):
+        self._query_parent = parent
         self._rows = rows
         self._cols = cols
 
@@ -11,8 +14,8 @@ class Info:
     def count(self) -> int:
         return len(self._rows)
 
-    # def query(self) -> 'Query':
-    #     return self._query_parent
+    def query(self) -> 'Query':
+        return self._query_parent
 
     def print(self, sort_by_homogeneous: bool = True) -> 'Info':
         """
