@@ -180,13 +180,3 @@ class Query:
             If any of the specified queries do not exist.
         """
         return self._factory.create_query_from_set_operation(self._name, where._name, 'EXCEPT')
-
-    # def as_sql(self) -> str:
-    #     """
-    #     TODO
-    #     """
-    #     raise NotImplementedError()
-    #
-    # def as_paths(self) -> List[Path]:
-    #     paths = self._factory.execute(f'SELECT path FROM data INNER JOIN {self._name} ON data.id = {self._name}.id').fetchall()
-    #     return [Path(p[0]) for p in paths]
