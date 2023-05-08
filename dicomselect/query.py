@@ -1,5 +1,4 @@
 from typing import Tuple, List, Dict, Union, TYPE_CHECKING
-from pathlib import Path
 
 if TYPE_CHECKING:
     from dicomselect.queryfactory import QueryFactory

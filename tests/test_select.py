@@ -78,5 +78,3 @@ def test_select_info(capfd):
         paths_info = query.where('patient_id', '=', 'ProstateX-0000').info()
         paths_info.print()
         assert paths_info.count == 7
-
-

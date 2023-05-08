@@ -15,7 +15,7 @@ import SimpleITK as sitk
 
 from dicomselect.query import Query
 from dicomselect.queryfactory import QueryFactory
-from dicomselect.reader import DICOMImageReader, atomic_image_write
+from dicomselect.reader import DICOMImageReader
 
 
 class Database:
