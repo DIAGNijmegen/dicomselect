@@ -123,9 +123,6 @@ class Database:
                 i += 1
                 target = target[:-(converts_zfill + 1)] + '_' + str(i).zfill(converts_zfill)
 
-            # for token in ['.', ' ']:
-            #     target = target.replace(token, '_')
-
             converts[target] = source
 
         # Convert
@@ -137,7 +134,7 @@ class Database:
                 pbar.update()
 
         print(f"Completed conversion with {len(self._errors)} errors.")
-        self._print_errors()
+        print(self._format_errors())
         return [source for source, _ in self._errors]
 
     def _convert_item(self, source: Path, target: Path, postprocess_func):
@@ -148,7 +145,7 @@ class Database:
             if postprocess_func:
                 image = postprocess_func(image)
 
-            target.parent.mkdir(exist_ok=True)
+            target.parent.mkdir(exist_ok=True, parents=True)
             target_tmp = target.with_name(f"tmp_{target.name}")
             sitk.WriteImage(image, target_tmp.as_posix(), useCompression=True)
             os.replace(target_tmp, target)
@@ -214,12 +211,10 @@ class Database:
 
             self._errors = [err for err in self._errors if err]
             print(f"Database created at {self._db_path} with {len(self._errors)} errors.")
-            self._print_errors()
+            print(self._format_errors())
 
-    def _print_errors(self):
-        for e in self._errors:
-            if e:
-                print('\t' + str(e))
+    def _format_errors(self):
+        return "\t" + "\n\t".join([str(e) for e in self._errors if e])
 
     def _dicoms_in_dir(self, subdir: Path) -> Tuple[Path, Path]:
         for root, _, filenames in os.walk(subdir, onerror=lambda err: self._errors.append(err)):
