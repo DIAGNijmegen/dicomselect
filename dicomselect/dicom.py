@@ -51,7 +51,7 @@ class DICOMTag:
             raise InvalidTagError(f'Invalid tag, could not parse {tag}')
         self._tag = r.groups()
 
-        from_generated_tags = tags_generated.get(self.key, None)
+        from_generated_tags = tags_generated.get(self.key.upper(), None)
         if from_generated_tags is None:
             raise InvalidTagError(f'Invalid tag, does not exist in {version}')
 
@@ -74,7 +74,7 @@ class DICOMTag:
 
     @property
     def key(self) -> str:
-        return f'{self._tag[0]}|{self._tag[1]}'
+        return f'{self._tag[0]}|{self._tag[1]}'.lower()
 
     @property
     def column_type(self) -> str:

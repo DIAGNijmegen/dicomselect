@@ -7,7 +7,7 @@ from dicomselect.database import Database
 
 def test_convert():
     shutil.rmtree('tests/output/mha', ignore_errors=True)
-    db = Database('tests/output/test.db')
+    db = Database('tests/output_expected/test.db')
     with db as query:
         query_0000 = query.where('patient_id', '=', 'ProstateX-0000')
         query_0001 = query.where('patient_id', '=', 'ProstateX-0001')

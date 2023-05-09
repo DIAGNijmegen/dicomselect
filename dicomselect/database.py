@@ -4,6 +4,7 @@ import shutil
 import binascii
 import sqlite3
 import tempfile
+import warnings
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from os import PathLike
 from pathlib import Path
@@ -17,6 +18,8 @@ from dicomselect.query import Query
 from dicomselect.queryfactory import QueryFactory
 from dicomselect.reader import DICOMImageReader
 
+database_version = '0.2.0'
+
 
 class Database:
     def __init__(self, db_path: PathLike):
@@ -26,6 +29,13 @@ class Database:
         self._errors = []
         self._conn: sqlite3.Connection = None
         self._query_factory: QueryFactory = None
+
+    @property
+    def version(self) -> str:
+        if self._db_path.exists():
+            cursor = sqlite3.connect(self._db_path, timeout=10)
+            return cursor.execute('SELECT version FROM meta').fetchone()[0]
+        return database_version
 
     def __enter__(self) -> Query:
         return self.open()
@@ -40,8 +50,16 @@ class Database:
         if not file_header.startswith("53514c69746520666f726d6174203300"):
             sqlite3.DatabaseError(f'{self._db_path} does not appear to be a valid database')
 
+        db_version = database_version.split('.')
+        this_db_version = self.version.split('.')
+        if db_version[0] != this_db_version[0]:
+            raise RuntimeError(f'this database ({this_db_version}) is outdated by a major revision {db_version}')
+        if db_version[1] > this_db_version[1]:
+            warnings.warn(f'this database ({this_db_version}) is outdated by a minor revision {db_version}')
+
         self._conn = sqlite3.connect(self._db_path)
         self._query_factory = QueryFactory(self._conn)
+
         return self._query_factory.create_query(None)
 
     def close(self):
@@ -201,7 +219,7 @@ class Database:
                     pbar.update()
 
             cursor = sqlite3.connect(temp_db, timeout=10)
-            df_meta = pd.DataFrame({'datadir': str(data_dir)}, index=[0])
+            df_meta = pd.DataFrame({'datadir': str(data_dir), 'version': database_version}, index=[0])
             df_meta.to_sql(name='meta', con=cursor, if_exists='replace')
             cursor.close()
 

@@ -6,7 +6,7 @@ import pytest
 from dicomselect.database import Database
 
 
-def test_input_dir():
+def test_input():
     db_path = Path('tests/output/test.db')
     db_path.parent.mkdir(exist_ok=True)
     db = Database(db_path)
@@ -17,8 +17,11 @@ def test_input_dir():
         assert count > 0, f'{db_path} contains no data'
         assert count > 100, f'{db_path} contains an unexpectedly low amount of data'
 
+    with open(db_path, 'rb') as file1, open('tests/output_expected/test.db', 'rb') as file2:
+        assert all(a == b for a, b in zip(file1, file2))
 
-def test_input_dir_empty():
+
+def test_input_empty():
     db_path = 'tests/output/test.db'
     db = Database(db_path)
 
