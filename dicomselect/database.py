@@ -16,6 +16,7 @@ import SimpleITK as sitk
 from dicomselect.query import Query
 from dicomselect.queryfactory import QueryFactory
 from dicomselect.reader import DICOMImageReader
+from dicomselect.convert import Convert, Plan
 
 
 class Database:
@@ -26,6 +27,17 @@ class Database:
         self._errors = []
         self._conn: sqlite3.Connection = None
         self._query_factory: QueryFactory = None
+        self._db_dir: Path = None
+
+    @property
+    def source_dir(self) -> Path:
+        if not self._db_dir:
+            try:
+                with self:
+                    self._db_dir = Path(self._conn.execute('SELECT datadir FROM meta').fetchone()[0])
+            except:
+                raise sqlite3.DataError(f'No source directory found! Did you create a database at {self._db_path}?')
+        return self._db_dir
 
     def __enter__(self) -> Query:
         return self.open()
@@ -47,6 +59,39 @@ class Database:
     def close(self):
         self._conn.close()
 
+    def plan(self, filepath: str, *queries: Query):
+        """
+        Convert the results of queries to MHA files.
+
+        Parameters
+        ----------
+        filepath: PathLike
+            Dictates the form of the directory and filename structure. Use braces along with column names to replace
+            with that column value. Use forward slash to create a directory structure.
+            (see Query.columns for a full list of available columns).
+        queries: Query
+            The results of the query object will be converted to MHA.
+
+        Returns
+        -------
+        A conversion plan.
+        """
+        with self as query:
+            cols = query.columns
+            requested_cols = [r.group(1) for r in re.finditer(r'{(.+?)}', filepath)]
+            QueryFactory.check_if_exists('column', cols, *requested_cols)
+
+            ids = set()
+            for q in queries:
+                ids = ids.union(q._ids)
+            self._conn.execute('CREATE TEMPORARY TABLE convert_ids (id INTEGER)')
+            self._conn.executemany('INSERT INTO convert_ids (id) VALUES (?)', [(i,) for i in ids])
+            converts_fetched = self._conn.execute(
+                f'SELECT path, {", ".join(requested_cols)} FROM data JOIN convert_ids ON data.id = convert_ids.id').fetchall()
+            converts = [Convert(fetched[0], filepath, requested_cols, fetched[1:]) for fetched in converts_fetched]
+
+        return Plan(self.source_dir, converts)
+
     def convert(self, target_dir: PathLike, filepath: str, *queries: Query, max_workers: int = 4, data_dir: Optional[PathLike] = None,
                 postprocess_func: Optional[Callable[[sitk.Image], sitk.Image]] = None):
         """
@@ -63,19 +108,16 @@ class Database:
         queries: Query
             The results of the query object will be converted to MHA.
         data_dir: PathLike
-            Directory to draw DICOM files from. If None, defaults to the same directory when using Database.create.
+            Directory to draw DICOM files from. If None, defaults to the same directory when Database.create was used.
         postprocess_func: Callable[[sitk.Image], sitk.Image]
             Postprocessing function prior to conversion. Accepts a sitk.Image and expects a sitk.Image.
 
         Returns
         -------
-        A list of paths which failed to convert. Recommend to use with Query.where('path', 'in', <return value>).
+        A list of paths which failed to convert. Recommended to use this result with Query.where('path', 'in', <return value>).
         """
         self._errors = []
-        if filepath.endswith('.mha'):
-            filepath = filepath[:-4]
 
-        # Process the arguments
         target_dir = Path(target_dir)
         if target_dir.exists():
             if not target_dir.is_dir():
@@ -91,45 +133,9 @@ class Database:
             if not data_dir.exists() or not data_dir.is_dir():
                 raise NotADirectoryError(f'{data_dir} is not a directory')
 
-        # Fetch relevant data from database
-        with self as query:
-            cols = query.columns
-            requested_cols = [r.group(1) for r in re.finditer(r'{(.+?)}', filepath)]
-            QueryFactory.check_if_exists('column', cols, *requested_cols)
-
-            if not data_dir:
-                data_dir = Path(self._conn.execute('SELECT datadir FROM meta').fetchone()[0])
-
-            ids = set()
-            for q in queries:
-                ids = ids.union(q._ids)
-            self._conn.execute('CREATE TEMPORARY TABLE convert_ids (id INTEGER)')
-            self._conn.executemany('INSERT INTO convert_ids (id) VALUES (?)', [(i,) for i in ids])
-            converts_fetched = self._conn.execute(f'SELECT path, {", ".join(requested_cols)} FROM data JOIN convert_ids ON data.id = convert_ids.id').fetchall()
-
-        # Process filepaths
-        converts_fetched_total = len(converts_fetched)
-        converts_zfill = max(3, len(str(converts_fetched_total)))
-        converts: Dict[str, str] = dict()
-        for conv in converts_fetched:
-            source = conv[0]
-            target = filepath
-            for i, col in enumerate(requested_cols, 1):
-                target = target.replace('{' + col + '}', str(conv[i]))
-
-            i = 0
-            target = target + '_' + '0' * converts_zfill
-            while target in converts:
-                i += 1
-                target = target[:-(converts_zfill + 1)] + '_' + str(i).zfill(converts_zfill)
-
-            # for token in ['.', ' ']:
-            #     target = target.replace(token, '_')
-
-            converts[target] = source
-
         # Convert
-        print(f"Converting {converts_fetched_total} DICOM series from {data_dir} to {target_dir}")
+        # test convert
+        print(f"Converting {len(converts)} DICOM series from {data_dir} to {target_dir}")
         with tqdm(total=converts_fetched_total) as pbar, ThreadPoolExecutor(max_workers=max_workers) as pool:
             futures = [pool.submit(self._convert_item, data_dir / source, target_dir / (target + '.mha'), postprocess_func)
                        for target, source in converts.items()]
