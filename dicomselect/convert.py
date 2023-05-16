@@ -72,7 +72,30 @@ class Plan:
         assert not value.exists() or value.is_dir(), NotADirectoryError(f'{value} is not a directory.')
         self._source_dir = value
 
-    # def configure(self, source_dir: Optional[Path] = None, target_dir: Optional[Path] = None, extension: Optional[str] = None, ):
+    @property
+    def extension(self) -> str:
+        return self._extension
+
+    @extension.setter
+    def extension(self, value: str):
+        assert value.startswith('.'), ValueError('extension must start with a period.')
+        self._extension = value
+
+    @property
+    def remove_existing(self) -> bool:
+        return self._remove_existing
+
+    @remove_existing.setter
+    def remove_existing(self, value: bool):
+        self._remove_existing = value
+
+    @property
+    def overwrite_existing(self) -> bool:
+        return self._overwrite_existing
+
+    @overwrite_existing.setter
+    def overwrite_existing(self, value: bool):
+        self._overwrite_existing = value
 
     def print(self, source_dir: Path, target_dir: Path):
         pass
