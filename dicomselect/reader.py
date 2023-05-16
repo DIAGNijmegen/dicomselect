@@ -9,7 +9,7 @@ import numpy as np
 import pydicom
 import pydicom.errors
 
-from dicomselect.dicom import DICOMTag, DEFAULT_DICOM_TAGS, InvalidTag
+from dicomselect.dicom import DICOMTag, DEFAULT_DICOM_TAGS, InvalidTagError
 
 PathLike = os.PathLike
 
@@ -294,7 +294,8 @@ class DICOMImageReader:
         metadata = {}
         for tag in self._dcm_tags:
             # collect metadata with DICOM names, e.g. patientsage, as keys)
-            metadata[tag.name] = tag.convert(ref.GetMetaData(tag.key).strip() if ref.HasMetaDataKey(tag.key) else '')
+            raise
+            metadata[tag.name] = tag.convert(ref.GetMetaData(tag.key.lower()).strip() if ref.HasMetaDataKey(tag.key) else '')
         if self._allow_raw_tags:
             for key in ref.GetMetaDataKeys():
                 # collect all available metadata (with DICOM tags, e.g. 0010|1010, as keys)
@@ -302,7 +303,7 @@ class DICOMImageReader:
                     tag = DICOMTag(key)
                     if tag not in self._dcm_tags:
                         metadata[tag.name] = tag.convert(ref.GetMetaData(tag.key).strip())
-                except InvalidTag:
+                except InvalidTagError:
                     continue
 
         metadata["spacing_in_plane"] = str(ref.GetSpacing()[0:2])
@@ -312,7 +313,7 @@ class DICOMImageReader:
     def _collect_metadata_pydicom(self, ds: "pydicom.dataset.Dataset") -> Dict[str, str]:
         metadata = {}
         for tag in self._dcm_tags:
-            # collect metadata with DICOM names, e.g. patientsage, as keys)
+            # collect metadata with DICOM names, e.g. patients_age, as keys)
             value = self.get_pydicom_value(ds, tag.key)
             metadata[tag.name] = tag.convert(value if value is not None else '')
         if self._allow_raw_tags:
@@ -386,38 +387,3 @@ class DICOMImageReader:
 
     def __repr__(self) -> str:
         return f'DICOMImageReader({self.path})'
-
-
-def atomic_image_write(
-    image: sitk.Image,
-    path: PathLike,
-    backup_existing_file: bool = False,
-    compress: bool = True,
-    mkdir: bool = False
-):
-    """
-    Safely write image to disk, by:
-    1. Writing the image to a temporary file: path/to/tmp_[filename]
-    2. IF writing succeeded:
-    2a. (optional) rename existing file to path/to/backup_[filename]
-    2b. rename file to target name, which is an atomic operation
-    This way, no partially written files can exist at the target path (except for temporary files)
-    """
-    path = Path(path)
-
-    if mkdir:
-        os.makedirs(path.parent, exist_ok=True)
-
-    # save image to temporary file
-    path_tmp = path.with_name(f"tmp_{path.name}")
-    sitk.WriteImage(image, path_tmp.as_posix(), useCompression=compress)
-
-    # backup existing file?
-    if backup_existing_file and path.exists():
-        dst_path_bak = path.with_name(f"backup_{path.name}")
-        if dst_path_bak.exists():
-            raise FileExistsError(f"Existing backup file found at {dst_path_bak}.")
-        os.replace(path, dst_path_bak)
-
-    # rename temporary file
-    os.replace(path_tmp, path)

@@ -6,7 +6,7 @@ from dicomselect.database import Database
 
 
 def test_select_simple():
-    db = Database('tests/output/test.db')
+    db = Database('tests/output_expected/test.db')
     vals = ['75', '80', '97', '100']
     col = 'percent_sampling'
 
@@ -41,7 +41,7 @@ def test_select_simple():
 
 
 def test_select_complex():
-    db = Database('tests/output/test.db')
+    db = Database('tests/output_expected/test.db')
     with db as query:
         chained = query.where('percent_sampling', '>', '75').where('percent_sampling', '=', '80')
         assert chained.count == 6
@@ -57,7 +57,7 @@ def test_select_complex():
 
 
 def test_select_speed():
-    db = Database('tests/output/test.db')
+    db = Database('tests/output_expected/test.db')
     n = 500
     with db as query:
         now = time()
@@ -73,7 +73,7 @@ def test_select_speed():
 
 
 def test_select_info(capfd):
-    db = Database('tests/output/test.db')
+    db = Database('tests/output_expected/test.db')
     with db as query:
         paths_info = query.where('patient_id', '=', 'ProstateX-0000').info()
         paths_info.print()
