@@ -1,10 +1,17 @@
 from pathlib import Path
-from typing import List, Optional, Callable
+from typing import List, Optional, Callable, Dict
 import os
+from enum import Enum
 
 import SimpleITK as sitk
 
 from dicomselect.reader import DICOMImageReader
+
+
+class Mutation(Enum):
+    EXISTS = '~'
+    NEW = '+'
+    REMOVE = '-'
 
 
 class Convert:
@@ -47,11 +54,12 @@ class Plan:
         #         i += 1
         #         convert.target = convert.target[:-(zfill + 1)] + '_' + str(i).zfill(zfill)
 
-        self._source_dir = default_source_dir
+        self.source_dir = default_source_dir
         self._target_dir: Path = None
         self._extension: str = '.mha'
         self._remove_existing: bool = True
         self._overwrite_existing: bool = False
+        self._mutation: Dict[Convert, str] = dict()
 
     @property
     def source_dir(self) -> Path:
@@ -69,8 +77,10 @@ class Plan:
 
     @target_dir.setter
     def target_dir(self, value: Path):
-        assert not value.exists() or value.is_dir(), NotADirectoryError(f'{value} is not a directory.')
-        self._source_dir = value
+        assert value is not None, ValueError(f'target_dir is not set.')
+        assert value.exists(), NotADirectoryError(f'{value} does not exist.')
+        assert value.is_dir(), NotADirectoryError(f'{value} is not a directory.')
+        self._target_dir = value
 
     @property
     def extension(self) -> str:
@@ -97,7 +107,12 @@ class Plan:
     def overwrite_existing(self, value: bool):
         self._overwrite_existing = value
 
-    def print(self, source_dir: Path, target_dir: Path):
+    def _update(self):
+        self.target_dir = self._target_dir  # performs a validation of target dir
+
+        pass
+
+    def print(self):
         pass
 
     def compare(self):
