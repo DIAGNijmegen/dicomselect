@@ -1,10 +1,12 @@
-import re
-from pathlib import Path
-from typing import List, Optional, Callable, Dict, Union, Set, Tuple
 import os
+import re
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from enum import Enum
+from pathlib import Path
+from typing import List, Optional, Callable, Dict
 
 import SimpleITK as sitk
+from tqdm import tqdm
 
 from dicomselect.reader import DICOMImageReader
 
@@ -16,32 +18,36 @@ class Mutation(Enum):
 
 
 class Convert:
-    def __init__(self, id: str, path: str, target: str, columns: List[str], values: List[str]):
+    def __init__(self, uid: str, path: str, target: str, columns: List[str], values: List[str]):
         if len(columns) != len(values):
             raise RuntimeError()
 
+        self.uid = uid
         self.source = Path(path)
         for col, value in {columns[i]: values[i] for i in range(len(columns))}.items():
             target = target.replace('{' + col + '}', str(value))
-        self.target = Path(f'{target}_{id}')
+        self.target = Path(target)
         self.source_exists = False
         self.target_exists = False
 
     def __repr__(self):
         return f'{self.source} -> {self.target}'
 
-    def convert(self, source_dir: Path, target_dir: Path, postprocess_func):
+    def convert(self, suffix: str, source_dir: Path, target_dir: Path, postprocess_func):
         reader = DICOMImageReader(source_dir / self.source)
 
         image = reader.image
         if postprocess_func:
             image = postprocess_func(image)
 
-        target = target_dir / self.target
+        target = (target_dir / self.target).with_suffix(suffix)
         target.parent.mkdir(exist_ok=True)
         target_tmp = target.with_name(f"tmp_{target.name}")
         sitk.WriteImage(image, target_tmp.as_posix(), useCompression=True)
         os.replace(target_tmp, target)
+
+        # for .dicomselect
+        return f'{self.uid}\t{target.relative_to(target_dir)}'
 
 
 class Plan:
@@ -113,45 +119,72 @@ class Plan:
     def overwrite_existing(self, value: bool):
         self._overwrite_existing = value
 
-    def _add_mutation(self, key: Path, value: Mutation):
-        i = 0
-
-        while key in self._mutation:
-            pass
-
     def _update(self):
         self.target_dir = self._target_dir  # performs a validation of target dir
-        path_int: Dict[Path, int] = dict()
 
-        stem_suffix = self.suffix.replace('.', r'\.')
-        stem_regex = rf'__\d+{stem_suffix}$'
+        _dicomselect = self.target_dir / '.dicomselect'
+        _dicomselect_dict = dict()
+        try:
+            if _dicomselect.exists():
+                with open(_dicomselect, 'r') as dc:
+                    for line in dc.readlines():
+                        line_expected = re.search(r'([0-9a-f]+)\t(.+)', line)
+                        if line_expected:
+                            _dicomselect_dict[line_expected.group(1)] = Path(line_expected.group(2))
+                        else:
+                            raise
+        except:
+            print('.dicomselect file appears corrupt; overwrite_existing is forcibly set to True')
+            self.overwrite_existing = True
+            _dicomselect_dict.clear()
+
+        for convert in self._converts:
+            convert.source_exists = (self.source_dir / convert.source).exists()
+            convert.target_exists = (self.target_dir / convert.target).with_suffix(self.suffix).exists()
+            if convert.uid in _dicomselect_dict:
+                self._mutation[_dicomselect_dict[convert.uid]] = Mutation.OVERWRITE
+            else:
+                i = 0
+                while True:
+                    target = f'{convert.target}_{i}{self.suffix}'
+                    if target not in self._mutation:
+                        break
+                    i += 1
+                self._mutation[Path(target)] = Mutation.NEW
 
         for root, directories, files in os.walk(self.target_dir):
             for fn in files:
                 filepath = (Path(root) / fn).relative_to(self.target_dir)
-                stem = re.search(stem_regex, filepath.name)
-                if stem:
-                    filepath = filepath.parent / filepath.name[:stem.span()[0]]
-                path_int[filepath] = path_int.get(filepath, 0) + 1
-
-        for convert in self._converts:
-            convert.source_exists = (self.source_dir / convert.source).exists()
-            convert.target_exists = (self.target_dir / convert.target).exists()
-            path_int[convert.target] = path_int.get(convert.target, 0) + 1
-
-        # source and target are always unique, so i can do a pure add/remove/overwrite now
-
-
-        pass
+                if filepath not in self._mutation and filepath.name != _dicomselect.name:
+                    self._mutation[filepath] = Mutation.REMOVE
 
     def print(self, save: Optional[Path] = None):
         self._update()
         pass
 
-    def test(self):
-        pass
+    def execute(self, max_workers: int = 4, postprocess_func: Optional[Callable[[sitk.Image], sitk.Image]] = None):
+        self._update()
+        errors = []
 
-    def execute(self, postprocess_func: Optional[Callable[[sitk.Image], sitk.Image]] = None):
-        pass
+        _dicomselect = list()
 
+        # TODO: use self._mutation
+        print(f"Converting {len(self._converts)} DICOM series from {self.source_dir} to {self.target_dir}")
+        with tqdm(total=len(self._converts)) as pbar, ThreadPoolExecutor(max_workers=max_workers) as pool:
+            convert_args = (self.suffix, self.source_dir, self.target_dir, postprocess_func)
+            futures = [pool.submit(Convert.convert, convert, *convert_args) for convert in self._converts]
+            for future in as_completed(futures):
+                _dicomselect.append(future.result())
+                errors.append(future.exception())
+                pbar.update()
+
+        with open(self.target_dir / '.dicomselect', 'w') as f:
+            f.write('\n'.join(_dicomselect))
+
+        print(f"Completed conversion with {len(errors)} errors.")
+        print(self._format_errors(errors))
+
+    @staticmethod
+    def _format_errors(errors):
+        return "\t" + "\n\t".join([str(e) for e in errors if e])
 

@@ -78,7 +78,7 @@ class Database:
 
     def plan(self, filepath: str, *queries: Query):
         """
-        Convert the results of queries to MHA files.
+        Prepare a conversion plan, which can convert the results of queries to MHA files.
 
         Parameters
         ----------
@@ -106,7 +106,7 @@ class Database:
             self._conn.execute('CREATE TEMPORARY TABLE convert_ids (id INTEGER)')
             self._conn.executemany('INSERT INTO convert_ids (id) VALUES (?)', [(i,) for i in ids])
             converts_fetched = self._conn.execute(
-                f'SELECT data.id, path, {", ".join(requested_cols)} FROM data JOIN convert_ids ON data.id = convert_ids.id').fetchall()
+                f'SELECT dicomselect_uid, path, {", ".join(requested_cols)} FROM data JOIN convert_ids ON data.id = convert_ids.id').fetchall()
             converts = [Convert(fetched[0], fetched[1], filepath, requested_cols, fetched[2:]) for fetched in converts_fetched]
 
         return Plan(self.source_dir, converts)

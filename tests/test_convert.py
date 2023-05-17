@@ -14,4 +14,5 @@ def test_plan():
 
     plan = db.plan('{patient_id}/prostateX_{protocol_name}_{acquisition_date}', query_0000, query_0001)
     plan.target_dir = 'tests/output'
-    plan.print()
+    # plan.print()
+    plan.execute(max_workers=1)
