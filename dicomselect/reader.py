@@ -1,5 +1,6 @@
 import os
 import tempfile
+import hashlib
 import zipfile
 from pathlib import Path
 from typing import Dict, List, Optional, Tuple, Union
@@ -92,6 +93,8 @@ class DICOMImageReader:
     def metadata(self) -> Dict[str, str]:
         if self._metadata is None:
             self._metadata = self._read_metadata()
+            uid_str = '_'.join([str(self.metadata[tag.name]) for tag in DEFAULT_DICOM_TAGS])
+            self._metadata['dicomselect_uid'] = hashlib.blake2b(uid_str.encode()).hexdigest()
         return self._metadata
 
     def column_info(self):
@@ -294,7 +297,6 @@ class DICOMImageReader:
         metadata = {}
         for tag in self._dcm_tags:
             # collect metadata with DICOM names, e.g. patientsage, as keys)
-            raise
             metadata[tag.name] = tag.convert(ref.GetMetaData(tag.key.lower()).strip() if ref.HasMetaDataKey(tag.key) else '')
         if self._allow_raw_tags:
             for key in ref.GetMetaDataKeys():
@@ -308,6 +310,7 @@ class DICOMImageReader:
 
         metadata["spacing_in_plane"] = str(ref.GetSpacing()[0:2])
         metadata["image_direction"] = str(ref.GetDirection())
+
         return metadata
 
     def _collect_metadata_pydicom(self, ds: "pydicom.dataset.Dataset") -> Dict[str, str]:
