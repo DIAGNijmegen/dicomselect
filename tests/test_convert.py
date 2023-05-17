@@ -13,4 +13,5 @@ def test_plan():
         query_0001 = query.where('patient_id', '=', 'ProstateX-0001')
 
     plan = db.plan('{patient_id}/prostateX_{protocol_name}_{acquisition_date}', query_0000, query_0001)
-    pass
+    plan.target_dir = 'tests/output'
+    plan.print()

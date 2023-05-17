@@ -1,23 +1,22 @@
+import binascii
 import os
 import re
 import shutil
-import binascii
 import sqlite3
 import tempfile
 import warnings
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from os import PathLike
 from pathlib import Path
-from typing import Dict, Tuple, Callable, Optional
+from typing import Dict, Tuple
 
 import pandas as pd
 from tqdm import tqdm
-import SimpleITK as sitk
 
+from dicomselect.convert import Convert, Plan
 from dicomselect.query import Query
 from dicomselect.queryfactory import QueryFactory
 from dicomselect.reader import DICOMImageReader
-from dicomselect.convert import Convert, Plan
 
 database_version = '0.2.0'
 
@@ -84,9 +83,11 @@ class Database:
         Parameters
         ----------
         filepath: PathLike
-            Dictates the form of the directory and filename structure. Use braces along with column names to replace
-            with that column value. Use forward slash to create a directory structure.
+            Dictates the form of the directory and filename structure, omitting the suffix.
+            Use braces along with column names to replace with that column value.
+            Use forward slash to create a directory structure.
             (see Query.columns for a full list of available columns).
+            A unique id will be appended at the end.
         queries: Query
             The results of the query object will be converted to MHA.
 
@@ -105,8 +106,8 @@ class Database:
             self._conn.execute('CREATE TEMPORARY TABLE convert_ids (id INTEGER)')
             self._conn.executemany('INSERT INTO convert_ids (id) VALUES (?)', [(i,) for i in ids])
             converts_fetched = self._conn.execute(
-                f'SELECT path, {", ".join(requested_cols)} FROM data JOIN convert_ids ON data.id = convert_ids.id').fetchall()
-            converts = [Convert(fetched[0], filepath, requested_cols, fetched[1:]) for fetched in converts_fetched]
+                f'SELECT data.id, path, {", ".join(requested_cols)} FROM data JOIN convert_ids ON data.id = convert_ids.id').fetchall()
+            converts = [Convert(fetched[0], fetched[1], filepath, requested_cols, fetched[2:]) for fetched in converts_fetched]
 
         return Plan(self.source_dir, converts)
 
