@@ -3,8 +3,9 @@ import re
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from enum import Enum
 from pathlib import Path
-from typing import List, Optional, Callable, Dict
+from typing import List, Optional, Callable, Dict, Tuple
 
+from treelib import Tree
 import SimpleITK as sitk
 from tqdm import tqdm
 
@@ -54,22 +55,13 @@ class Plan:
     def __init__(self, default_source_dir: Path, converts: List[Convert]):
         self._converts = converts
 
-        # convert_targets = [c.target for c in converts]
-        # zfill = max(3, len(str(len(self._converts))))
-        # for convert in converts:
-        #     i = 0
-        #     convert.target = convert.target + '_' + '0' * zfill
-        #     while convert.target in convert_targets:
-        #         i += 1
-        #         convert.target = convert.target[:-(zfill + 1)] + '_' + str(i).zfill(zfill)
-
         self.remove_existing: bool = True
         self.overwrite_existing: bool = False
         self.source_dir = default_source_dir
         self.suffix = '.mha'
-
         self._target_dir: Path = None
-        self._mutation: Dict[Path, int] = dict()
+
+        self._mutation: Dict[Path, Tuple[Mutation, Convert]] = dict()
 
     @property
     def source_dir(self) -> Path:
@@ -80,7 +72,7 @@ class Plan:
         value = Path(value)
         assert value.exists(), NotADirectoryError(f'{value} does not exist.')
         assert value.is_dir(), NotADirectoryError(f'{value} is not a directory.')
-        self._source_dir = value
+        self._source_dir = value.absolute()
 
     @property
     def target_dir(self) -> Path:
@@ -89,10 +81,10 @@ class Plan:
     @target_dir.setter
     def target_dir(self, value: os.PathLike):
         value = Path(value)
-        assert value is not None, ValueError(f'target_dir is not set.')
+        assert value is not None, ValueError('target_dir is not set.')
         assert value.exists(), NotADirectoryError(f'{value} does not exist.')
         assert value.is_dir(), NotADirectoryError(f'{value} is not a directory.')
-        self._target_dir = value
+        self._target_dir = value.absolute()
 
     @property
     def suffix(self) -> str:
@@ -119,7 +111,7 @@ class Plan:
     def overwrite_existing(self, value: bool):
         self._overwrite_existing = value
 
-    def _update(self):
+    def _update_mutations(self):
         self.target_dir = self._target_dir  # performs a validation of target dir
 
         _dicomselect = self.target_dir / '.dicomselect'
@@ -138,11 +130,12 @@ class Plan:
             self.overwrite_existing = True
             _dicomselect_dict.clear()
 
+        self._mutation.clear()
         for convert in self._converts:
             convert.source_exists = (self.source_dir / convert.source).exists()
             convert.target_exists = (self.target_dir / convert.target).with_suffix(self.suffix).exists()
             if convert.uid in _dicomselect_dict:
-                self._mutation[_dicomselect_dict[convert.uid]] = Mutation.OVERWRITE
+                self._mutation[_dicomselect_dict[convert.uid]] = (Mutation.OVERWRITE, convert)
             else:
                 i = 0
                 while True:
@@ -150,36 +143,95 @@ class Plan:
                     if target not in self._mutation:
                         break
                     i += 1
-                self._mutation[Path(target)] = Mutation.NEW
+                self._mutation[Path(target)] = (Mutation.NEW, convert)
 
         for root, directories, files in os.walk(self.target_dir):
             for fn in files:
                 filepath = (Path(root) / fn).relative_to(self.target_dir)
                 if filepath not in self._mutation and filepath.name != _dicomselect.name:
-                    self._mutation[filepath] = Mutation.REMOVE
+                    self._mutation[filepath] = (Mutation.REMOVE, None)
 
-    def print(self, save: Optional[Path] = None):
-        self._update()
-        pass
+        mutation_list = list(self._mutation.items())
+        for path, (mut, _) in mutation_list:
+            del_overwrite = not self.overwrite_existing and mut == Mutation.OVERWRITE
+            del_remove = not self.remove_existing and mut == Mutation.REMOVE
+            if del_overwrite or del_remove:
+                self._mutation.pop(path)
+
+    def print(self, save: Optional[os.PathLike] = None) -> str:
+        """
+        Prints the conversion plan given the current parameters.
+
+        Parameters
+        ----------
+        save: PathLike
+            Target directory to save a text file containing the conversion plan
+
+        Returns
+        -------
+        The conversion plan as a string.
+        """
+        self._update_mutations()
+        tree = Tree()
+        root = tree.create_node('.', Path('.'))
+        for path, (mut, _) in self._mutation.items():
+            prev_parent = root
+            for parent in path.parents:
+                if parent not in tree:
+                    tree.create_node(str(parent), parent, parent=prev_parent.identifier)
+            tree.create_node(f'({mut.value}) {path.name}', path, parent=path.parent)
+
+        text = 'dicomselect conversion plan\n\n'
+        parameters = ['source_dir', 'target_dir', 'suffix', 'overwrite_existing', 'remove_existing']
+        for p in parameters:
+            p_attr = getattr(self, p)
+            if isinstance(p_attr, Path):
+                p_attr = p_attr.as_posix()
+            text += f'{p:<20}{p_attr}\n'
+
+        text += '\n' + tree.show(stdout=False)
+
+        if save:
+            save = Path(save)
+            assert save.is_dir(), NotADirectoryError(f'{save} is not a directory.')
+            with open(save / '.dicomselect.plan.txt', 'w') as f:
+                f.write(text)
+        else:
+            print(text)
+        return text
 
     def execute(self, max_workers: int = 4, postprocess_func: Optional[Callable[[sitk.Image], sitk.Image]] = None):
-        self._update()
+        """
+        Execute the conversion plan.
+
+        Parameters
+        ----------
+        max_workers: int
+            Max workers for the parallel process.
+        postprocess_func:
+            Postprocess function which takes a SimpleITK.Image and expects an output SimpleITK.Image, just prior to conversion.
+        """
+        self._update_mutations()
         errors = []
+        _dicomselect = []
+        convert_args = (self.suffix, self.source_dir, self.target_dir, postprocess_func)
 
-        _dicomselect = list()
+        def _execute(path: Path, convert: Convert):
+            if convert:
+                convert.convert(*convert_args)
+            else:
+                os.remove(self.target_dir / path)
 
-        # TODO: use self._mutation
         print(f"Converting {len(self._converts)} DICOM series from {self.source_dir} to {self.target_dir}")
         with tqdm(total=len(self._converts)) as pbar, ThreadPoolExecutor(max_workers=max_workers) as pool:
-            convert_args = (self.suffix, self.source_dir, self.target_dir, postprocess_func)
-            futures = [pool.submit(Convert.convert, convert, *convert_args) for convert in self._converts]
+            futures = [pool.submit(_execute, path, convert) for path, (_, convert) in self._mutation.items()]
             for future in as_completed(futures):
                 _dicomselect.append(future.result())
                 errors.append(future.exception())
                 pbar.update()
 
         with open(self.target_dir / '.dicomselect', 'w') as f:
-            f.write('\n'.join(_dicomselect))
+            f.write('\n'.join([item for item in _dicomselect if item]))
 
         print(f"Completed conversion with {len(errors)} errors.")
         print(self._format_errors(errors))
@@ -187,4 +239,3 @@ class Plan:
     @staticmethod
     def _format_errors(errors):
         return "\t" + "\n\t".join([str(e) for e in errors if e])
-

@@ -14,5 +14,7 @@ def test_plan():
 
     plan = db.plan('{patient_id}/prostateX_{protocol_name}_{acquisition_date}', query_0000, query_0001)
     plan.target_dir = 'tests/output'
-    # plan.print()
+    plan.overwrite_existing = True
+    plan.print()
     plan.execute(max_workers=1)
+    # TODO: proper tests for conversion

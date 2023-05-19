@@ -76,7 +76,7 @@ class Database:
     def close(self):
         self._conn.close()
 
-    def plan(self, filepath: str, *queries: Query):
+    def plan(self, filepath: str, *queries: Query) -> Plan:
         """
         Prepare a conversion plan, which can convert the results of queries to MHA files.
 
