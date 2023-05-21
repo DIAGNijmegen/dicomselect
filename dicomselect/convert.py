@@ -145,7 +145,7 @@ class Plan:
                     i += 1
                 self._mutation[Path(target)] = (Mutation.NEW, convert)
 
-        for root, directories, files in os.walk(self.target_dir):
+        for root, directories, files in tqdm(os.walk(self.target_dir), desc="Checking existing files"):
             for fn in files:
                 filepath = (Path(root) / fn).relative_to(self.target_dir)
                 if filepath not in self._mutation and filepath.name != _dicomselect.name:
