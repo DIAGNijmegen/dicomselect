@@ -145,11 +145,13 @@ class Plan:
                     i += 1
                 self._mutation[Path(target)] = (Mutation.NEW, convert)
 
-        for root, directories, files in tqdm(os.walk(self.target_dir), desc="Checking existing files"):
-            for fn in files:
-                filepath = (Path(root) / fn).relative_to(self.target_dir)
-                if filepath not in self._mutation and filepath.name != _dicomselect.name:
-                    self._mutation[filepath] = (Mutation.REMOVE, None)
+        if self.remove_existing:
+            # gather a list of files in target_dir that are not in the conversion plan
+            for root, directories, files in tqdm(os.walk(self.target_dir), desc="Checking existing files"):
+                for fn in files:
+                    filepath = (Path(root) / fn).relative_to(self.target_dir)
+                    if filepath not in self._mutation and filepath.name != _dicomselect.name:
+                        self._mutation[filepath] = (Mutation.REMOVE, None)
 
         mutation_list = list(self._mutation.items())
         for path, (mut, _) in mutation_list:
