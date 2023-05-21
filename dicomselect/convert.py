@@ -160,21 +160,25 @@ class Plan:
             if del_overwrite or del_remove:
                 self._mutation.pop(path)
 
-    def print(self, save_path: Optional[os.PathLike] = None) -> str:
+    def compile(self) -> "Plan":
         """
-        Prints the conversion plan given the current parameters.
+        Compiles the conversion plan given the current parameters.
 
-        Parameters
-        ----------
-        save: PathLike
-            Target path to save a text file containing the conversion plan.
-            If a directory, saves to the directory with the default name 'dicomselect_conversion_plan.txt'.
+        Returns
+        -------
+        self
+        """
+        self._update_mutations()
+        return self
+
+    def __str__(self) -> str:
+        """
+        Convert the conversion plan to a string, as tree representation.
 
         Returns
         -------
         The conversion plan as a string.
         """
-        self._update_mutations()
         tree = Tree()
         root = tree.create_node('.', Path('.'))
         for path, (mut, _) in self._mutation.items():
@@ -194,15 +198,27 @@ class Plan:
 
         text += '\n' + tree.show(stdout=False)
 
-        if save_path is not None:
-            save_path = Path(save_path)
-            if save_path.is_dir():
-                save_path = save_path / 'dicomselect_conversion_plan.txt'
-            with open(save_path, 'w') as f:
-                f.write(text)
-        else:
-            print(text)
         return text
+
+    def save(self, path: os.PathLike) -> str:
+        """Save the conversion plan to a file."""
+        path = Path(path)
+        if path.is_dir():
+            path = path / 'dicomselect_conversion_plan.json'
+
+        conversion_plan = ...  # TODO: implement
+        with open(path, 'w') as f:
+            f.write(conversion_plan)
+
+    @staticmethod
+    def from_file(path: os.PathLike) -> "Plan":
+        """Load a conversion plan from a file."""
+        path = Path(path)
+        if path.is_dir():
+            path = path / 'dicomselect_conversion_plan.json'
+
+        with open(path, 'r') as f:
+            raise NotImplementedError
 
     def execute(self, max_workers: int = 4, postprocess_func: Optional[Callable[[sitk.Image], sitk.Image]] = None):
         """
