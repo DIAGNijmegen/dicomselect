@@ -55,7 +55,7 @@ class Plan:
     def __init__(self, default_source_dir: Path, converts: List[Convert]):
         self._converts = converts
 
-        self.remove_existing: bool = True
+        self.remove_existing: bool = False
         self.overwrite_existing: bool = False
         self.source_dir = default_source_dir
         self.suffix = '.mha'
