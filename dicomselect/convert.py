@@ -131,7 +131,7 @@ class Plan:
             _dicomselect_dict.clear()
 
         self._mutation.clear()
-        for convert in self._converts:
+        for convert in tqdm(self._converts, desc="Checking conversion plan"):
             convert.source_exists = (self.source_dir / convert.source).exists()
             convert.target_exists = (self.target_dir / convert.target).with_suffix(self.suffix).exists()
             if convert.uid in _dicomselect_dict:
