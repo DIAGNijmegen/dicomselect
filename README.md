@@ -55,9 +55,21 @@ db = Database('/path/to/dicomselect_archive.db').open()
 query1 = db.where("series_description", "LIKE", mapping["hbv"]["SeriesDescription"])
 query2 = db.where("image_type", "LIKE", mapping["hbv"]["ImageType"])
 query = query1.union(query2)
+db.close()
 ```
 
 # Show info
 ```python
 query.info().filter("series_description").print()
+```
+
+# Convert
+```python
+from dicomselect.database import Database
+db = Database('/path/to/dicomselect_archive.db')
+plan = db.plan('{patient_id}/{series_description}_{patient_age}', query)
+plan.target_dir = '/path/to/target_dir'
+plan.suffix = '.mha'
+plan.print()
+plan.execute(max_workers=4)
 ```
