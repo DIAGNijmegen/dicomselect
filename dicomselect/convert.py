@@ -118,8 +118,8 @@ class Plan:
         _dicomselect_dict = dict()
         try:
             if _dicomselect.exists():
-                with open(_dicomselect, 'r') as dc:
-                    for line in dc.readlines():
+                with open(_dicomselect, 'r') as fp:
+                    for line in fp.readlines():
                         line_expected = re.search(r'([0-9a-f]+)\t(.+)', line)
                         if line_expected:
                             _dicomselect_dict[line_expected.group(1)] = Path(line_expected.group(2))
