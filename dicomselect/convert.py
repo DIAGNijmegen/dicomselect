@@ -3,11 +3,11 @@ import re
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from enum import Enum
 from pathlib import Path
-from typing import List, Optional, Callable, Dict, Tuple
+from typing import Callable, Dict, List, Optional, Tuple
 
-from treelib import Tree
 import SimpleITK as sitk
 from tqdm import tqdm
+from treelib import Tree
 
 from dicomselect.reader import DICOMImageReader
 
@@ -158,14 +158,15 @@ class Plan:
             if del_overwrite or del_remove:
                 self._mutation.pop(path)
 
-    def print(self, save: Optional[os.PathLike] = None) -> str:
+    def print(self, save_path: Optional[os.PathLike] = None) -> str:
         """
         Prints the conversion plan given the current parameters.
 
         Parameters
         ----------
         save: PathLike
-            Target directory to save a text file containing the conversion plan
+            Target path to save a text file containing the conversion plan.
+            If a directory, saves to the directory with the default name 'dicomselect_conversion_plan.txt'.
 
         Returns
         -------
@@ -191,10 +192,11 @@ class Plan:
 
         text += '\n' + tree.show(stdout=False)
 
-        if save:
-            save = Path(save)
-            assert save.is_dir(), NotADirectoryError(f'{save} is not a directory.')
-            with open(save / '.dicomselect.plan.txt', 'w') as f:
+        if save_path is not None:
+            save_path = Path(save_path)
+            if save_path.is_dir():
+                save_path = save_path / 'dicomselect_conversion_plan.txt'
+            with open(save_path, 'w') as f:
                 f.write(text)
         else:
             print(text)
