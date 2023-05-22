@@ -3,11 +3,11 @@ import re
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from enum import Enum
 from pathlib import Path
-from typing import List, Optional, Callable, Dict, Tuple
+from typing import Callable, Dict, List, Optional, Tuple
 
-from treelib import Tree
 import SimpleITK as sitk
 from tqdm import tqdm
+from treelib import Tree
 
 from dicomselect.reader import DICOMImageReader
 
@@ -55,7 +55,7 @@ class Plan:
     def __init__(self, default_source_dir: Path, converts: List[Convert]):
         self._converts = converts
 
-        self.remove_existing: bool = True
+        self.remove_existing: bool = False
         self.overwrite_existing: bool = False
         self.source_dir = default_source_dir
         self.suffix = '.mha'
@@ -118,8 +118,8 @@ class Plan:
         _dicomselect_dict = dict()
         try:
             if _dicomselect.exists():
-                with open(_dicomselect, 'r') as dc:
-                    for line in dc.readlines():
+                with open(_dicomselect, 'r') as fp:
+                    for line in fp.readlines():
                         line_expected = re.search(r'([0-9a-f]+)\t(.+)', line)
                         if line_expected:
                             _dicomselect_dict[line_expected.group(1)] = Path(line_expected.group(2))
@@ -131,7 +131,7 @@ class Plan:
             _dicomselect_dict.clear()
 
         self._mutation.clear()
-        for convert in self._converts:
+        for convert in tqdm(self._converts, desc="Checking conversion plan"):
             convert.source_exists = (self.source_dir / convert.source).exists()
             convert.target_exists = (self.target_dir / convert.target).with_suffix(self.suffix).exists()
             if convert.uid in _dicomselect_dict:
@@ -145,11 +145,13 @@ class Plan:
                     i += 1
                 self._mutation[Path(target)] = (Mutation.NEW, convert)
 
-        for root, directories, files in os.walk(self.target_dir):
-            for fn in files:
-                filepath = (Path(root) / fn).relative_to(self.target_dir)
-                if filepath not in self._mutation and filepath.name != _dicomselect.name:
-                    self._mutation[filepath] = (Mutation.REMOVE, None)
+        if self.remove_existing:
+            # gather a list of files in target_dir that are not in the conversion plan
+            for root, directories, files in tqdm(os.walk(self.target_dir), desc="Checking existing files"):
+                for fn in files:
+                    filepath = (Path(root) / fn).relative_to(self.target_dir)
+                    if filepath not in self._mutation and filepath.name != _dicomselect.name:
+                        self._mutation[filepath] = (Mutation.REMOVE, None)
 
         mutation_list = list(self._mutation.items())
         for path, (mut, _) in mutation_list:
@@ -158,20 +160,25 @@ class Plan:
             if del_overwrite or del_remove:
                 self._mutation.pop(path)
 
-    def print(self, save: Optional[os.PathLike] = None) -> str:
+    def compile(self) -> "Plan":
         """
-        Prints the conversion plan given the current parameters.
+        Compiles the conversion plan given the current parameters.
 
-        Parameters
-        ----------
-        save: PathLike
-            Target directory to save a text file containing the conversion plan
+        Returns
+        -------
+        self
+        """
+        self._update_mutations()
+        return self
+
+    def __str__(self) -> str:
+        """
+        Convert the conversion plan to a string, as tree representation.
 
         Returns
         -------
         The conversion plan as a string.
         """
-        self._update_mutations()
         tree = Tree()
         root = tree.create_node('.', Path('.'))
         for path, (mut, _) in self._mutation.items():
@@ -191,14 +198,27 @@ class Plan:
 
         text += '\n' + tree.show(stdout=False)
 
-        if save:
-            save = Path(save)
-            assert save.is_dir(), NotADirectoryError(f'{save} is not a directory.')
-            with open(save / '.dicomselect.plan.txt', 'w') as f:
-                f.write(text)
-        else:
-            print(text)
         return text
+
+    def save(self, path: os.PathLike) -> str:
+        """Save the conversion plan to a file."""
+        path = Path(path)
+        if path.is_dir():
+            path = path / 'dicomselect_conversion_plan.json'
+
+        conversion_plan = ...  # TODO: implement
+        with open(path, 'w') as f:
+            f.write(conversion_plan)
+
+    @staticmethod
+    def from_file(path: os.PathLike) -> "Plan":
+        """Load a conversion plan from a file."""
+        path = Path(path)
+        if path.is_dir():
+            path = path / 'dicomselect_conversion_plan.json'
+
+        with open(path, 'r') as f:
+            raise NotImplementedError
 
     def execute(self, max_workers: int = 4, postprocess_func: Optional[Callable[[sitk.Image], sitk.Image]] = None):
         """
