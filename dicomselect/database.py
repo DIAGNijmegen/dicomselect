@@ -8,7 +8,7 @@ import warnings
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from os import PathLike
 from pathlib import Path
-from typing import Dict, Tuple
+from typing import Dict, Tuple, Optional
 
 import pandas as pd
 from tqdm import tqdm
@@ -89,10 +89,10 @@ class Database:
             (see Query.columns for a full list of available columns).
             A unique id will be appended at the end.
 
-            Illegal characters will be replaced with '_'.
+            Illegal characters will be replaced with '#'.
             Blank column values will be replaced with '(column_name)=blank'
         queries: Query
-            The results of the query object will be converted to MHA.
+            The combined results of the query object will be converted to MHA.
 
         Returns
         -------
