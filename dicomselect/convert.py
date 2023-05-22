@@ -20,21 +20,32 @@ class Mutation(Enum):
     MISSING = '!'
 
 
-def serialize(obj):
-    if isinstance(obj, Convert):
-        return json.dumps(obj.__dict__, default=serialize)
-    if isinstance(obj, Path):
-        return obj.as_posix()
-    return obj
+def load_plan(path: os.PathLike) -> "Plan":
+    """Load a conversion plan from a json file."""
+    path = Path(path)
+    if path.is_dir():
+        path = path / 'dicomselect_conversion_plan.json'
+
+    with open(path.with_suffix('.json'), 'r') as f:
+        plan_json = json.load(f)
+
+    converts = [Convert(**json.loads(c), columns=[], values=[]) for c in plan_json['_converts']]
+    plan = Plan(plan_json['source_dir'], converts)
+    plan.target_dir = plan_json['target_dir']
+    plan.suffix = plan_json['suffix']
+    plan.overwrite_existing = plan_json['overwrite_existing']
+    plan.remove_existing = plan_json['remove_existing']
+
+    return plan
 
 
 class Convert:
-    def __init__(self, uid: str, path: str, target: str, columns: List[str], values: List[str]):
+    def __init__(self, uid: str, source: str, target: str, columns: List[str], values: List[str]):
         if len(columns) != len(values):
             raise RuntimeError()
 
         self.uid = uid
-        self.source = Path(path)
+        self.source = Path(source)
         for col, value in {columns[i]: values[i] for i in range(len(columns))}.items():
             target = self._column_replace_sanitize(target, col, value)
         self.target = Path(target)
@@ -73,13 +84,6 @@ class Convert:
 
         # for .dicomselect
         return f'{self.uid}\t{target.relative_to(target_dir)}'
-
-    def serialize(self):
-        return json.dumps({'uid': self.uid, 'source': self.source.as_posix(), 'target': self.target.as_posix()})
-
-    @staticmethod
-    def deserialize(convert: str) -> "Convert":
-        return Convert(**json.loads(convert))
 
 
 class Plan:
@@ -247,32 +251,38 @@ class Plan:
 
         return tree
 
-    def _parameters(self) -> Dict[str, Any]:
+    def _parameters(self) -> dict:
         parameters = ['source_dir', 'target_dir', 'suffix', 'overwrite_existing', 'remove_existing']
-        parameters_attrs = {}
-        for p in parameters:
-            p_attr = getattr(self, p)
-            parameters_attrs[p] = p_attr.as_posix() if isinstance(p_attr, Path) else p_attr
-        return parameters_attrs
+        return {key: self._serialize(getattr(self, key)) for key in parameters}
 
-    def print(self):
+    @staticmethod
+    def _serialize(obj):
+        if isinstance(obj, Convert):
+            return json.dumps(obj.__dict__, default=Plan._serialize)
+        if isinstance(obj, Path):
+            return obj.as_posix()
+        return obj
+
+    def print(self) -> str:
         """
         Prints the conversion plan as a string, in a tree representation.
+
+        Returns
+        -------
+        The printout as a str.
         """
         self._update_mutations()
 
         tree = self._tree()
         text = 'dicomselect conversion plan\n\n'
-
-        parameters = ['source_dir', 'target_dir', 'suffix', 'overwrite_existing', 'remove_existing']
-        for p in self._parameters.items():
-            text += f'{p:<20}{p}\n'
-
+        text += '\n'.join([f'{name:<20}{value}' for name, value in self._parameters().items()])
         if len(self._missing) > 0:
             text += f'{len(self._missing)} files not found in {self.source_dir}!'
             text += '\n\t'.join([f'! {str(m)}' for m in self._missing])
 
-        print(text + '\n' + tree.show(stdout=False))
+        text += '\n' + tree.show(stdout=False)
+        print(text)
+        return text
 
     def save_as(self, path: os.PathLike) -> str:
         """Save the conversion plan to a file."""
@@ -281,26 +291,10 @@ class Plan:
         path = Path(path)
         if path.is_dir():
             path = path / 'dicomselect_conversion_plan.json'
-            # if isinstance(obj, Convert):
-            #     return {'convert': 'convert'}
-            # if isinstance(obj, Path):
-            #     return {'p': 'p'}
-            # return {'baisc': 'baisc'}
 
-        x = json.dumps(self.__dict__, default=serialize)
-        pass
-        # with open(path, 'w') as f:
-        #     f.write(conversion_plan)
-
-    @staticmethod
-    def from_file(path: os.PathLike) -> "Plan":
-        """Load a conversion plan from a json file."""
-        path = Path(path)
-        if path.is_dir():
-            path = path / 'dicomselect_conversion_plan.json'
-
-        with open(path, 'r') as f:
-            raise NotImplementedError
+        plan = json.dumps({**self._parameters(), '_converts': self._converts}, default=self._serialize, indent=2)
+        with open(path.with_suffix('.json'), 'w') as f:
+            f.write(plan)
 
     def execute(self, max_workers: int = 4, postprocess_func: Optional[Callable[[sitk.Image], sitk.Image]] = None):
         """
@@ -320,7 +314,7 @@ class Plan:
 
         def _execute(path: Path, mutation: Mutation, convert: Convert):
             if convert:
-                convert.convert(*convert_args)
+                return convert.convert(*convert_args)
             elif mutation == Mutation.REMOVE:
                 os.remove(self.target_dir / path)
 
