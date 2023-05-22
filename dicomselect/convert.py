@@ -130,8 +130,7 @@ class Plan:
     def target_dir(self, value: os.PathLike):
         value = Path(value).absolute()
         assert value is not None, ValueError('target_dir is not set.')
-        assert value.exists(), NotADirectoryError(f'{value} does not exist.')
-        assert value.is_dir(), NotADirectoryError(f'{value} is not a directory.')
+        assert not value.exists() or value.is_dir(), NotADirectoryError(f'{value} is not a directory.')
         self._set_dirty('target_dir', value)
         self._target_dir = value
 
@@ -311,6 +310,9 @@ class Plan:
         errors = []
         _dicomselect = []
         convert_args = (self.suffix, self.source_dir, self.target_dir, postprocess_func)
+
+        if not self.target_dir.exists():
+            self.target_dir.mkdir(parents=True)
 
         def _execute(path: Path, mutation: Mutation, convert: Convert):
             if convert:
