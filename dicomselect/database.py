@@ -88,6 +88,9 @@ class Database:
             Use forward slash to create a directory structure.
             (see Query.columns for a full list of available columns).
             A unique id will be appended at the end.
+
+            Illegal characters will be replaced with '_'.
+            Blank column values will be replaced with '(column_name)=blank'
         queries: Query
             The results of the query object will be converted to MHA.
 

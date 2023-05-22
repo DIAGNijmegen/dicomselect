@@ -26,17 +26,25 @@ class Convert:
         self.uid = uid
         self.source = Path(path)
         for col, value in {columns[i]: values[i] for i in range(len(columns))}.items():
-            target = self._replace_sanitize(target, '{' + col + '}', value)
+            target = self._column_replace_sanitize(target, col, value)
         self.target = Path(target)
         self.source_exists = False
         self.target_exists = False
 
+    # noinspection RegExpRedundantEscape
     @staticmethod
-    def _replace_sanitize(text: str, value: str, replace):
-        text = text.replace(value, str(replace))
+    def _column_replace_sanitize(text: str, col: str, value):
+        placeholder = '{' + col + '}'
+        text = text.replace(placeholder, str(value))
+        # no non-printable characters
         text = re.sub(r'[\x00-\x1F]', '', text)
-        # noinspection RegExpRedundantEscape
+        # forbidden ascii characters
         text = re.sub(r'[<>:"\/\\\|\?\*]', '_', text)
+        # may not end with a dot or space
+        text = re.sub(r'[\. ]+$', '', text)
+        # if the result is empty, return [col]=blank instead
+        if len(text) == 0:
+            return f'{col}=blank'
         return text
 
     def __repr__(self):
