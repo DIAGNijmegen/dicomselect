@@ -26,10 +26,18 @@ class Convert:
         self.uid = uid
         self.source = Path(path)
         for col, value in {columns[i]: values[i] for i in range(len(columns))}.items():
-            target = target.replace('{' + col + '}', str(value))
+            target = self._replace_sanitize(target, '{' + col + '}', value)
         self.target = Path(target)
         self.source_exists = False
         self.target_exists = False
+
+    @staticmethod
+    def _replace_sanitize(text: str, value: str, replace):
+        text = text.replace(value, str(replace))
+        text = re.sub(r'[\x00-\x1F]', '', text)
+        # noinspection RegExpRedundantEscape
+        text = re.sub(r'[<>:"\/\\\|\?\*]', '_', text)
+        return text
 
     def __repr__(self):
         return f'{self.source} -> {self.target}'
