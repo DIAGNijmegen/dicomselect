@@ -64,12 +64,14 @@ query.info().filter("series_description").print()
 ```
 
 # Convert
+
 ```python
 from dicomselect.database import Database
+
 db = Database('/path/to/dicomselect_archive.db')
 plan = db.plan('{patient_id}/{series_description}_{patient_age}', query)
 plan.target_dir = '/path/to/target_dir'
-plan.suffix = '.mha'
+plan.extension = '.mha'
 plan.print()
 plan.execute(max_workers=4)
 ```

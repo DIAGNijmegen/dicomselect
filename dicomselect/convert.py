@@ -3,8 +3,8 @@ import os
 import re
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from enum import Enum
-from pathlib import Path, WindowsPath
-from typing import Callable, Dict, List, Optional, Tuple, Any
+from pathlib import Path
+from typing import Callable, Dict, List, Optional, Tuple, Union
 
 import SimpleITK as sitk
 from tqdm import tqdm
@@ -26,13 +26,13 @@ def load_plan(path: os.PathLike) -> "Plan":
     if path.is_dir():
         path = path / 'dicomselect_conversion_plan.json'
 
-    with open(path.with_suffix('.json'), 'r') as f:
+    with open(path, 'r') as f:
         plan_json = json.load(f)
 
     converts = [Convert(**json.loads(c), columns=[], values=[]) for c in plan_json['_converts']]
     plan = Plan(plan_json['source_dir'], converts)
     plan.target_dir = plan_json['target_dir']
-    plan.suffix = plan_json['suffix']
+    plan.extension = plan_json['suffix']
     plan.overwrite_existing = plan_json['overwrite_existing']
     plan.remove_existing = plan_json['remove_existing']
 
@@ -93,14 +93,14 @@ class Plan:
         self._remove_existing: bool = False
         self._overwrite_existing: bool = False
         self._source_dir = default_source_dir
-        self._suffix = '.mha'
+        self._extension = '.mha'
         self._target_dir: Path = None
 
         self._missing: List[Path] = []
         self._mutation: Dict[str, Tuple[Mutation, Convert]] = dict()
         self._dirty = True
 
-    def _set_dirty(self, attr: str, value):
+    def _make_dirty(self, attr: str, value):
         if getattr(self, attr) != value:
             self._dirty = True
 
@@ -116,7 +116,7 @@ class Plan:
         value = Path(value).absolute()
         assert value.exists(), NotADirectoryError(f'{value} does not exist.')
         assert value.is_dir(), NotADirectoryError(f'{value} is not a directory.')
-        self._set_dirty('source_dir', value)
+        self._make_dirty('source_dir', value)
         self._source_dir = value
 
     @property
@@ -131,22 +131,22 @@ class Plan:
         value = Path(value).absolute()
         assert value is not None, ValueError('target_dir is not set.')
         assert not value.exists() or value.is_dir(), NotADirectoryError(f'{value} is not a directory.')
-        self._set_dirty('target_dir', value)
+        self._make_dirty('target_dir', value)
         self._target_dir = value
 
     @property
-    def suffix(self) -> str:
+    def extension(self) -> str:
         """
         The suffix defines the converted filetype. See https://simpleitk.readthedocs.io/en/master/IO.html#images
         for possible file formats to convert to.
         """
-        return self._suffix
+        return self._extension
 
-    @suffix.setter
-    def suffix(self, value: str):
+    @extension.setter
+    def extension(self, value: str):
         assert value.startswith('.'), ValueError('extension must start with a period.')
-        self._set_dirty('suffix', value)
-        self._suffix = value
+        self._make_dirty('extension', value)
+        self._extension = value
 
     @property
     def remove_existing(self) -> bool:
@@ -157,7 +157,7 @@ class Plan:
 
     @remove_existing.setter
     def remove_existing(self, value: bool):
-        self._set_dirty('remove_existing', value)
+        self._make_dirty('remove_existing', value)
         self._remove_existing = value
 
     @property
@@ -170,14 +170,12 @@ class Plan:
 
     @overwrite_existing.setter
     def overwrite_existing(self, value: bool):
-        self._set_dirty('overwrite_existing', value)
+        self._make_dirty('overwrite_existing', value)
         self._overwrite_existing = value
 
     def _update_mutations(self):
         if not self._dirty:
             return
-        else:
-            self._dirty = False
 
         self.source_dir = self._source_dir  # performs a validation of source dir
         self.target_dir = self._target_dir  # performs a validation of target dir
@@ -201,16 +199,16 @@ class Plan:
 
         self._mutation.clear()
         self._missing.clear()
-        for convert in tqdm(self._converts, desc=f"Preparing conversion plan..."):
+        for convert in tqdm(self._converts, desc=f"Preparing conversion plan"):
             source_exists = (self.source_dir / convert.source).exists()
-            target_exists = (self.target_dir / convert.target).with_suffix(self.suffix).exists()
+            target_exists = (self.target_dir / convert.target).with_suffix(self.extension).exists()
             if target_exists and convert.uid in _dicomselect_dict:
                 mutation_key = _dicomselect_dict[convert.uid].as_posix()
                 self._mutation[mutation_key] = (Mutation.OVERWRITE, convert)
             else:
                 i = 0
                 while True:
-                    target = f'{convert.target}_{i}{self.suffix}'
+                    target = f'{convert.target}_{i}{self.extension}'
                     if target not in self._mutation:
                         break
                     i += 1
@@ -222,7 +220,8 @@ class Plan:
 
         if self.remove_existing:
             # gather a list of files in target_dir that are not in the conversion plan
-            for root, directories, files in tqdm(os.walk(self.target_dir), desc=f"Checking existing files in {self.target_dir}..."):
+            print(f"Checking existing files in {self.target_dir}...")
+            for root, directories, files in tqdm(os.walk(self.target_dir), desc=f"Checking existing files"):
                 for fn in files:
                     filepath = (Path(root) / fn).relative_to(self.target_dir)
                     if filepath not in self._mutation and filepath.name != _dicomselect.name:
@@ -234,6 +233,8 @@ class Plan:
             del_remove = not self.remove_existing and mut == Mutation.REMOVE
             if del_overwrite or del_remove:
                 self._mutation.pop(path)
+
+        self._dirty = False
 
     def _tree(self) -> Tree:
         self._update_mutations()
@@ -292,7 +293,7 @@ class Plan:
             path = path / 'dicomselect_conversion_plan.json'
 
         plan = json.dumps({**self._parameters(), '_converts': self._converts}, default=self._serialize, indent=2)
-        with open(path.with_suffix('.json'), 'w') as f:
+        with open(path, 'w') as f:
             f.write(plan)
 
     def execute(self, max_workers: int = 4, postprocess_func: Optional[Callable[[sitk.Image], sitk.Image]] = None):
@@ -309,19 +310,19 @@ class Plan:
         self._update_mutations()
         errors = []
         _dicomselect = []
-        convert_args = (self.suffix, self.source_dir, self.target_dir, postprocess_func)
+        convert_args = (self.extension, self.source_dir, self.target_dir, postprocess_func)
 
         if not self.target_dir.exists():
             self.target_dir.mkdir(parents=True)
 
-        def _execute(path: Path, mutation: Mutation, convert: Convert):
+        def _execute(path: Path, mutation: Mutation, convert: Convert) -> Union[str, None]:
             if convert:
                 return convert.convert(*convert_args)
             elif mutation == Mutation.REMOVE:
                 os.remove(self.target_dir / path)
 
         print(f"Converting {len(self._converts)} DICOM series from {self.source_dir} to {self.target_dir}")
-        with tqdm(total=len(self._converts)) as pbar, ThreadPoolExecutor(max_workers=max_workers) as pool:
+        with tqdm(total=len(self._converts), desc=f"Converting to {self.extension}") as pbar, ThreadPoolExecutor(max_workers=max_workers) as pool:
             futures = [pool.submit(_execute, path, mut, convert) for path, (mut, convert) in self._mutation.items()]
             for future in as_completed(futures):
                 _dicomselect.append(future.result())
