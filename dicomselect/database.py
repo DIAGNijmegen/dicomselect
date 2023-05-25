@@ -18,7 +18,7 @@ from dicomselect.query import Query
 from dicomselect.queryfactory import QueryFactory
 from dicomselect.reader import DICOMImageReader
 
-database_version = '0.3.0'
+database_version = '0.4'
 
 
 class Database:

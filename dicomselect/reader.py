@@ -3,7 +3,7 @@ import tempfile
 import hashlib
 import zipfile
 from pathlib import Path
-from typing import Dict, List, Optional, Tuple, Union
+from typing import Dict, List, Optional, Tuple, Union, Iterable
 
 import SimpleITK as sitk
 import numpy as np
@@ -309,7 +309,7 @@ class DICOMImageReader:
                     continue
 
         metadata["spacing_in_plane"] = str(ref.GetSpacing()[0:2])
-        metadata["image_direction"] = str(ref.GetDirection())
+        metadata["image_direction"] = self.get_orientation(ref.GetDirection())
 
         return metadata
 
@@ -329,8 +329,34 @@ class DICOMImageReader:
                         metadata[tag.name] = tag.convert(value)
 
         metadata["spacing_in_plane"] = str(ds.PixelSpacing[0:2])
-        metadata["image_direction"] = ''
+        metadata["image_direction"] = self.get_orientation([])
         return metadata
+
+    @staticmethod
+    def get_orientation(
+            image_direction: Iterable[float],
+    ):
+        """
+        Deduce image orientation from DICOM Image Orientation (Patient) Attribute.
+        Based on https://gist.github.com/agirault/60a72bdaea4a2126ecd08912137fe641
+        and https://stackoverflow.com/questions/70645577/translate-image-orientation-into-axial-sagittal-or-coronal-plane
+        and https://stackoverflow.com/questions/69799946/simpleitk-getdirection-explained
+        """
+        if len(image_direction) != 9:
+            return "unknown"
+
+        Ax, Bx, Cx, Ay, By, Cy, Az, Bz, Cz = image_direction
+        C = (Cx, Cy, Cz)
+
+        abs_image_z = np.abs(C)
+        main_index = list(abs_image_z).index(max(abs_image_z))
+        if main_index == 0:
+            main_direction = "sagittal"
+        elif main_index == 1:
+            main_direction = "coronal"
+        else:
+            main_direction = "transverse"
+        return main_direction
 
     @staticmethod
     def get_pydicom_value(ds: pydicom.dataset.Dataset, key: "Union[pydicom.key.BaseTag, str]") -> str:
