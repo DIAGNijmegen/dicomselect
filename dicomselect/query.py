@@ -1,5 +1,4 @@
 from typing import Tuple, List, Dict, Union, TYPE_CHECKING
-from pathlib import Path
 
 if TYPE_CHECKING:
     from dicomselect.queryfactory import QueryFactory
@@ -12,6 +11,9 @@ class Query:
     def __init__(self, factory: 'QueryFactory', name: str):
         self._factory = factory
         self._name = name
+        ids = factory.temp_tables[name] if name else 'data'
+        self._ids = ids[0]
+        self._count = ids[1]
 
     @property
     def is_base(self) -> bool:
@@ -19,9 +21,7 @@ class Query:
 
     @property
     def count(self) -> int:
-        if not self.is_base:
-            return self._factory.temp_tables[self._name]
-        return self._factory.count
+        return self._count
 
     @property
     def columns(self):
@@ -179,13 +179,3 @@ class Query:
             If any of the specified queries do not exist.
         """
         return self._factory.create_query_from_set_operation(self._name, where._name, 'EXCEPT')
-
-    def as_sql(self) -> str:
-        """
-        TODO
-        """
-        raise NotImplementedError()
-
-    def as_paths(self) -> List[Path]:
-        paths = self._factory.execute(f'SELECT path FROM data INNER JOIN {self._name} ON data.id = {self._name}.id').fetchall()
-        return [Path(p[0]) for p in paths]

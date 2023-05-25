@@ -1,5 +1,5 @@
 import sqlite3
-from typing import Tuple, Optional, Iterable
+from typing import Tuple, Optional, Iterable, Dict, List
 
 import rapidfuzz
 
@@ -10,14 +10,9 @@ class QueryFactory:
         self._cursor = connection.cursor()
         column_info = self.execute('PRAGMA TABLE_INFO(data)').fetchall()
         self.columns: Tuple[str] = tuple([c[1] for c in column_info if c[1] != 'id'])
-        self.temp_tables = dict()
+        self.temp_tables: Dict[str, Tuple[List[int], int]] = dict()
+        self._update_temp_tables('data')
         self._count = -1
-
-    @property
-    def count(self) -> int:
-        if self._count == -1:
-            self._count = self.execute('SELECT COUNT(id) FROM data').fetchone()[0]
-        return self._count
 
     def execute(self, sql: str) -> sqlite3.Cursor:
         return self._cursor.execute(sql)
@@ -27,8 +22,9 @@ class QueryFactory:
         return Query(self, parent)
 
     def _update_temp_tables(self, new_temp_table: str):
-        self.temp_tables[new_temp_table] = self.execute(f'SELECT COUNT(id) FROM {new_temp_table};').fetchone()[0]
-        self.temp_tables = dict(sorted(self.temp_tables.items(), key=lambda x: x[1]))
+        ids = self.select_ids(new_temp_table)
+        self.temp_tables[new_temp_table] = (ids, len(ids))
+        self.temp_tables = dict(sorted(self.temp_tables.items(), key=lambda x: x[1][1]))
 
     def create_query_from_sql(self, sql: str, parent_temp_table: str):
         new_temp_table = __package__ + str(len(self.temp_tables))
@@ -50,6 +46,9 @@ class QueryFactory:
 
         self._update_temp_tables(new_temp_table)
         return self.create_query(new_temp_table)
+
+    def select_ids(self, table: str):
+        return [i[0] for i in self.execute(f'SELECT id FROM {table};').fetchall()]
 
     @staticmethod
     def check_if_exists(item_type: str, possible_items: Iterable, *items):

@@ -1,4 +1,4 @@
-from typing import List, Dict, TYPE_CHECKING
+from typing import TYPE_CHECKING, Dict, List
 
 if TYPE_CHECKING:
     from dicomselect.query import Query
@@ -41,8 +41,9 @@ class Info:
             for value, count in items:
                 count: str = f'({count})'.ljust(len(str(len(self._rows))) + 2)
                 print(f'\t{count} {value}')
+
         return self
 
     def filter(self, *columns: str) -> 'Info':
         filtered_cols = {key: value for key, value in self._cols.items() if key in columns}
-        return Info(self._rows, filtered_cols)
+        return Info(self._query_parent, self._rows, filtered_cols)

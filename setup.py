@@ -1,12 +1,14 @@
 import setuptools
 
+version = '0.3.1'
+
 if __name__ == '__main__':
     with open("README.md", "r", encoding="utf-8") as fh:
         long_description = fh.read()
 
     setuptools.setup(
         name='dicomselect',
-        version='0.1.0',
+        version=version,
         author_email='Stan.Noordman@radboudumc.nl',
         long_description=long_description,
         long_description_content_type="text/markdown",

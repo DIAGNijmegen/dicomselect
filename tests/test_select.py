@@ -6,7 +6,7 @@ from dicomselect.database import Database
 
 
 def test_select_simple():
-    db = Database('tests/output/test.db')
+    db = Database('tests/output_expected/test.db')
     vals = ['75', '80', '97', '100']
     col = 'percent_sampling'
 
@@ -41,7 +41,7 @@ def test_select_simple():
 
 
 def test_select_complex():
-    db = Database('tests/output/test.db')
+    db = Database('tests/output_expected/test.db')
     with db as query:
         chained = query.where('percent_sampling', '>', '75').where('percent_sampling', '=', '80')
         assert chained.count == 6
@@ -57,7 +57,7 @@ def test_select_complex():
 
 
 def test_select_speed():
-    db = Database('tests/output/test.db')
+    db = Database('tests/output_expected/test.db')
     n = 500
     with db as query:
         now = time()
@@ -72,18 +72,9 @@ def test_select_speed():
         assert time() - now < 1
 
 
-def test_select_paths():
-    db = Database('tests/output/test.db')
-    with db as query:
-        paths = query.where('patient_id', '=', 'ProstateX-0000').as_paths()
-        assert str([p.as_posix() for p in paths]) == "['ProstateX-0000/07-07-2011/3.000000-t2tsesag-87368', 'ProstateX-0000/07-07-2011/4.000000-t2tsetra-00702', 'ProstateX-0000/07-07-2011/5.000000-t2tsecor-03471', 'ProstateX-0000/07-07-2011/6.000000-ep2ddifftraDYNDIST-69284', 'ProstateX-0000/07-07-2011/7.000000-ep2ddifftraDYNDISTADC-48780', 'ProstateX-0000/07-07-2011/8.000000-ep2ddifftraDYNDISTCALCBVAL-83202', 'ProstateX-0000/07-07-2011/9.000000-tfl3d PD reftra1.5x1.5t3-67276']"
-
-
 def test_select_info(capfd):
-    db = Database('tests/output/test.db')
+    db = Database('tests/output_expected/test.db')
     with db as query:
         paths_info = query.where('patient_id', '=', 'ProstateX-0000').info()
         paths_info.print()
         assert paths_info.count == 7
-
-
