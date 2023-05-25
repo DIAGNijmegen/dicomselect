@@ -98,11 +98,11 @@ class Plan:
 
         self._missing: List[Path] = []
         self._mutation: Dict[str, Tuple[Mutation, Convert]] = dict()
-        self._dirty = True
+        self._invalidated = True
 
-    def _make_dirty(self, attr: str, value):
+    def _invalidate(self, attr: str, value):
         if getattr(self, attr) != value:
-            self._dirty = True
+            self._invalidated = True
 
     @property
     def source_dir(self) -> Path:
@@ -116,7 +116,7 @@ class Plan:
         value = Path(value).absolute()
         assert value.exists(), NotADirectoryError(f'{value} does not exist.')
         assert value.is_dir(), NotADirectoryError(f'{value} is not a directory.')
-        self._make_dirty('source_dir', value)
+        self._invalidate('source_dir', value)
         self._source_dir = value
 
     @property
@@ -131,7 +131,7 @@ class Plan:
         value = Path(value).absolute()
         assert value is not None, ValueError('target_dir is not set.')
         assert not value.exists() or value.is_dir(), NotADirectoryError(f'{value} is not a directory.')
-        self._make_dirty('target_dir', value)
+        self._invalidate('target_dir', value)
         self._target_dir = value
 
     @property
@@ -145,7 +145,7 @@ class Plan:
     @extension.setter
     def extension(self, value: str):
         assert value.startswith('.'), ValueError('extension must start with a period.')
-        self._make_dirty('extension', value)
+        self._invalidate('extension', value)
         self._extension = value
 
     @property
@@ -157,7 +157,7 @@ class Plan:
 
     @remove_existing.setter
     def remove_existing(self, value: bool):
-        self._make_dirty('remove_existing', value)
+        self._invalidate('remove_existing', value)
         self._remove_existing = value
 
     @property
@@ -170,11 +170,11 @@ class Plan:
 
     @overwrite_existing.setter
     def overwrite_existing(self, value: bool):
-        self._make_dirty('overwrite_existing', value)
+        self._invalidate('overwrite_existing', value)
         self._overwrite_existing = value
 
     def _update_mutations(self):
-        if not self._dirty:
+        if not self._invalidated:
             return
 
         self.source_dir = self._source_dir  # performs a validation of source dir
@@ -234,7 +234,7 @@ class Plan:
             if del_overwrite or del_remove:
                 self._mutation.pop(path)
 
-        self._dirty = False
+        self._invalidated = False
 
     def _tree(self) -> Tree:
         self._update_mutations()

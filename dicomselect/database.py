@@ -76,13 +76,13 @@ class Database:
     def close(self):
         self._conn.close()
 
-    def plan(self, filepath: str, *queries: Query) -> Plan:
+    def plan(self, filepath_template: str, *queries: Query) -> Plan:
         """
         Prepare a conversion plan, which can convert the results of queries to MHA files.
 
         Parameters
         ----------
-        filepath: PathLike
+        filepath_template: PathLike
             Dictates the form of the directory and filename structure, omitting the suffix.
             Use braces along with column names to replace with that column value.
             Use forward slash to create a directory structure.
@@ -100,7 +100,7 @@ class Database:
         """
         with self as query:
             cols = query.columns
-            requested_cols = [r.group(1) for r in re.finditer(r'{(.+?)}', filepath)]
+            requested_cols = [r.group(1) for r in re.finditer(r'{(.+?)}', filepath_template)]
             QueryFactory.check_if_exists('column', cols, *requested_cols)
 
             ids = set()
@@ -110,7 +110,7 @@ class Database:
             self._conn.executemany('INSERT INTO convert_ids (id) VALUES (?)', [(i,) for i in ids])
             converts_fetched = self._conn.execute(
                 f'SELECT dicomselect_uid, path, {", ".join(requested_cols)} FROM data JOIN convert_ids ON data.id = convert_ids.id').fetchall()
-            converts = [Convert(fetched[0], fetched[1], filepath, requested_cols, fetched[2:]) for fetched in converts_fetched]
+            converts = [Convert(fetched[0], fetched[1], filepath_template, requested_cols, fetched[2:]) for fetched in converts_fetched]
 
         return Plan(self.source_dir, converts)
 
