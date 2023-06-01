@@ -24,7 +24,7 @@ def test_plan():
     plan.print()
     plan.save_as(output)
     plan_loaded = load_plan(output)
-    plan_loaded.save_as(output / 'dicomselect_conversion_plan_loaded')
+    plan_loaded.save_as(output / 'dicomselect_conversion_plan_loaded.json')
 
     plan_json_expected = output_expected / 'dicomselect_conversion_plan.json'
     plan_json_1 = output / 'dicomselect_conversion_plan.json'

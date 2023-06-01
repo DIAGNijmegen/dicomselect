@@ -32,7 +32,7 @@ def load_plan(path: os.PathLike) -> "Plan":
     converts = [Convert(**json.loads(c), columns=[], values=[]) for c in plan_json['_converts']]
     plan = Plan(plan_json['source_dir'], converts)
     plan.target_dir = plan_json['target_dir']
-    plan.extension = plan_json['suffix']
+    plan.extension = plan_json['extension']
     plan.overwrite_existing = plan_json['overwrite_existing']
     plan.remove_existing = plan_json['remove_existing']
 
@@ -69,14 +69,14 @@ class Convert:
     def __repr__(self):
         return f'{self.source} -> {self.target}'
 
-    def convert(self, suffix: str, source_dir: Path, target_dir: Path, postprocess_func):
+    def convert(self, extension: str, source_dir: Path, target_dir: Path, postprocess_func):
         reader = DICOMImageReader(source_dir / self.source)
 
         image = reader.image
         if postprocess_func:
             image = postprocess_func(image)
 
-        target = (target_dir / self.target).with_suffix(suffix)
+        target = (target_dir / self.target).with_suffix(extension)
         target.parent.mkdir(exist_ok=True)
         target_tmp = target.with_name(f"tmp_{target.name}")
         sitk.WriteImage(image, target_tmp.as_posix(), useCompression=True)
@@ -137,7 +137,7 @@ class Plan:
     @property
     def extension(self) -> str:
         """
-        The suffix defines the converted filetype. See https://simpleitk.readthedocs.io/en/master/IO.html#images
+        The extension defines the converted filetype. See https://simpleitk.readthedocs.io/en/master/IO.html#images
         for possible file formats to convert to.
         """
         return self._extension
@@ -252,7 +252,7 @@ class Plan:
         return tree
 
     def _parameters(self) -> dict:
-        parameters = ['source_dir', 'target_dir', 'suffix', 'overwrite_existing', 'remove_existing']
+        parameters = ['source_dir', 'target_dir', 'extension', 'overwrite_existing', 'remove_existing']
         return {key: self._serialize(getattr(self, key)) for key in parameters}
 
     @staticmethod
