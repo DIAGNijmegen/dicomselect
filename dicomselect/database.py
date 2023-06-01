@@ -173,7 +173,8 @@ class Database:
 
             self._errors = [err for err in self._errors if err]
             print(f"Database created at {self._db_path} with {len(self._errors)} errors.")
-            print(self._format_errors())
+            if self._errors:
+                print(self._format_errors())
 
     def _format_errors(self):
         return "\t" + "\n\t".join([str(e) for e in self._errors if e])

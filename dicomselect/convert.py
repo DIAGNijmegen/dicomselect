@@ -332,8 +332,10 @@ class Plan:
         with open(self.target_dir / '.dicomselect', 'w') as f:
             f.write('\n'.join([item for item in _dicomselect if item]))
 
+        errors = [e for e in errors if e]
         print(f"Completed conversion with {len(errors)} errors.")
-        print(self._format_errors(errors))
+        if errors:
+            print(self._format_errors(errors))
 
     @staticmethod
     def _format_errors(errors):
