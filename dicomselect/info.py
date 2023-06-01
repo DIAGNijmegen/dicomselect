@@ -43,17 +43,22 @@ class Info:
                 contents.append(f'\t{count} {value}')
 
         print('\n'.join(contents))
-        return contents
+        return '\n'.join(contents)
 
     def include(self, *columns) -> 'Info':
         included_cols = {key: value for key, value in self._cols.items() if key in columns}
         return Info(self._query_parent, self._rows, included_cols)
 
-    def exclude(self, *columns, recommended: bool = True) -> 'Info':
-        if recommended:
-            r = [k for k in self._cols.keys() if 'uid' in k] + \
-                          ['path', 'dicomselect_uid', 'image_position_patient', 'patient_position']
-        else:
-            r = []
-        included_cols = {key: value for key, value in self._cols.items() if key not in columns and key not in r}
+    def exclude(self, *columns, recommended: bool = True, exclude_all_distinct: bool = False, exclude_none_distinct: bool = False) -> 'Info':
+        r = [k for k in self._cols.keys() if 'uid' in k] + \
+            ['path', 'dicomselect_uid', 'image_position_patient', 'patient_position']
+
+        def included(key, value):
+            key_not_in_columns = key not in columns
+            key_not_in_r = key not in r if recommended else True
+            not_all_distinct = len(value) < self.count if exclude_all_distinct else True
+            not_none_distinct = len(value) > 1 if exclude_none_distinct else True
+            return all([key_not_in_columns, key_not_in_r, not_all_distinct, not_none_distinct])
+
+        included_cols = {key: value for key, value in self._cols.items() if included(key, value)}
         return Info(self._query_parent, self._rows, included_cols)

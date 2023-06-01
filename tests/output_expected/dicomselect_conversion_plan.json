@@ -1,7 +1,7 @@
 {
   "source_dir": "T:/Repos/dicomselect/tests/input/ProstateX",
   "target_dir": "T:/Repos/dicomselect/tests/output/convert",
-  "suffix": ".mha",
+  "extension": ".mha",
   "overwrite_existing": true,
   "remove_existing": false,
   "_converts": [

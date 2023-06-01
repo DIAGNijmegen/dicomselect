@@ -76,5 +76,18 @@ def test_select_info(capfd):
     db = Database('tests/output_expected/test.db')
     with db as query:
         paths_info = query.where('patient_id', '=', 'ProstateX-0000').info()
-        paths_info.exclude('patient_id').print()
+
+        exclude_specific = paths_info.exclude('patient_id').print()
+        assert 'patient_id\n' not in exclude_specific
+
+        assert paths_info.exclude(recommended=False).print() == paths_info.print()
+
+        exclude_all_distinct = paths_info.exclude(exclude_all_distinct=True).print()
+        assert 'content_time\n' not in exclude_all_distinct
+        assert 'rows\n' in exclude_all_distinct
+
+        exclude_none_distinct = paths_info.exclude(exclude_none_distinct=True).print()
+        assert 'rows\n' in exclude_none_distinct
+        assert 'modality\n' not in exclude_none_distinct
+
         assert paths_info.count == 7
