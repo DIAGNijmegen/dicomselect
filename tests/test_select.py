@@ -76,5 +76,5 @@ def test_select_info(capfd):
     db = Database('tests/output_expected/test.db')
     with db as query:
         paths_info = query.where('patient_id', '=', 'ProstateX-0000').info()
-        paths_info.print()
+        paths_info.exclude('patient_id').print()
         assert paths_info.count == 7

@@ -60,7 +60,11 @@ db.close()
 
 # Show info
 ```python
-query.info().filter("series_description").print()
+query.info().include("series_description").print()
+# prints a summary of series_description given the query
+query.info().exclude("series_description", recommended=True).print()
+# prints a summary of everything but series_description given the query
+# note: some recommended columns are excluded, such as columns referring to some UID.
 ```
 
 # Convert
