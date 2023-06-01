@@ -201,10 +201,9 @@ class Plan:
         self._missing.clear()
         for convert in tqdm(self._converts, desc=f"Preparing conversion plan"):
             source_exists = (self.source_dir / convert.source).exists()
-            target_exists = (self.target_dir / convert.target).with_suffix(self.extension).exists()
-            if target_exists and convert.uid in _dicomselect_dict:
-                mutation_key = _dicomselect_dict[convert.uid].as_posix()
-                self._mutation[mutation_key] = (Mutation.OVERWRITE, convert)
+            if convert.uid in _dicomselect_dict:
+                convert.target = _dicomselect_dict[convert.uid].as_posix()
+                self._mutation[convert.target] = (Mutation.OVERWRITE, convert)
             else:
                 i = 0
                 while True:
@@ -212,11 +211,12 @@ class Plan:
                     if target not in self._mutation:
                         break
                     i += 1
-                mutation_key = Path(target).as_posix()
-                self._mutation[mutation_key] = (Mutation.NEW, convert)
+                convert.target = Path(target).as_posix()
+                self._mutation[convert.target] = (Mutation.NEW, convert)
             if not source_exists:
-                self._mutation[mutation_key] = (Mutation.MISSING, None)
-                self._missing.append(mutation_key)
+                self._mutation[convert.target] = (Mutation.MISSING, None)
+                self._missing.append(convert.target)
+
 
         if self.remove_existing:
             # gather a list of files in target_dir that are not in the conversion plan
