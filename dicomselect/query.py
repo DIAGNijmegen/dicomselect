@@ -39,18 +39,15 @@ class Query:
         """
         Returns an Info object which can print out the current query selection
         """
-        if not self.is_base:
-            rows: List[tuple] = self._factory.execute(
-                f'SELECT DISTINCT * FROM data WHERE id IN (SELECT id FROM {self._name})').fetchall()
-            cols: Dict[Dict[str, int]] = dict()
-            for i, c in enumerate(self.columns, 1):
-                cols[c] = {}
-                for r in rows:
-                    value = r[i]
-                    cols[c][value] = cols[c].get(value, 0) + 1
-            return Info(self, rows, cols)
-        else:
-            raise MemoryError('unfiltered info() operation is not recommended, use a database browser instead')
+        rows: List[tuple] = self._factory.execute(
+            f'SELECT DISTINCT * FROM data WHERE id IN (SELECT id FROM {self._name})').fetchall()
+        cols: Dict[Dict[str, int]] = dict()
+        for i, c in enumerate(self.columns, 1):
+            cols[c] = {}
+            for r in rows:
+                value = r[i]
+                cols[c][value] = cols[c].get(value, 0) + 1
+        return Info(self, rows, cols)
 
     def distinct_values(self, column: str) -> List[str]:
         """
