@@ -128,8 +128,8 @@ class Plan:
 
     @target_dir.setter
     def target_dir(self, value: os.PathLike):
-        value = Path(value).absolute()
         assert value is not None, ValueError('target_dir is not set.')
+        value = Path(value).absolute()
         assert not value.exists() or value.is_dir(), NotADirectoryError(f'{value} is not a directory.')
         self._invalidate('target_dir', value)
         self._target_dir = value

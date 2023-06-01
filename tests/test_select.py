@@ -77,6 +77,10 @@ def test_select_info(capfd):
     with db as query:
         paths_info = query.where('patient_id', '=', 'ProstateX-0000').info()
 
+        include = paths_info.include('rows', None).print()
+        assert 'rows\n' in include
+        assert 'columns\n' not in include
+
         exclude_specific = paths_info.exclude('patient_id').print()
         assert 'patient_id\n' not in exclude_specific
 
