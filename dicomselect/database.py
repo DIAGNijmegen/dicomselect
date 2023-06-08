@@ -17,8 +17,7 @@ from dicomselect.convert import Convert, Plan
 from dicomselect.query import Query
 from dicomselect.queryfactory import QueryFactory
 from dicomselect.reader import DICOMImageReader
-
-from __version__ import __version__
+from dicomselect.__version__ import __version__
 
 
 class Database:
