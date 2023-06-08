@@ -18,7 +18,7 @@ from dicomselect.query import Query
 from dicomselect.queryfactory import QueryFactory
 from dicomselect.reader import DICOMImageReader
 
-database_version = '0.4.3'
+from __version__ import __version__
 
 
 class Database:
@@ -46,7 +46,7 @@ class Database:
         if self._db_path.exists():
             cursor = sqlite3.connect(self._db_path, timeout=10)
             return cursor.execute('SELECT version FROM meta').fetchone()[0]
-        return database_version
+        return __version__
 
     def __enter__(self) -> Query:
         return self.open()
@@ -61,7 +61,7 @@ class Database:
         if not file_header.startswith("53514c69746520666f726d6174203300"):
             sqlite3.DatabaseError(f'{self._db_path} does not appear to be a valid database')
 
-        db_version = database_version.split('.')
+        db_version = __version__.split('.')
         this_db_version = self.version.split('.')
         if db_version[0] != this_db_version[0]:
             raise RuntimeError(f'this database ({this_db_version}) is outdated by a major revision {db_version}')
@@ -163,7 +163,7 @@ class Database:
                     pbar.update()
 
             cursor = sqlite3.connect(temp_db, timeout=10)
-            df_meta = pd.DataFrame({'datadir': str(data_dir), 'version': database_version}, index=[0])
+            df_meta = pd.DataFrame({'datadir': str(data_dir), 'version': __version__}, index=[0])
             df_meta.to_sql(name='meta', con=cursor, if_exists='replace')
             cursor.close()
 
