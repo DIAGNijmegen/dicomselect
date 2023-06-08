@@ -1,10 +1,10 @@
 {
-  "source_dir": "T:/Repos/dicomselect/tests/input/ProstateX",
-  "target_dir": "T:/Repos/dicomselect/tests/output/convert",
+  "source_dir": "C:/Repos/dicomselect/tests/input/ProstateX",
+  "target_dir": "C:/Repos/dicomselect/tests/output/convert",
   "extension": ".mha",
   "overwrite_existing": true,
   "remove_existing": false,
-  "_converts": [
+  "converts": [
     "{\"uid\": \"a49c18ef52e758e77a16147f82673c8f02b34e0053aa1bb7cb20af6cea5142b33347f35cbd06dae59a49acca91b68cc582f13ddc21ea14315d9c617ace3f53c9\", \"source\": \"ProstateX-0000/07-07-2011/3.000000-t2tsesag-87368\", \"target\": \"ProstateX-0000/prostateX_t2_tse_sag_20110707\"}",
     "{\"uid\": \"bd4feb1dd10a562edcd89ea55b77729ef8a2a636ccad6a5ddc055fd60d9fa0221a50acaad7ad1b6d19e2f100f34084faa8cef1bc53a6e678cf0bc54a677cc29c\", \"source\": \"ProstateX-0000/07-07-2011/4.000000-t2tsetra-00702\", \"target\": \"ProstateX-0000/prostateX_t2_tse_tra_20110707\"}",
     "{\"uid\": \"3acaa8416f845f7bd009b5f4da51922c93e3f7845aeefdf10fe21a3d03d5b1ed9960a808fc66b89aa1758dadbf65c5d139900353f693c6a0b90e5caa100d5554\", \"source\": \"ProstateX-0000/07-07-2011/5.000000-t2tsecor-03471\", \"target\": \"ProstateX-0000/prostateX_t2_tse_cor_20110707\"}",

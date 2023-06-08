@@ -1,3 +1,4 @@
+import json
 import shutil
 from pathlib import Path
 
@@ -19,7 +20,8 @@ def test_plan():
         query_0001 = query.where('patient_id', '=', 'ProstateX-0001')
 
     plan = db.plan('{patient_id}/prostateX_{protocol_name}_{acquisition_date}', query_0000, query_0001)
-    plan.target_dir = output / 'convert'
+    plan.source_dir = Path('tests/input/ProstateX').absolute()
+    plan.target_dir = (output / 'convert').absolute()
     plan.overwrite_existing = True
     plan.print()
     plan.save_as(output)
@@ -29,16 +31,17 @@ def test_plan():
     plan_json_expected = output_expected / 'dicomselect_conversion_plan.json'
     plan_json_1 = output / 'dicomselect_conversion_plan.json'
     plan_json_2 = output / 'dicomselect_conversion_plan_loaded.json'
+
     with open(plan_json_expected, 'rb') as f1, open(plan_json_1, 'rb') as f2, open(plan_json_2, 'rb') as f3:
-        while True:
-            byte1 = f1.read(1)
-            byte2 = f2.read(1)
-            byte3 = f3.read(1)
-            if byte1 != byte2 or byte1 != byte3:
-                raise AssertionError("Files are not equal")
-            if not byte1:
-                break
+        json_expected = json.load(f1)
+        json_1 = json.load(f2)
+        json_2 = json.load(f3)
+        for key in ['source_dir', 'target_dir']:
+            json_expected.pop(key)
+            json_1.pop(key)
+            json_2.pop(key)
+        assert json.dumps(json_expected) == json.dumps(json_1)
+        assert json.dumps(json_expected) == json.dumps(json_2)
 
     plan.execute(max_workers=1)
-
     # TODO: confirm ADD behaviour, confirm OVERWRITE behaviour, confirm /convert in output and output_expected are same

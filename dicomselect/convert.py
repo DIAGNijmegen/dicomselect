@@ -29,7 +29,7 @@ def load_plan(path: os.PathLike) -> "Plan":
     with open(path, 'r') as f:
         plan_json = json.load(f)
 
-    converts = [Convert(**json.loads(c), columns=[], values=[]) for c in plan_json['_converts']]
+    converts = [Convert(**json.loads(c), columns=[], values=[]) for c in plan_json['converts']]
     plan = Plan(plan_json['source_dir'], converts)
     plan.target_dir = plan_json['target_dir']
     plan.extension = plan_json['extension']
@@ -48,7 +48,12 @@ class Convert:
         self.source = Path(source)
         for col, value in {columns[i]: values[i] for i in range(len(columns))}.items():
             target = self._column_replace_sanitize(target, col, value)
-        self.target = Path(target)
+        self._target = Path(target)
+        self.unique_target = self._target
+
+    @property
+    def target(self) -> Path:
+        return self._target
 
     # noinspection RegExpRedundantEscape
     @staticmethod
@@ -67,7 +72,7 @@ class Convert:
         return text.replace(placeholder, value)
 
     def __repr__(self):
-        return f'{self.source} -> {self.target}'
+        return f'{self.source} -> {self.unique_target}'
 
     def convert(self, extension: str, source_dir: Path, target_dir: Path, postprocess_func):
         reader = DICOMImageReader(source_dir / self.source)
@@ -76,7 +81,7 @@ class Convert:
         if postprocess_func:
             image = postprocess_func(image)
 
-        target = (target_dir / self.target).with_suffix(extension)
+        target = (target_dir / self.unique_target).with_suffix(extension)
         target.parent.mkdir(exist_ok=True)
         target_tmp = target.with_name(f"tmp_{target.name}")
         sitk.WriteImage(image, target_tmp.as_posix(), useCompression=True)
@@ -192,7 +197,7 @@ class Plan:
                             _dicomselect_dict[line_expected.group(1)] = Path(line_expected.group(2))
                         else:
                             raise
-        except:
+        except Exception:
             print('.dicomselect file appears corrupt; overwrite_existing is forcibly set to True')
             self.overwrite_existing = True
             _dicomselect_dict.clear()
@@ -202,21 +207,20 @@ class Plan:
         for convert in tqdm(self._converts, desc=f"Preparing conversion plan"):
             source_exists = (self.source_dir / convert.source).exists()
             if convert.uid in _dicomselect_dict:
-                convert.target = _dicomselect_dict[convert.uid].as_posix()
-                self._mutation[convert.target] = (Mutation.OVERWRITE, convert)
+                convert.unique_target = _dicomselect_dict[convert.uid].as_posix()
+                self._mutation[convert.unique_target] = (Mutation.OVERWRITE, convert)
             else:
                 i = 0
                 while True:
-                    target = f'{convert.target}_{i}{self.extension}'
+                    target = f'{convert.target}_{i}'
                     if target not in self._mutation:
                         break
                     i += 1
-                convert.target = Path(target).as_posix()
-                self._mutation[convert.target] = (Mutation.NEW, convert)
+                convert.unique_target = Path(target).as_posix()
+                self._mutation[convert.unique_target] = (Mutation.NEW, convert)
             if not source_exists:
-                self._mutation[convert.target] = (Mutation.MISSING, None)
-                self._missing.append(convert.target)
-
+                self._mutation[convert.unique_target] = (Mutation.MISSING, None)
+                self._missing.append(convert.unique_target)
 
         if self.remove_existing:
             # gather a list of files in target_dir that are not in the conversion plan
@@ -258,7 +262,10 @@ class Plan:
     @staticmethod
     def _serialize(obj):
         if isinstance(obj, Convert):
-            return json.dumps(obj.__dict__, default=Plan._serialize)
+            obj_dict = obj.__dict__.copy()
+            obj_dict.pop('unique_target')
+            obj_dict['target'] = obj_dict.pop('_target')
+            return json.dumps(obj_dict, default=Plan._serialize)
         if isinstance(obj, Path):
             return obj.as_posix()
         return obj
@@ -292,7 +299,7 @@ class Plan:
         if path.is_dir():
             path = path / 'dicomselect_conversion_plan.json'
 
-        plan = json.dumps({**self._parameters(), '_converts': self._converts}, default=self._serialize, indent=2)
+        plan = json.dumps({**self._parameters(), 'converts': self._converts}, default=self._serialize, indent=2)
         with open(path, 'w') as f:
             f.write(plan)
 
@@ -322,12 +329,21 @@ class Plan:
                 os.remove(self.target_dir / path)
 
         print(f"Converting {len(self._converts)} DICOM series from {self.source_dir} to {self.target_dir}")
-        with tqdm(total=len(self._converts), desc=f"Converting to {self.extension}") as pbar, ThreadPoolExecutor(max_workers=max_workers) as pool:
-            futures = [pool.submit(_execute, path, mut, convert) for path, (mut, convert) in self._mutation.items()]
-            for future in as_completed(futures):
-                _dicomselect.append(future.result())
-                errors.append(future.exception())
-                pbar.update()
+        with tqdm(total=len(self._converts), desc=f"Converting to {self.extension}") as pbar:
+            if max_workers > 1:
+                with ThreadPoolExecutor(max_workers=max_workers) as pool:
+                    futures = [pool.submit(_execute, path, mut, convert) for path, (mut, convert) in self._mutation.items()]
+                    for future in as_completed(futures):
+                        _dicomselect.append(future.result())
+                        errors.append(future.exception())
+                        pbar.update()
+            else:
+                for path, (mut, convert) in self._mutation.items():
+                    try:
+                        _dicomselect.append(_execute(path, mut, convert))
+                    except Exception as e:
+                        errors.append(e)
+                    pbar.update()
 
         with open(self.target_dir / '.dicomselect', 'w') as f:
             f.write('\n'.join([item for item in _dicomselect if item]))
