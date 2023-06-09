@@ -81,9 +81,10 @@ class Convert:
         if postprocess_func:
             image = postprocess_func(image)
 
-        target = (target_dir / self.unique_target).with_suffix(extension)
-        target.parent.mkdir(exist_ok=True)
-        target_tmp = target.with_name(f"tmp_{target.name}")
+        name = str(self.unique_target) + extension
+        target = target_dir / name
+        target_tmp = target_dir / ('tmp_' + name)
+        target_dir.mkdir(exist_ok=True)
         sitk.WriteImage(image, target_tmp.as_posix(), useCompression=True)
         os.replace(target_tmp, target)
 
@@ -301,7 +302,7 @@ class Plan:
             f.write(plan)
         return path
 
-    def execute(self, max_workers: int = 4, postprocess_func: Optional[Callable[[sitk.Image], sitk.Image]] = None):
+    def execute(self, max_workers: int = 1, postprocess_func: Optional[Callable[[sitk.Image], sitk.Image]] = None):
         """
         Execute the conversion plan.
 
@@ -313,6 +314,7 @@ class Plan:
             Postprocess function which takes a SimpleITK.Image and expects an output SimpleITK.Image, just prior to conversion.
         """
         self._update_mutations()
+
         errors = []
         _dicomselect = []
         convert_args = (self.extension, self.source_dir, self.target_dir, postprocess_func)

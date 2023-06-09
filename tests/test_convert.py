@@ -23,7 +23,7 @@ def test_plan():
     plan.source_dir = Path('tests/input/ProstateX').absolute()
     plan.target_dir = (output / 'convert').absolute()
     plan.overwrite_existing = True
-    plan.print()
+    plan.to_string()
     plan.save_as(output)
     plan_loaded = load_plan(output)
     plan_loaded.save_as(output / 'dicomselect_conversion_plan_loaded.json')
