@@ -270,13 +270,13 @@ class Plan:
             return obj.as_posix()
         return obj
 
-    def print(self) -> str:
+    def representation(self) -> str:
         """
-        Prints the conversion plan as a string, in a tree representation.
+        The conversion plan as a string, in a tree representation.
 
         Returns
         -------
-        The printout as a str.
+        The representation.
         """
         self._update_mutations()
 
@@ -286,12 +286,9 @@ class Plan:
         if len(self._missing) > 0:
             text += f'{len(self._missing)} files not found in {self.source_dir}!'
             text += '\n\t'.join([f'! {str(m)}' for m in self._missing])
+        return text + '\n' + tree.show(stdout=False)
 
-        text += '\n' + tree.show(stdout=False)
-        print(text)
-        return text
-
-    def save_as(self, path: os.PathLike) -> str:
+    def save_as(self, path: os.PathLike) -> Path:
         """Save the conversion plan to a file."""
         self._update_mutations()
 
@@ -302,6 +299,7 @@ class Plan:
         plan = json.dumps({**self._parameters(), 'converts': self._converts}, default=self._serialize, indent=2)
         with open(path, 'w') as f:
             f.write(plan)
+        return path
 
     def execute(self, max_workers: int = 4, postprocess_func: Optional[Callable[[sitk.Image], sitk.Image]] = None):
         """

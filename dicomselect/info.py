@@ -17,7 +17,15 @@ class Info:
     def query(self) -> 'Query':
         return self._query_parent
 
-    def _contents(self, sort_by_homogeneous: bool = True):
+    def representation(self, sort_by_homogeneous: bool = True) -> str:
+        """
+        The current results of a query as a str.
+
+        Parameters
+        ----------
+        sort_by_homogeneous: bool (default: True)
+            Sort by homogeneous columns.
+        """
         sort_by_similarity = sorted(
             sorted(self._cols.keys()),
             key=lambda k: len(self._cols[k]),
@@ -35,22 +43,6 @@ class Info:
                 contents.append(f'\t{count} {value}')
 
         return '\n'.join(contents)
-
-    def __str__(self):
-        return self._contents()
-
-    def print(self, sort_by_homogeneous: bool = True) -> str:
-        """
-        Print the current results of a query
-
-        Parameters
-        ----------
-        sort_by_homogeneous: bool (default: True)
-            Sort by homogeneous columns.
-        """
-        contents = self._contents(sort_by_homogeneous)
-        print(contents)
-        return contents
 
     def include(self, *columns) -> 'Info':
         included_cols = {key: value for key, value in self._cols.items() if key in columns}
