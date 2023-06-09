@@ -270,7 +270,7 @@ class Plan:
             return obj.as_posix()
         return obj
 
-    def representation(self) -> str:
+    def to_string(self) -> str:
         """
         The conversion plan as a string, in a tree representation.
 

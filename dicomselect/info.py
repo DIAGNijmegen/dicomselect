@@ -17,7 +17,7 @@ class Info:
     def query(self) -> 'Query':
         return self._query_parent
 
-    def representation(self, sort_by_homogeneous: bool = True) -> str:
+    def to_string(self, sort_by_homogeneous: bool = True) -> str:
         """
         The current results of a query as a str.
 
