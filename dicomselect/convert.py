@@ -39,7 +39,7 @@ def load_plan(path: os.PathLike) -> "Plan":
     return plan
 
 
-CustomPostprocessFunction = Callable[[sitk.Image], Union[None, sitk.Image, Dict[str, sitk.Image]]]
+CustomPostprocessFunction = Callable[[DICOMImageReader], Union[None, sitk.Image, Dict[str, sitk.Image]]]
 
 
 class Convert:
@@ -77,20 +77,13 @@ class Convert:
     def __repr__(self):
         return f'{self.source} -> {self.unique_target}'
 
-    def convert(
-        self,
-        extension: str,
-        source_dir: Path,
-        target_dir: Path,
-        postprocess_func: Optional[CustomPostprocessFunction] = None,
-    ) -> str:
+    def convert(self, extension: str, source_dir: Path, target_dir: Path,
+                postprocess_func: Optional[CustomPostprocessFunction] = None) -> str:
         reader = DICOMImageReader(source_dir / self.source)
-        image = reader.image
-        convert_dict: Dict[str, sitk.Image] = {'': image}
 
         if postprocess_func:
             # apply postprocess function
-            return_value = postprocess_func(image)
+            return_value = postprocess_func(reader)
 
             # verify returned value is valid
             if return_value is False:
@@ -104,9 +97,11 @@ class Convert:
                     assert isinstance(key, str), ValueError(msg)
                     assert isinstance(value, sitk.Image), ValueError(msg)
                 convert_dict = return_value
+        else:
+            convert_dict: Dict[str, sitk.Image] = {'': reader.image}
 
         # write images to disk
-        log = []
+        cache = []
         for suffix, image in convert_dict.items():
             name = str(self.unique_target) + suffix + extension
             target = target_dir / name
@@ -115,9 +110,9 @@ class Convert:
             sitk.WriteImage(image, target_tmp.as_posix(), useCompression=True)
             os.replace(target_tmp, target)
             uid_suffix = f'{self.uid}+{suffix}' if suffix else self.uid
-            log.append(f'{uid_suffix}\t{target.relative_to(target_dir)}')
+            cache.append(f'{uid_suffix}\t{target.relative_to(target_dir)}')
 
-        return '\n'.join(log)
+        return '\n'.join(cache)
 
 
 class Plan:
@@ -344,9 +339,9 @@ class Plan:
         max_workers: int
             Max workers for the parallel process.
         postprocess_func:
-            Postprocess function which takes a SimpleITK.Image. If it returns False, the conversion is skipped. If it
+            Postprocess function, providing a DICOMImageReader. If it returns False, the conversion is skipped. If it
             returns a SimpleITK.Image, the conversion is executed using the returned image. If it returns a dict of
-            [str, SimpleITK.Image], it converts each key/value, where key is attached to the end of the name template.
+            [str, SimpleITK.Image], it converts each entry, where key is attached to the end of the name template.
             Note that multiple converted files from one image will not be cached and will be marked for deletion in future
             plans due to the anonymous nature of this function.
         """
