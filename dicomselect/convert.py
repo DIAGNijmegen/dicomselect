@@ -48,7 +48,7 @@ class Convert:
             raise RuntimeError()
 
         self.uid = uid
-        self.path_src = Path(source)
+        self.source = Path(source)
         for col, value in {columns[i]: values[i] for i in range(len(columns))}.items():
             target = self._column_replace_sanitize(target, col, value)
         self._target = Path(target)
@@ -75,7 +75,7 @@ class Convert:
         return text.replace(placeholder, value)
 
     def __repr__(self):
-        return f'{self.path_src} -> {self.unique_target}'
+        return f'{self.source} -> {self.unique_target}'
 
     def convert(
         self,
@@ -84,7 +84,7 @@ class Convert:
         target_dir: Path,
         postprocess_func: Optional[CustomPostprocessFunction] = None,
     ) -> str:
-        reader = DICOMImageReader(source_dir / self.path_src)
+        reader = DICOMImageReader(source_dir / self.source)
         image = reader.image
         convert_dict: Dict[str, sitk.Image] = {'': image}
 
@@ -109,13 +109,13 @@ class Convert:
         log = []
         for suffix, image in convert_dict.items():
             name = str(self.unique_target) + suffix + extension
-            path_dst = target_dir / name
-            path_dst.parent.mkdir(parents=True, exist_ok=True)
-            target_tmp = path_dst.parent / ('tmp_' + path_dst.name)
+            target = target_dir / name
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target_tmp = target.parent / ('tmp_' + target.name)
             sitk.WriteImage(image, target_tmp.as_posix(), useCompression=True)
-            os.replace(target_tmp, path_dst)
+            os.replace(target_tmp, target)
             uid_suffix = f'{self.uid}+{suffix}' if suffix else self.uid
-            log.append(f'{uid_suffix}\t{path_dst.relative_to(target_dir)}')
+            log.append(f'{uid_suffix}\t{target.relative_to(target_dir)}')
 
         return '\n'.join(log)
 
@@ -239,7 +239,7 @@ class Plan:
             _dicomselect_dict.clear()
 
         for convert in tqdm(self._converts, desc="Preparing conversion plan"):
-            source_exists = (self.source_dir / convert.path_src).exists()
+            source_exists = (self.source_dir / convert.source).exists()
             if convert.uid in _dicomselect_dict:
                 convert.unique_target = _dicomselect_dict[convert.uid].as_posix()
                 self._mutation[convert.unique_target] = (Mutation.OVERWRITE, convert)
