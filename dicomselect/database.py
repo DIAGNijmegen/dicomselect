@@ -154,7 +154,7 @@ class Database:
         max_workers
             Max number of workers for parallel execution of database creation.
         custom_header_func
-            Create custom headers by returning a dict of [str, str | int] using the dicom reader.
+            Create custom headers by returning a dict of [str, str | int | float] using the dicom reader.
             Note that using DICOMImageReader.image is a heavy operation and will significantly slow down database
             creation speed
         additional_dicom_tags
