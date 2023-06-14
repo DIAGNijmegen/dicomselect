@@ -47,13 +47,17 @@ def test_plan():
     plan.execute(max_workers=1)
 
     def postprocessfunc_skip(image: sitk.Image):
-        return None
+        return False
 
     plan.target_dir = (output / 'convert_skip').absolute()
     plan.execute(max_workers=1, postprocess_func=postprocessfunc_skip)
+
+    # TODO: verify output
 
     def postprocessfunc_split(image: sitk.Image):
         return {'_a': image, '_b': image, '_c': image}
 
     plan.target_dir = (output / 'convert_split').absolute()
     plan.execute(max_workers=1, postprocess_func=postprocessfunc_split)
+
+    # TODO: verify output
