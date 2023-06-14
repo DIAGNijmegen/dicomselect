@@ -161,7 +161,8 @@ class DICOMImageReader:
         metadata['dicomselect_uid'] = hashlib.blake2b(uid_str.encode()).hexdigest()
         metadata["series_length"] = len(self)
 
-        return self._read_metadata(index)
+        self._metadata[index] = metadata
+        return metadata
 
     def iter_metadata_slices(self) -> Dict[str, str]:
         for i in range(len(self)):
