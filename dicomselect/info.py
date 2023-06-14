@@ -61,3 +61,6 @@ class Info:
 
         included_cols = {key: value for key, value in self._cols.items() if included(key, value)}
         return Info(self._query_parent, self._rows, included_cols)
+
+    def __str__(self) -> str:
+        return self.to_string()
