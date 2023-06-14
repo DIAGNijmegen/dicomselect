@@ -82,6 +82,6 @@ db = Database(db_path)
 plan = db.plan("{patient_id}/{series_description}_{patients_age}", query)
 plan.target_dir = "/path/to/target_dir"
 plan.extension = ".mha"
-plan.print()
+print(plan)
 plan.execute(max_workers=4)
 ```

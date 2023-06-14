@@ -389,3 +389,6 @@ class Plan:
     @staticmethod
     def _format_errors(errors):
         return "\t" + "\n\t".join([str(e) for e in errors if e])
+
+    def __str__(self) -> str:
+        return self.to_string()
