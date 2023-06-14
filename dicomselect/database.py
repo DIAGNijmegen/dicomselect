@@ -8,7 +8,7 @@ import warnings
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from os import PathLike
 from pathlib import Path
-from typing import Dict, Tuple
+from typing import Dict, Tuple, Callable
 
 import pandas as pd
 from tqdm import tqdm
@@ -113,7 +113,7 @@ class Database:
 
         return Plan(self.source_dir, converts)
 
-    def create(self, data_dir: PathLike, max_workers: int = 4, *additional_dicom_tags: str):
+    def create(self, data_dir: PathLike, max_workers: int = 4, custom_header_func: Callable[[]] = None, *additional_dicom_tags: str):
         """
         Build a database from DICOMs in subdirectories of data_dir.
 
@@ -189,8 +189,7 @@ class Database:
             metadata = dict()
             try:
                 reader = DICOMImageReader(root, allow_raw_tags=False, *additional_tags)
-                metadata = reader.metadata
-                metadata["series_length"] = len(reader.dicom_slice_paths)
+                metadata = reader.metadata.copy()
                 metadata["path"] = str(rel_path)
             except BaseException as e:
                 self._errors.append(str(e))
