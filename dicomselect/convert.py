@@ -82,7 +82,7 @@ class Convert:
         extension: str,
         source_dir: Path,
         target_dir: Path,
-        postprocess_func: CustomPostprocessFunction
+        postprocess_func: Optional[CustomPostprocessFunction] = None,
     ) -> str:
         reader = DICOMImageReader(source_dir / self.path_src)
         image = reader.image
@@ -93,7 +93,7 @@ class Convert:
             return_value = postprocess_func(image)
 
             # verify returned value is valid
-            if return_value is None:
+            if return_value is False:
                 return ''
             if isinstance(return_value, sitk.Image):
                 convert_dict = {'': return_value}
@@ -344,7 +344,7 @@ class Plan:
         max_workers: int
             Max workers for the parallel process.
         postprocess_func:
-            Postprocess function which takes a SimpleITK.Image. If it returns None, the conversion is skipped. If it
+            Postprocess function which takes a SimpleITK.Image. If it returns False, the conversion is skipped. If it
             returns a SimpleITK.Image, the conversion is executed using the returned image. If it returns a dict of
             [str, SimpleITK.Image], it converts each key/value, where key is attached to the end of the name template.
             Note that multiple converted files from one image will not be cached and will be marked for deletion in future
@@ -359,7 +359,7 @@ class Plan:
         if not self.target_dir.exists():
             self.target_dir.mkdir(parents=True)
 
-        def _execute(path: Path, mutation: Mutation, convert: Convert) -> Union[str, None]:
+        def _execute(path: Path, mutation: Mutation, convert: Convert) -> Optional[str]:
             if convert:
                 return convert.convert(*convert_args)
             elif mutation == Mutation.REMOVE:
