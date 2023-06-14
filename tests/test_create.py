@@ -6,16 +6,15 @@ import pytest
 from dicomselect import Database, DICOMImageReader
 
 
-def custom_header_func(reader: DICOMImageReader):
-    return {'custom_header': 'text'}
-
-
 def test_input():
     db_path = Path('tests/output/test.db')
     db_path.parent.mkdir(exist_ok=True)
     db = Database(db_path)
 
-    db.create('tests/input/ProstateX', max_workers=4, custom_header_func=custom_header_func)
+    def custom_header_func(reader: DICOMImageReader):
+        return {'custom_header': 'text'}
+
+    db.create('tests/input/ProstateX', max_workers=1, custom_header_func=custom_header_func)
 
     with sqlite3.connect(db_path) as conn:
         count = conn.execute('SELECT COUNT(*) FROM DATA;').fetchone()[0]

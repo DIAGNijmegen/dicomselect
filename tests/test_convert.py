@@ -46,7 +46,6 @@ def test_plan():
 
     plan.execute(max_workers=1)
 
-    # skip
     def postprocessfunc_skip(image: sitk.Image):
         return None
 
