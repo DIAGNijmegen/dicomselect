@@ -216,13 +216,14 @@ class Plan:
         _dicomselect_dict: Dict[str, Path] = {}
         try:
             if _dicomselect.exists():
+                # parse .dicomselect file to enable cacheing
                 with open(_dicomselect, 'r') as fp:
                     for line in fp.readlines():
                         # column 1 is the file name, column 2 is the uid
                         line_expected = re.search(r'([0-9a-f]+)\t(.+)', line)
                         if line_expected:
                             uid, path = line_expected.group(1), Path(line_expected.group(2))
-                            if len(uid) > 128:
+                            if len(uid) > 128:  # uid longer than 128 are split and cannot be cached
                                 self._mutation[path] = (Mutation.REMOVE, None)
                             else:
                                 _dicomselect_dict[uid] = path

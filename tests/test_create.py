@@ -12,7 +12,7 @@ def test_input():
     db = Database(db_path)
 
     def custom_header_func(reader: DICOMImageReader):
-        return {'custom_header': 'text'}
+        return {'custom_header': 'text', 'custom_header_int': 23}
 
     db.create('tests/input/ProstateX', max_workers=1, custom_header_func=custom_header_func)
 

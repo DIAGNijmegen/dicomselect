@@ -34,6 +34,7 @@ class Database:
         self._db_dir: Path = None
 
         self._custom_header_func: CustomHeaderFunction = None
+        self._custom_headers: Dict[str, type] = None
         self._additional_dicom_tags = ()
 
     @property
@@ -125,18 +126,25 @@ class Database:
         dicom_columns, custom_columns = [], []
         for subdir in subdirectories:
             try:
+                # any example dicom in the data_dir allows us to prepare SQL columns
                 root, _ = next(self._dicoms_in_dir(subdir))
                 reader = DICOMImageReader(root, allow_raw_tags=False, *self._additional_dicom_tags)
-                dicom_metadata = reader.metadata
+
+                # confirm these do not break
+                dicom_metadata = reader.metadata | {'path': ''}
                 custom_metadata = self._custom_header_func_runner(reader, dicom_metadata)
+
+                # populate SQL columns
+                self._custom_headers = {}
                 dicom_columns = [f'{name} {dtype}' for name, dtype in reader.column_info().items()]
-                for key, value in custom_metadata.items():
+                for key, value in custom_metadata.items():  # split custom values into SQL datatypes
                     for T, dtype in [(str, 'TEXT'), (int, 'INTEGER'), (float, 'REAL')]:
                         if isinstance(value, T):
-                            custom_columns.append(f'{key} {dtype}')
+                            self._custom_headers[key] = T  # apply contract that this key must be of type T
+                            custom_columns.append(f'{key} {dtype}')  # SQL column header
                             break
 
-                break
+                break  # only one successful example is necessary
             except StopIteration:
                 pass
         if dicom_metadata is None or len(dicom_columns) == 0:
@@ -229,8 +237,15 @@ class Database:
         if self._custom_header_func:
             custom_metadata = self._custom_header_func(reader)
             for key, value in custom_metadata.items():
-                assert isinstance(key, str), KeyError("Custom headers must be of type 'str'")
-                assert isinstance(value, (str, int, float)), ValueError(f"Values in custom header '{key}' must be one of types 'str', 'int', 'float'")
                 assert key not in existing_metadata, KeyError(f"'{key}' already exists in metadata")
+                assert isinstance(key, str), KeyError("Custom headers must be of type 'str'")
+
+                if self._custom_headers:
+                    # during database creation, we check if the header maintains expected type as per the prior example
+                    expected_type = self._custom_headers[key]
+                    assert isinstance(value, expected_type), ValueError(f"Value in custom header '{key}' must be of type '{expected_type.__name__}'")
+                else:
+                    assert isinstance(value, (str, int, float)), \
+                        ValueError(f"Values in custom header '{key}' must be one of types 'str', 'int', 'float'")
             return custom_metadata
         return {}

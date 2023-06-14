@@ -1,15 +1,15 @@
+import hashlib
 import os
 import tempfile
-import hashlib
 import zipfile
 from pathlib import Path
-from typing import Dict, List, Optional, Tuple, Union, Iterable
+from typing import Dict, List, Optional, Union, Iterable
 
 import SimpleITK as sitk
 import numpy as np
 import pydicom
-import pydicom.multival
 import pydicom.errors
+import pydicom.multival
 import pydicom.tag
 
 from dicomselect.dicom import DICOMTag, DEFAULT_DICOM_TAGS, InvalidTagError
