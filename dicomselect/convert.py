@@ -39,6 +39,9 @@ def load_plan(path: os.PathLike) -> "Plan":
     return plan
 
 
+CustomPostprocessFunction = Callable[[sitk.Image], Union[None, sitk.Image, Dict[str, sitk.Image]]]
+
+
 class Convert:
     def __init__(self, uid: str, source: str, target: str, columns: List[str], values: List[str]):
         if len(columns) != len(values):
@@ -74,22 +77,38 @@ class Convert:
     def __repr__(self):
         return f'{self.source} -> {self.unique_target}'
 
-    def convert(self, extension: str, source_dir: Path, target_dir: Path, postprocess_func):
+    def convert(self, extension: str, source_dir: Path, target_dir: Path, postprocess_func: CustomPostprocessFunction):
         reader = DICOMImageReader(source_dir / self.source)
+        target_dir.mkdir(exist_ok=True)
 
         image = reader.image
+        convert_dict: Dict[str, sitk.Image] = {'': image}
         if postprocess_func:
-            image = postprocess_func(image)
+            return_value = postprocess_func(image)
+            if return_value is None:
+                return ''
+            if isinstance(return_value, sitk.Image):
+                convert_dict = {'': return_value}
+            else:
+                msg = 'PostProcessFunction did not return an Image or a Dict[str, Image]'
+                assert isinstance(return_value, dict), ValueError(msg)
+                for key, value in return_value.items():
+                    assert isinstance(key, str), ValueError(msg)
+                    assert isinstance(value, sitk.Image), ValueError(msg)
+                convert_dict = return_value
 
-        name = str(self.unique_target) + extension
-        target = target_dir / name
-        target_tmp = target_dir / ('tmp_' + name)
-        target_dir.mkdir(exist_ok=True)
-        sitk.WriteImage(image, target_tmp.as_posix(), useCompression=True)
-        os.replace(target_tmp, target)
+        dicomselect = []
+        for suffix, image in convert_dict.items():
+            name = str(self.unique_target) + suffix + extension
+            target = target_dir / name
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target_tmp = target.parent / ('tmp_' + target.name)
+            sitk.WriteImage(image, target_tmp.as_posix(), useCompression=True)
+            os.replace(target_tmp, target)
+            uid_suffix = f'{self.uid}+{suffix}' if suffix else self.uid
+            dicomselect.append(f'{uid_suffix}\t{target.relative_to(target_dir)}')
 
-        # for .dicomselect
-        return f'{self.uid}\t{target.relative_to(target_dir)}'
+        return '\n'.join(dicomselect)
 
 
 class Plan:
@@ -183,11 +202,14 @@ class Plan:
         if not self._invalidated:
             return
 
+        self._mutation.clear()
+        self._missing.clear()
+
         self.source_dir = self._source_dir  # performs a validation of source dir
         self.target_dir = self._target_dir  # performs a validation of target dir
 
         _dicomselect = self.target_dir / '.dicomselect'
-        _dicomselect_dict = dict()
+        _dicomselect_dict: Dict[str, Path] = {}
         try:
             if _dicomselect.exists():
                 with open(_dicomselect, 'r') as fp:
@@ -195,7 +217,11 @@ class Plan:
                         # column 1 is the file name, column 2 is the uid
                         line_expected = re.search(r'([0-9a-f]+)\t(.+)', line)
                         if line_expected:
-                            _dicomselect_dict[line_expected.group(1)] = Path(line_expected.group(2))
+                            uid, path = line_expected.group(1), Path(line_expected.group(2))
+                            if len(uid) > 128:
+                                self._mutation[path] = (Mutation.REMOVE, None)
+                            else:
+                                _dicomselect_dict[uid] = path
                         else:
                             raise
         except Exception:
@@ -203,8 +229,6 @@ class Plan:
             self.overwrite_existing = True
             _dicomselect_dict.clear()
 
-        self._mutation.clear()
-        self._missing.clear()
         for convert in tqdm(self._converts, desc="Preparing conversion plan"):
             source_exists = (self.source_dir / convert.source).exists()
             if convert.uid in _dicomselect_dict:
@@ -302,7 +326,7 @@ class Plan:
             f.write(plan)
         return path
 
-    def execute(self, max_workers: int = 1, postprocess_func: Optional[Callable[[sitk.Image], sitk.Image]] = None):
+    def execute(self, max_workers: int = 1, postprocess_func: Optional[CustomPostprocessFunction] = None):
         """
         Execute the conversion plan.
 
@@ -311,7 +335,11 @@ class Plan:
         max_workers: int
             Max workers for the parallel process.
         postprocess_func:
-            Postprocess function which takes a SimpleITK.Image and expects an output SimpleITK.Image, just prior to conversion.
+            Postprocess function which takes a SimpleITK.Image. If it returns None, the conversion is skipped. If it
+            returns a SimpleITK.Image, the conversion is executed using the returned image. If it returns a dict of
+            [str, SimpleITK.Image], it converts each key/value, where key is attached to the end of the name template.
+            Note that multiple converted files from one image will not be cached and will be marked for deletion in future
+            plans due to the anonymous nature of this function.
         """
         self._update_mutations()
 

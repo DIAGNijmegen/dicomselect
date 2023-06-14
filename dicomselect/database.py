@@ -8,7 +8,7 @@ import warnings
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from os import PathLike
 from pathlib import Path
-from typing import Dict, Tuple, Callable, Union
+from typing import Dict, Tuple, Callable, Union, Optional
 
 import pandas as pd
 from tqdm import tqdm
@@ -19,9 +19,10 @@ from dicomselect.queryfactory import QueryFactory
 from dicomselect.reader import DICOMImageReader
 from dicomselect.__version__ import __version__
 
+CustomHeaderFunction = Callable[[DICOMImageReader], Dict[str, Union[str, int, float]]]
+
 
 class Database:
-    CustomHeaderFunction = Callable[[DICOMImageReader], Dict[str, Union[str, int, float]]]
 
     def __init__(self, db_path: PathLike):
         self._db_path = Path(db_path).absolute()
@@ -32,7 +33,7 @@ class Database:
         self._query_factory: QueryFactory = None
         self._db_dir: Path = None
 
-        self._custom_header_func: Database.CustomHeaderFunction = None
+        self._custom_header_func: CustomHeaderFunction = None
         self._additional_dicom_tags = ()
 
     @property
@@ -142,7 +143,7 @@ class Database:
             raise sqlite3.DataError(f'No dicom data found in {data_dir}')
         return ', '.join(sorted(dicom_columns + custom_columns))
 
-    def create(self, data_dir: PathLike, max_workers: int = 4, custom_header_func: CustomHeaderFunction = None, *additional_dicom_tags: str):
+    def create(self, data_dir: PathLike, max_workers: int = 4, custom_header_func: Optional[CustomHeaderFunction] = None, *additional_dicom_tags: str):
         """
         Build a database from DICOMs in subdirectories of data_dir.
 
