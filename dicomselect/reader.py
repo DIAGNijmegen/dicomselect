@@ -343,7 +343,7 @@ class DICOMImageReader:
                     raise RuntimeError('dicom.zip is empty')
 
                 with tempfile.TemporaryDirectory() as tempdir:
-                    targetpath = zf.extract(member=zf.namelist()[index], path=tempdir)
+                    targetpath = zf.extract(member=zf.namelist()[-1-index], path=tempdir)
                     return self._read_metadata_from_file(targetpath)
 
         # extract metadata from specified DICOM slice
