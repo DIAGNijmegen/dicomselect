@@ -3,16 +3,16 @@ import os
 import tempfile
 import zipfile
 from pathlib import Path
-from typing import Dict, List, Optional, Union, Iterable
+from typing import Dict, Iterable, List, Optional, Union
 
-import SimpleITK as sitk
 import numpy as np
 import pydicom
 import pydicom.errors
 import pydicom.multival
 import pydicom.tag
+import SimpleITK as sitk
 
-from dicomselect.dicom import DICOMTag, DEFAULT_DICOM_TAGS, InvalidTagError
+from dicomselect.dicom import DEFAULT_DICOM_TAGS, DICOMTag, InvalidTagError
 
 PathLike = os.PathLike
 
@@ -227,9 +227,9 @@ class DICOMImageReader:
             self._verify_dicom_filenames_func()
 
     def _read_image_sitk(
-            self,
-            i: int = 0,
-            path: Optional[PathLike] = None,
+        self,
+        i: int = 0,
+        path: Optional[PathLike] = None,
     ) -> sitk.Image:
         """
         Read image using SimpleITK.
