@@ -33,6 +33,8 @@ db_path = Path("/path/to/dicomselect_archive.db")
 db = Database(db_path)
 cursor = db.open()
 query = cursor.where("series_description", "in", mapping["t2w"]["SeriesDescription"])
+print(query)
+db.close()
 ```
 
 2. Pattern matching and combining queries
@@ -60,16 +62,22 @@ cursor = db.open()
 query1 = cursor.where("series_description", "LIKE", mapping["hbv"]["SeriesDescription"])
 query2 = cursor.where("image_type", "LIKE", mapping["hbv"]["ImageType"])
 query = query1.union(query2)
-cursor.close()
+print(query)
+db.close()
 ```
 
 # Show info
 ```python
-query.info().include("series_description").print()
-# prints a summary of series_description given the query
-query.info().exclude("series_description", recommended=True).print()
-# prints a summary of everything but series_description given the query
+# print a default overview of the query result
+print(query)
+
+# for more fine-grained control of the reporting, use the Info object
+# print a summary of series_description given the query
+print(query.info().include("series_description"))
+
+# print a summary of everything but series_description given the query
 # note: some recommended columns are excluded, such as columns referring to some UID.
+print(query.info().exclude("series_description", recommended=True))
 ```
 
 # Convert
