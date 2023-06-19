@@ -326,9 +326,9 @@ class Plan:
         if path.is_dir():
             path = path / 'dicomselect_conversion_plan.json'
 
-        plan = json.dumps({**self._parameters(), 'converts': self._converts}, default=self._serialize, indent=4)
         with open(path, 'w') as f:
-            f.write(plan)
+            json.dump({**self._parameters(), 'converts': self._converts}, f, default=self._serialize, indent=4)
+
         return path
 
     def execute(self, max_workers: int = 1, postprocess_func: Optional[CustomPostprocessFunction] = None):
