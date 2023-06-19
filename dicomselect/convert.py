@@ -49,7 +49,7 @@ class Convert:
 
         self.uid = uid
         self.source = Path(source)
-        for col, value in {columns[i]: values[i] for i in range(len(columns))}.items():
+        for col, value in zip(columns, values):
             target = self._column_replace_sanitize(target, col, value)
         self._target = Path(target)
         self.unique_target = self._target
@@ -64,7 +64,7 @@ class Convert:
         placeholder = '{' + col + '}'
         value = str(value)
         # no non-printable characters
-        value = re.sub(r'[\x00-\x1F]', '', value)
+        value = re.sub(r'[\x00-\x1F]', '☒', value)
         # forbidden ascii characters
         value = re.sub(r'[<>:"\/\\\|\?\*]', '#', value)
         # may not end with a dot or space
@@ -88,15 +88,15 @@ class Convert:
             # verify returned value is valid
             if return_value is False:
                 return ''
-            if isinstance(return_value, sitk.Image):
-                convert_dict = {'': return_value}
+            elif isinstance(return_value, sitk.Image):
+                convert_dict: Dict[str, sitk.Image] = {'': return_value}
             else:
                 msg = 'PostProcessFunction did not return an Image or a Dict[str, Image]'
                 assert isinstance(return_value, dict), ValueError(msg)
                 for key, value in return_value.items():
                     assert isinstance(key, str), ValueError(msg)
                     assert isinstance(value, sitk.Image), ValueError(msg)
-                convert_dict = return_value
+                convert_dict: Dict[str, sitk.Image] = return_value
         else:
             convert_dict: Dict[str, sitk.Image] = {'': reader.image}
 
@@ -326,7 +326,7 @@ class Plan:
         if path.is_dir():
             path = path / 'dicomselect_conversion_plan.json'
 
-        plan = json.dumps({**self._parameters(), 'converts': self._converts}, default=self._serialize, indent=2)
+        plan = json.dumps({**self._parameters(), 'converts': self._converts}, default=self._serialize, indent=4)
         with open(path, 'w') as f:
             f.write(plan)
         return path
