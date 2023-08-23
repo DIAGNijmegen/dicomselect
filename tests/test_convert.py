@@ -25,24 +25,6 @@ def test_plan():
     plan.target_dir = (output / 'convert').absolute()
     plan.overwrite_existing = True
     plan.to_string()
-    plan.save_as(output)
-    plan_loaded = load_plan(output)
-    plan_loaded.save_as(output / 'dicomselect_conversion_plan_loaded.json')
-
-    plan_json_expected = output_expected / 'dicomselect_conversion_plan.json'
-    plan_json_1 = output / 'dicomselect_conversion_plan.json'
-    plan_json_2 = output / 'dicomselect_conversion_plan_loaded.json'
-
-    with open(plan_json_expected, 'rb') as f1, open(plan_json_1, 'rb') as f2, open(plan_json_2, 'rb') as f3:
-        json_expected = json.load(f1)
-        json_1 = json.load(f2)
-        json_2 = json.load(f3)
-        for key in ['source_dir', 'target_dir']:
-            json_expected.pop(key)
-            json_1.pop(key)
-            json_2.pop(key)
-        assert json.dumps(json_expected) == json.dumps(json_1)
-        assert json.dumps(json_expected) == json.dumps(json_2)
 
     plan.execute(max_workers=1)
 

@@ -51,12 +51,7 @@ class Convert:
         self.source = Path(source)
         for col, value in zip(columns, values):
             target = self._column_replace_sanitize(target, col, value)
-        self._target = Path(target)
-        self.unique_target = self._target
-
-    @property
-    def target(self) -> Path:
-        return self._target
+        self.target = Path(target)
 
     # noinspection RegExpRedundantEscape
     @staticmethod
@@ -75,7 +70,7 @@ class Convert:
         return text.replace(placeholder, value)
 
     def __repr__(self):
-        return f'{self.source} -> {self.unique_target}'
+        return f'{self.source} -> {self.target}'
 
     def convert(self, extension: str, source_dir: Path, target_dir: Path,
                 postprocess_func: Optional[CustomPostprocessFunction] = None) -> str:
@@ -84,35 +79,28 @@ class Convert:
         if postprocess_func:
             # apply postprocess function
             return_value = postprocess_func(reader)
+            msg = 'PostProcessFunction did not return an Image or a Dict[str, Image]'
 
-            # verify returned value is valid
-            if return_value is False:
-                return ''
-            elif isinstance(return_value, sitk.Image):
+            if isinstance(return_value, sitk.Image):
                 convert_dict: Dict[str, sitk.Image] = {'': return_value}
-            else:
-                msg = 'PostProcessFunction did not return an Image or a Dict[str, Image]'
-                assert isinstance(return_value, dict), ValueError(msg)
-                for key, value in return_value.items():
+            elif isinstance(return_value, dict):
+                for key, image in return_value.items():
                     assert isinstance(key, str), ValueError(msg)
-                    assert isinstance(value, sitk.Image), ValueError(msg)
+                    assert isinstance(image, sitk.Image), ValueError(msg)
                 convert_dict: Dict[str, sitk.Image] = return_value
+            else:
+                raise ValueError(msg)
         else:
             convert_dict: Dict[str, sitk.Image] = {'': reader.image}
 
         # write images to disk
-        cache = []
         for suffix, image in convert_dict.items():
-            name = str(self.unique_target) + suffix + extension
+            name = str(self.target) + suffix + extension
             target = target_dir / name
             target.parent.mkdir(parents=True, exist_ok=True)
             target_tmp = target.parent / ('tmp_' + target.name)
             sitk.WriteImage(image, target_tmp.as_posix(), useCompression=True)
             os.replace(target_tmp, target)
-            uid_suffix = f'{self.uid}+{suffix}' if suffix else self.uid
-            cache.append(f'{uid_suffix}\t{target.relative_to(target_dir)}')
-
-        return '\n'.join(cache)
 
 
 class Plan:
@@ -193,7 +181,7 @@ class Plan:
     def overwrite_existing(self) -> bool:
         """
         Whether to overwrite any existing files in target_dir that are the same.
-        Files are considered the same if they share the same database key value and file name.
+        Files are considered the same if they share the same file name.
         """
         return self._overwrite_existing
 
@@ -207,66 +195,81 @@ class Plan:
             return
 
         self._mutation.clear()
-        self._missing.clear()
 
         self.source_dir = self._source_dir  # performs a validation of source dir
         self.target_dir = self._target_dir  # performs a validation of target dir
 
-        _dicomselect = self.target_dir / '.dicomselect'
-        _dicomselect_dict: Dict[str, Path] = {}
-        try:
-            if _dicomselect.exists():
-                # parse .dicomselect file to enable cacheing
-                with open(_dicomselect, 'r') as fp:
-                    for line in fp.readlines():
-                        # column 1 is the file name, column 2 is the uid
-                        line_expected = re.search(r'([0-9a-f]+)\t(.+)', line)
-                        if line_expected:
-                            uid, path = line_expected.group(1), Path(line_expected.group(2))
-                            if len(uid) > 128:  # uid longer than 128 are split and cannot be cached
-                                self._mutation[path] = (Mutation.REMOVE, None)
-                            else:
-                                _dicomselect_dict[uid] = path
-                        else:
-                            raise
-        except Exception:
-            print('.dicomselect file appears corrupt; overwrite_existing is forcibly set to True')
-            self.overwrite_existing = True
-            _dicomselect_dict.clear()
-
-        for convert in tqdm(self._converts, desc="Preparing conversion plan"):
+        for convert in tqdm(self._converts, desc=f"Preparing conversion plan {'(1)' if self.remove_existing else ''}"):
             source_exists = (self.source_dir / convert.source).exists()
-            if convert.uid in _dicomselect_dict:
-                convert.unique_target = _dicomselect_dict[convert.uid].as_posix()
-                self._mutation[convert.unique_target] = (Mutation.OVERWRITE, convert)
-            else:
-                i = 0
-                while True:
-                    target = f'{convert.target}_{i}'
-                    if target not in self._mutation:
-                        break
-                    i += 1
-                convert.unique_target = Path(target).as_posix()
-                self._mutation[convert.unique_target] = (Mutation.NEW, convert)
+            target_exists = (self.target_dir / convert.target).exists()
             if not source_exists:
-                self._mutation[convert.unique_target] = (Mutation.MISSING, None)
-                self._missing.append(convert.unique_target)
+                self._mutation[convert.target.as_posix()] = (Mutation.MISSING, None)
+            if target_exists:
+                if self.overwrite_existing:
+                    self._mutation[convert.target.as_posix()] = (Mutation.OVERWRITE, convert)
 
         if self.remove_existing:
-            # gather a list of files in target_dir that are not in the conversion plan
-            print(f"Checking existing files in {self.target_dir}...")
-            for root, directories, files in tqdm(os.walk(self.target_dir), desc="Checking existing files"):
+            for root, directories, files in tqdm(os.walk(self.target_dir), desc="Preparing conversion plan (2)"):
                 for fn in files:
                     filepath = (Path(root) / fn).relative_to(self.target_dir)
-                    if filepath not in self._mutation and filepath.name != _dicomselect.name:
+                    if filepath not in self._mutation:
                         self._mutation[filepath.as_posix()] = (Mutation.REMOVE, None)
 
-        mutation_list = list(self._mutation.items())
-        for path, (mut, _) in mutation_list:
-            del_overwrite = not self.overwrite_existing and mut == Mutation.OVERWRITE
-            del_remove = not self.remove_existing and mut == Mutation.REMOVE
-            if del_overwrite or del_remove:
-                self._mutation.pop(path)
+        # _dicomselect = self.target_dir / '.dicomselect'
+        # _dicomselect_dict: Dict[str, Path] = {}
+        # try:
+        #     if _dicomselect.exists():
+        #         # parse .dicomselect file to enable cacheing
+        #         with open(_dicomselect, 'r') as fp:
+        #             for line in fp.readlines():
+        #                 # column 1 is the file name, column 2 is the uid
+        #                 line_expected = re.search(r'([0-9a-f]+)\t(.+)', line)
+        #                 if line_expected:
+        #                     uid, path = line_expected.group(1), Path(line_expected.group(2))
+        #                     if len(uid) > 128:  # uid longer than 128 are split and cannot be cached
+        #                         self._mutation[path] = (Mutation.REMOVE, None)
+        #                     else:
+        #                         _dicomselect_dict[uid] = path
+        #                 else:
+        #                     raise
+        # except Exception:
+        #     print('.dicomselect file appears corrupt; overwrite_existing is forcibly set to True')
+        #     self.overwrite_existing = True
+        #     _dicomselect_dict.clear()
+        #
+        # for convert in tqdm(self._converts, desc="Preparing conversion plan"):
+        #     source_exists = (self.source_dir / convert.source).exists()
+        #     if convert.uid in _dicomselect_dict:
+        #         convert.unique_target = _dicomselect_dict[convert.uid].as_posix()
+        #         self._mutation[convert.unique_target] = (Mutation.OVERWRITE, convert)
+        #     else:
+        #         i = 0
+        #         while True:
+        #             target = f'{convert.target}_{i}'
+        #             if target not in self._mutation:
+        #                 break
+        #             i += 1
+        #         convert.unique_target = Path(target).as_posix()
+        #         self._mutation[convert.unique_target] = (Mutation.NEW, convert)
+        #     if not source_exists:
+        #         self._mutation[convert.unique_target] = (Mutation.MISSING, None)
+        #         self._missing.append(convert.unique_target)
+        #
+        # if self.remove_existing:
+        #     # gather a list of files in target_dir that are not in the conversion plan
+        #     print(f"Checking existing files in {self.target_dir}...")
+        #     for root, directories, files in tqdm(os.walk(self.target_dir), desc="Checking existing files"):
+        #         for fn in files:
+        #             filepath = (Path(root) / fn).relative_to(self.target_dir)
+        #             if filepath not in self._mutation and filepath.name != _dicomselect.name:
+        #                 self._mutation[filepath.as_posix()] = (Mutation.REMOVE, None)
+        #
+        # mutation_list = list(self._mutation.items())
+        # for path, (mut, _) in mutation_list:
+        #     del_overwrite = not self.overwrite_existing and mut == Mutation.OVERWRITE
+        #     del_remove = not self.remove_existing and mut == Mutation.REMOVE
+        #     if del_overwrite or del_remove:
+        #         self._mutation.pop(path)
 
         self._invalidated = False
 
@@ -281,7 +284,7 @@ class Plan:
             for parent in path.parents:
                 if parent not in tree:
                     tree.create_node(str(parent), parent, parent=prev_parent.identifier)
-            tree.create_node(f'({mut.value}) {path.name}', path, parent=path.parent)
+            tree.create_node(f'({mut.value}) {path.name}{self.extension}', path, parent=path.parent)
 
         return tree
 
@@ -317,19 +320,6 @@ class Plan:
             text += f'{len(self._missing)} files not found in {self.source_dir}!'
             text += '\n\t'.join([f'! {str(m)}' for m in self._missing])
         return text + '\n' + tree.show(stdout=False)
-
-    def save_as(self, path: os.PathLike) -> Path:
-        """Save the conversion plan to a file."""
-        self._update_mutations()
-
-        path = Path(path)
-        if path.is_dir():
-            path = path / 'dicomselect_conversion_plan.json'
-
-        with open(path, 'w') as f:
-            json.dump({**self._parameters(), 'converts': self._converts}, f, default=self._serialize, indent=4)
-
-        return path
 
     def execute(self, max_workers: int = 1, postprocess_func: Optional[CustomPostprocessFunction] = None):
         """
@@ -367,19 +357,15 @@ class Plan:
                 with ThreadPoolExecutor(max_workers=max_workers) as pool:
                     futures = [pool.submit(_execute, path, mut, convert) for path, (mut, convert) in self._mutation.items()]
                     for future in as_completed(futures):
-                        _dicomselect.append(future.result())
                         errors.append(future.exception())
                         pbar.update()
             else:
                 for path, (mut, convert) in self._mutation.items():
                     try:
-                        _dicomselect.append(_execute(path, mut, convert))
+                        _execute(path, mut, convert)
                     except Exception as e:
                         errors.append(e)
                     pbar.update()
-
-        with open(self.target_dir / '.dicomselect', 'w') as f:
-            f.write('\n'.join([item for item in _dicomselect if item]))
 
         errors = [e for e in errors if e]
         print(f"Completed conversion with {len(errors)} errors.")
