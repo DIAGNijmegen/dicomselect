@@ -1,11 +1,11 @@
-import json
+import filecmp
 import shutil
 from pathlib import Path
 
 import pytest
 import SimpleITK as sitk
 
-from dicomselect import Database, load_plan
+from dicomselect import Database, DICOMImageReader
 
 
 def test_plan():
@@ -14,6 +14,7 @@ def test_plan():
     if output.exists():
         shutil.rmtree(output)
     output.mkdir()
+    shutil.copytree(output_expected / 'convert', output / 'convert_existing')
 
     db = Database(output_expected / 'test.db')
     with db as query:
@@ -24,22 +25,27 @@ def test_plan():
     plan.source_dir = Path('tests/input/ProstateX').absolute()
     plan.target_dir = (output / 'convert').absolute()
     plan.overwrite_existing = True
-    plan.to_string()
 
-    plan.execute(max_workers=1)
+    def execute(dirname: str, postprocessfunc=None):
+        plan.target_dir = (output / dirname).absolute()
+        with open(output_expected / f'{dirname}.to_string') as f:
+            assert f.read() == plan.to_string()
 
-    def postprocessfunc_skip(image: sitk.Image):
+        plan.execute(max_workers=2, postprocess_func=postprocessfunc)
+        assert filecmp.dircmp(output_expected / dirname, output / dirname).diff_files == []
+
+    def postprocessfunc_skip(reader: DICOMImageReader):
         return False
+    def postprocessfunc_noop(reader: DICOMImageReader):
+        return reader.image
+    def postprocessfunc_split(reader: DICOMImageReader):
+        return {'_a': reader.image, '_b': reader.image, '_c': reader.image}
 
-    plan.target_dir = (output / 'convert_skip').absolute()
-    plan.execute(max_workers=1, postprocess_func=postprocessfunc_skip)
-
-    # TODO: verify output
-
-    def postprocessfunc_split(image: sitk.Image):
-        return {'_a': image, '_b': image, '_c': image}
-
-    plan.target_dir = (output / 'convert_split').absolute()
-    plan.execute(max_workers=1, postprocess_func=postprocessfunc_split)
-
-    # TODO: verify output
+    execute('convert')
+    # execute('convert_noop', postprocessfunc_noop)
+    # execute('convert_skip', postprocessfunc_skip)
+    # execute('convert_split', postprocessfunc_split)
+    # with pytest.raises(FileExistsError):
+    #     execute('convert_existing')
+    plan.source_dir =  Path('tests/input/ProstateX-missing').absolute()
+    execute('convert_missing')

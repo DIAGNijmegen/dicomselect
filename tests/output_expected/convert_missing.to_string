@@ -1,0 +1,21 @@
+dicomselect conversion plan
+
+source_dir          T:\Repos\dicomselect\tests\input\ProstateX-missing
+target_dir          T:\Repos\dicomselect\tests\output\convert_missing
+extension           .mha
+
+.
+├── ProstateX-0000
+│   ├── (+) prostateX_ep2d_diff_tra_20110707.mha
+│   ├── (+) prostateX_t2_tse_cor_20110707.mha
+│   ├── (+) prostateX_t2_tse_sag_20110707.mha
+│   ├── (+) prostateX_t2_tse_tra_20110707.mha
+│   └── (+) prostateX_tfl_3d PD ref_tra_1.5x1.5_t3_20110707.mha
+└── ProstateX-0001
+    ├── (+) prostateX_ep2d_diff_tra_20110708.mha
+    ├── (+) prostateX_t2_loc sag_20110708.mha
+    ├── (+) prostateX_t2_localizer_20110708.mha
+    ├── (+) prostateX_t2_tse_cor_20110708.mha
+    ├── (+) prostateX_t2_tse_sag_20110708.mha
+    ├── (+) prostateX_t2_tse_tra_20110708.mha
+    └── (+) prostateX_tfl_3d PD ref_tra_1.5x1.5_t3_20110708.mha
