@@ -3,6 +3,7 @@ import shutil
 from pathlib import Path
 
 import pytest
+import SimpleITK as sitk
 
 from dicomselect import Database, load_plan
 
@@ -44,4 +45,19 @@ def test_plan():
         assert json.dumps(json_expected) == json.dumps(json_2)
 
     plan.execute(max_workers=1)
-    # TODO: confirm ADD behaviour, confirm OVERWRITE behaviour, confirm /convert in output and output_expected are same
+
+    def postprocessfunc_skip(image: sitk.Image):
+        return False
+
+    plan.target_dir = (output / 'convert_skip').absolute()
+    plan.execute(max_workers=1, postprocess_func=postprocessfunc_skip)
+
+    # TODO: verify output
+
+    def postprocessfunc_split(image: sitk.Image):
+        return {'_a': image, '_b': image, '_c': image}
+
+    plan.target_dir = (output / 'convert_split').absolute()
+    plan.execute(max_workers=1, postprocess_func=postprocessfunc_split)
+
+    # TODO: verify output

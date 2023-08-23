@@ -1,8 +1,7 @@
-from typing import Tuple, List, Dict, Union, TYPE_CHECKING
+from typing import TYPE_CHECKING, Dict, List, Tuple, Union
 
 if TYPE_CHECKING:
     from dicomselect.queryfactory import QueryFactory
-
 
 from dicomselect.info import Info
 
@@ -176,3 +175,6 @@ class Query:
             If any of the specified queries do not exist.
         """
         return self._factory.create_query_from_set_operation(self._name, where._name, 'EXCEPT')
+
+    def __str__(self) -> str:
+        return str(self.info().exclude(recommended=True, exclude_none_distinct=True))

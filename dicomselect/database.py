@@ -8,7 +8,7 @@ import warnings
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from os import PathLike
 from pathlib import Path
-from typing import Dict, Tuple, Callable
+from typing import Dict, Tuple, Callable, Union, Optional
 
 import pandas as pd
 from tqdm import tqdm
@@ -19,8 +19,11 @@ from dicomselect.queryfactory import QueryFactory
 from dicomselect.reader import DICOMImageReader
 from dicomselect.__version__ import __version__
 
+CustomHeaderFunction = Callable[[DICOMImageReader], Dict[str, Union[str, int, float]]]
+
 
 class Database:
+
     def __init__(self, db_path: PathLike):
         self._db_path = Path(db_path).absolute()
         if self._db_path.is_dir() or self._db_path.suffix != '.db':
@@ -29,6 +32,10 @@ class Database:
         self._conn: sqlite3.Connection = None
         self._query_factory: QueryFactory = None
         self._db_dir: Path = None
+
+        self._custom_header_func: CustomHeaderFunction = None
+        self._custom_headers: Dict[str, type] = None
+        self._additional_dicom_tags = ()
 
     @property
     def source_dir(self) -> Path:
@@ -113,7 +120,38 @@ class Database:
 
         return Plan(self.source_dir, converts)
 
-    def create(self, data_dir: PathLike, max_workers: int = 4, custom_header_func: Callable[[]] = None, *additional_dicom_tags: str):
+    def _create_columns(self, data_dir: Path):
+        subdirectories = [data_dir / path for path in os.listdir(data_dir)]
+        dicom_metadata = None
+        dicom_columns, custom_columns = [], []
+        for subdir in subdirectories:
+            try:
+                # any example dicom in the data_dir allows us to prepare SQL columns
+                root, _ = next(self._dicoms_in_dir(subdir))
+                reader = DICOMImageReader(root, allow_raw_tags=False, *self._additional_dicom_tags)
+
+                # confirm these do not break
+                dicom_metadata = reader.metadata | {'path': ''}
+                custom_metadata = self._custom_header_func_runner(reader, dicom_metadata)
+
+                # populate SQL columns
+                self._custom_headers = {}
+                dicom_columns = [f'{name} {dtype}' for name, dtype in reader.column_info().items()]
+                for key, value in custom_metadata.items():  # split custom values into SQL datatypes
+                    for T, dtype in [(str, 'TEXT'), (int, 'INTEGER'), (float, 'REAL')]:
+                        if isinstance(value, T):
+                            self._custom_headers[key] = T  # apply contract that this key must be of type T
+                            custom_columns.append(f'{key} {dtype}')  # SQL column header
+                            break
+
+                break  # only one successful example is necessary
+            except StopIteration:
+                pass
+        if dicom_metadata is None or len(dicom_columns) == 0:
+            raise sqlite3.DataError(f'No dicom data found in {data_dir}')
+        return ', '.join(sorted(dicom_columns + custom_columns))
+
+    def create(self, data_dir: PathLike, max_workers: int = 4, custom_header_func: Optional[CustomHeaderFunction] = None, *additional_dicom_tags: str):
         """
         Build a database from DICOMs in subdirectories of data_dir.
 
@@ -123,32 +161,25 @@ class Database:
             Directory containing .dcm data or dicom.zip data.
         max_workers
             Max number of workers for parallel execution of database creation.
+        custom_header_func
+            Create custom headers by returning a dict of [str, str | int | float] using the dicom reader.
+            Note that using DICOMImageReader.image is a heavy operation and will significantly slow down database
+            creation speed
         additional_dicom_tags
             See https://www.dicomlibrary.com/dicom/dicom-tags/, input any additional tags that are not included by default
             Each tag should be formatted as shown in the DICOM tag library, eg. '(0002,0000)'.
         """
         self._errors = []
 
+        self._custom_header_func = custom_header_func
+        self._additional_dicom_tags = additional_dicom_tags
+
         data_dir = Path(data_dir).absolute()
         with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as temp_dir:
             temp_db = Path(temp_dir) / 'temp.db'
-            subdirectories = [data_dir / path for path in os.listdir(data_dir)]
-
-            example_metadata = None
-            for subdir in subdirectories:
-                try:
-                    root, _ = next(self._dicoms_in_dir(subdir))
-                    reader = DICOMImageReader(root, allow_raw_tags=False, *additional_dicom_tags)
-                    example_metadata = reader.metadata
-                    columns = ', '.join(sorted([f'{name} {dtype}' for name, dtype in reader.column_info().items()]))
-                    break
-                except StopIteration:
-                    pass
-            if example_metadata is None:
-                raise sqlite3.DataError(f'No dicom data found in {data_dir}')
 
             cursor = sqlite3.connect(temp_db)
-            cursor.execute(f'CREATE TABLE data (id INTEGER PRIMARY KEY AUTOINCREMENT, series_length INTEGER, path TEXT, {columns});')
+            cursor.execute(f'CREATE TABLE data (id INTEGER PRIMARY KEY AUTOINCREMENT, path TEXT, {self._create_columns(data_dir)});')
             cursor.close()
 
             print(f"Creating database from DICOMs subdirectories of {data_dir}.")
@@ -156,7 +187,7 @@ class Database:
 
             subdirectories = [data_dir / path for path in os.listdir(data_dir)]
             with tqdm(total=len(subdirectories)) as pbar, ThreadPoolExecutor(max_workers=max_workers) as pool:
-                futures = [pool.submit(self._thread_execute_dir, temp_db, path.absolute(), additional_dicom_tags) for path in subdirectories]
+                futures = [pool.submit(self._thread_execute_dir, temp_db, path.absolute()) for path in subdirectories]
                 for future in as_completed(futures):
                     self._errors.append(future.exception())
                     pbar.update()
@@ -184,19 +215,37 @@ class Database:
                 rel_path = Path(root).relative_to(subdir.parent)
                 yield root, rel_path
 
-    def _metadata_in_dir(self, subdir: Path, *additional_tags: str):
+    def _metadata_in_dir(self, subdir: Path):
         for root, rel_path in self._dicoms_in_dir(subdir):
             metadata = dict()
             try:
-                reader = DICOMImageReader(root, allow_raw_tags=False, *additional_tags)
+                reader = DICOMImageReader(root, allow_raw_tags=False, *self._additional_dicom_tags)
                 metadata = reader.metadata.copy()
                 metadata["path"] = str(rel_path)
+                metadata |= self._custom_header_func_runner(reader, metadata)
             except BaseException as e:
                 self._errors.append(str(e))
             if metadata:
                 yield metadata
 
-    def _thread_execute_dir(self, db: Path, subdir: Path, additional_tags: Dict[str, str]):
+    def _thread_execute_dir(self, db: Path, subdir: Path):
         with sqlite3.connect(db, timeout=10, check_same_thread=False) as conn:
-            df_rows = pd.DataFrame.from_dict(list(self._metadata_in_dir(subdir, additional_tags)), orient='columns')
+            df_rows = pd.DataFrame.from_dict(list(self._metadata_in_dir(subdir)), orient='columns')
             df_rows.to_sql(name='data', con=conn, if_exists='append', index=False)
+
+    def _custom_header_func_runner(self, reader: DICOMImageReader, existing_metadata: dict):
+        if self._custom_header_func:
+            custom_metadata = self._custom_header_func(reader)
+            for key, value in custom_metadata.items():
+                assert key not in existing_metadata, KeyError(f"'{key}' already exists in metadata")
+                assert isinstance(key, str), KeyError("Custom headers must be of type 'str'")
+
+                if self._custom_headers:
+                    # during database creation, we check if the header maintains expected type as per the prior example
+                    expected_type = self._custom_headers[key]
+                    assert isinstance(value, expected_type), ValueError(f"Value in custom header '{key}' must be of type '{expected_type.__name__}'")
+                else:
+                    assert isinstance(value, (str, int, float)), \
+                        ValueError(f"Values in custom header '{key}' must be one of types 'str', 'int', 'float'")
+            return custom_metadata
+        return {}

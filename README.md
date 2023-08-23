@@ -5,10 +5,11 @@
 from pathlib import Path
 from dicomselect.database import Database
 
-db_path = Path('dicomselect_archive.db')
+db_path = Path("/path/to/dicomselect_archive.db")
+archive_path = Path("/path/to/archive")
 db_path.parent.mkdir(parents=True, exist_ok=True)
 db = Database(db_path)
-db.create('/path/to/archive', max_workers=4)
+db.create(archive_path, max_workers=4)
 ```
 
 # Select scans
@@ -28,8 +29,12 @@ mapping = {
     },
 }
 
-db = Database('/path/to/dicomselect_archive.db').open()
-query = db.where("series_description", 'in', mapping["t2w"]["SeriesDescription"])
+db_path = Path("/path/to/dicomselect_archive.db")
+db = Database(db_path)
+cursor = db.open()
+query = cursor.where("series_description", "in", mapping["t2w"]["SeriesDescription"])
+print(query)
+db.close()
 ```
 
 2. Pattern matching and combining queries
@@ -51,20 +56,28 @@ mapping = {
     }
 }
 
-db = Database('/path/to/dicomselect_archive.db').open()
-query1 = db.where("series_description", "LIKE", mapping["hbv"]["SeriesDescription"])
-query2 = db.where("image_type", "LIKE", mapping["hbv"]["ImageType"])
+db_path = Path("/path/to/dicomselect_archive.db")
+db = Database(db_path)
+cursor = db.open()
+query1 = cursor.where("series_description", "LIKE", mapping["hbv"]["SeriesDescription"])
+query2 = cursor.where("image_type", "LIKE", mapping["hbv"]["ImageType"])
 query = query1.union(query2)
+print(query)
 db.close()
 ```
 
 # Show info
 ```python
-query.info().include("series_description").print()
-# prints a summary of series_description given the query
-query.info().exclude("series_description", recommended=True).print()
-# prints a summary of everything but series_description given the query
+# print a default overview of the query result
+print(query)
+
+# for more fine-grained control of the reporting, use the Info object
+# print a summary of series_description given the query
+print(query.info().include("series_description"))
+
+# print a summary of everything but series_description given the query
 # note: some recommended columns are excluded, such as columns referring to some UID.
+print(query.info().exclude("series_description", recommended=True))
 ```
 
 # Convert
@@ -72,10 +85,11 @@ query.info().exclude("series_description", recommended=True).print()
 ```python
 from dicomselect.database import Database
 
-db = Database('/path/to/dicomselect_archive.db')
-plan = db.plan('{patient_id}/{series_description}_{patient_age}', query)
-plan.target_dir = '/path/to/target_dir'
-plan.extension = '.mha'
-plan.print()
+db_path = Path("/path/to/dicomselect_archive.db")
+db = Database(db_path)
+plan = db.plan("{patient_id}/{series_description}_{patients_age}", query)
+plan.target_dir = "/path/to/target_dir"
+plan.extension = ".mha"
+print(plan)
 plan.execute(max_workers=4)
 ```
