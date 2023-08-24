@@ -92,7 +92,7 @@ class Plan:
         self._target_dir: Path = None
 
         self._missing: List[Path] = []
-        self._mutation: Dict[Convert, bool] = dict()
+        self._mutation: List[Convert] = []
         self._invalidated = True
 
     def _invalidate(self, attr: str, value):
@@ -109,8 +109,7 @@ class Plan:
     @source_dir.setter
     def source_dir(self, value: os.PathLike):
         value = Path(value).absolute()
-        assert value.exists(), NotADirectoryError(f'{value} does not exist.')
-        assert value.is_dir(), NotADirectoryError(f'{value} is not a directory.')
+        assert value.exists() and value.is_dir(), NotADirectoryError(f'{value} is not a directory.')
         self._invalidate('source_dir', value)
         self._source_dir = value
 
@@ -126,6 +125,8 @@ class Plan:
         assert value is not None, ValueError('target_dir is not set.')
         value = Path(value).absolute()
         assert not value.exists() or value.is_dir(), NotADirectoryError(f'{value} is not a directory.')
+        if value.exists():
+            assert len(list(value.iterdir())) == 0, ValueError(f'{value} is not empty.')
         self._invalidate('target_dir', value)
         self._target_dir = value
 
@@ -151,24 +152,37 @@ class Plan:
         self.target_dir = self._target_dir  # performs a validation of target dir
 
         self._mutation.clear()
+        sources, targets = set(), set()
+        errors = []
         for convert in tqdm(self._converts, desc=f"Preparing conversion plan"):
-            self._mutation[convert] = (self.source_dir / convert.source).exists()
+            source, target = convert.source.as_posix(), convert.target.as_posix()
+            if source in sources:
+                errors.append(f'Error: {source} is a source file more than once')
+            elif target in targets:
+                errors.append(f'Error: {target} is a target file more than once')
+            elif not (self.source_dir / convert.source).exists():
+                errors.append(f'Error: {source} not found')
+            else:
+                sources.add(source)
+                targets.add(target)
+                self._mutation.append(convert)
 
-        self._invalidated = False
+        if len(errors) > 0:
+            print(self._format_errors(errors))
+        self._invalidated = len(errors) > 0
 
     def _tree(self) -> Tree:
         self._update_mutations()
 
         tree = Tree()
         root = tree.create_node('.', Path('.'))
-        for convert, exists in self._mutation.items():
+        for convert in self._mutation:
             prev_parent = root
             path = Path(convert.target)
             for parent in path.parents:
                 if parent not in tree:
                     tree.create_node(str(parent), parent, parent=prev_parent.identifier)
-            prefix = '    ' if exists else '(!) '
-            tree.create_node(prefix + str(convert) + self.extension, path, parent=path.parent)
+            tree.create_node(str(convert) + self.extension, path, parent=path.parent)
 
         return tree
 
@@ -204,14 +218,14 @@ class Plan:
             plans due to the anonymous nature of this function.
         """
         self._update_mutations()
+        if self._invalidated:
+            raise AssertionError('Cannot execute: plan has errors.')
 
         errors = []
         convert_args = (self.extension, self.source_dir, self.target_dir, postprocess_func)
 
         if not self.target_dir.exists():
             self.target_dir.mkdir(parents=True)
-        if len(list(self.target_dir.iterdir())) > 0:
-            raise FileExistsError(f'{self.target_dir.as_posix()} not empty!')
 
         def _execute(convert: Convert, exists: bool) -> Optional[str]:
             if convert and exists:
