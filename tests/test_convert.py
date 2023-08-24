@@ -38,7 +38,7 @@ def test_plan(query):
     def execute(dirname: str, postprocessfunc=None):
         plan.target_dir = (output / dirname).absolute()
         plan_str = plan.to_string()
-        with open(output_expected / f'{dirname}.to_string', encoding='utf-8', mode='w') as f:
+        with open(output_expected / f'{dirname}.to_string', encoding='utf-8', mode='r') as f:
             # f.write(plan_str)
             assert f.read() == plan_str
 
