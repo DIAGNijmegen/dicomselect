@@ -12,11 +12,7 @@ from treelib import Tree
 from dicomselect.reader import DICOMImageReader
 
 
-class Mutation(Enum):
-    NEW = '+'
-    MISSING = '!'
-
-
+LOG_FILENAME = 'dicomselect_convert.log'
 CustomPostprocessFunction = Callable[[DICOMImageReader], Union[sitk.Image, Dict[str, sitk.Image]]]
 
 
@@ -92,7 +88,6 @@ class Plan:
         self._target_dir: Path = None
 
         self._missing: List[Path] = []
-        self._mutation: List[Convert] = []
         self._invalidated = True
 
     def _invalidate(self, attr: str, value):
@@ -126,7 +121,8 @@ class Plan:
         value = Path(value).absolute()
         assert not value.exists() or value.is_dir(), NotADirectoryError(f'{value} is not a directory.')
         if value.exists():
-            assert len(list(value.iterdir())) == 0, ValueError(f'{value} is not empty.')
+            files = list(value.iterdir())
+            assert len(files) == 0 or files == [LOG_FILENAME], ValueError(f'{value} is not empty.')
         self._invalidate('target_dir', value)
         self._target_dir = value
 
@@ -144,45 +140,48 @@ class Plan:
         self._invalidate('extension', value)
         self._extension = value
 
-    def _update_mutations(self):
+    def _validate(self):
         if not self._invalidated:
             return
 
         self.source_dir = self._source_dir  # performs a validation of source dir
         self.target_dir = self._target_dir  # performs a validation of target dir
 
-        self._mutation.clear()
-        sources, targets = set(), set()
-        errors = []
+        sources: Dict[str, List[Convert]] = dict()
+        targets: Dict[str, List[Convert]] = dict()
+        missing: List[Convert] = []
         for convert in tqdm(self._converts, desc=f"Preparing conversion plan"):
             source, target = convert.source.as_posix(), convert.target.as_posix()
-            if source in sources:
-                errors.append(f'Error: {source} is a source file more than once')
-            elif target in targets:
-                errors.append(f'Error: {target} is a target file more than once')
-            elif not (self.source_dir / convert.source).exists():
-                errors.append(f'Error: {source} not found')
-            else:
-                sources.add(source)
-                targets.add(target)
-                self._mutation.append(convert)
+            sources[source] = sources.get(source, []) + [convert]
+            targets[target] = targets.get(target, []) + [convert]
+            if not (self.source_dir / convert.source).exists():
+                missing.append(convert)
+
+        errors = []
+        for d, txt in [(sources, 'sources'), (targets, 'targets')]:
+            for key, converts in d.items():
+                if len(converts) > 1:
+                    errors.append(f'Error: Duplicate {txt} found:\n\t' + '\n\t'.join([str(c) for c in converts]))
+        for convert in missing:
+            errors.append(f'Error: Missing source file for {str(convert)}')
 
         if len(errors) > 0:
-            print(self._format_errors(errors))
-        self._invalidated = len(errors) > 0
+            raise ValueError('\n'.join(errors))
+
+        self._invalidated = False
 
     def _tree(self) -> Tree:
-        self._update_mutations()
+        self._validate()
 
         tree = Tree()
         root = tree.create_node('.', Path('.'))
-        for convert in self._mutation:
+        for convert in self._converts:
             prev_parent = root
             path = Path(convert.target)
             for parent in path.parents:
                 if parent not in tree:
                     tree.create_node(str(parent), parent, parent=prev_parent.identifier)
-            tree.create_node(str(convert) + self.extension, path, parent=path.parent)
+            tree.create_node(path.with_suffix(self.extension), path, parent=path.parent)
 
         return tree
 
@@ -194,7 +193,7 @@ class Plan:
         -------
         The representation.
         """
-        self._update_mutations()
+        self._validate()
 
         tree = self._tree()
         text = 'dicomselect conversion plan\n'
@@ -217,41 +216,39 @@ class Plan:
             Note that multiple converted files from one image will not be cached and will be marked for deletion in future
             plans due to the anonymous nature of this function.
         """
-        self._update_mutations()
-        if self._invalidated:
-            raise AssertionError('Cannot execute: plan has errors.')
-
+        self._validate()
         errors = []
-        convert_args = (self.extension, self.source_dir, self.target_dir, postprocess_func)
 
-        if not self.target_dir.exists():
-            self.target_dir.mkdir(parents=True)
+        try:
+            convert_args = (self.extension, self.source_dir, self.target_dir, postprocess_func)
 
-        def _execute(convert: Convert, exists: bool) -> Optional[str]:
-            if convert and exists:
+            if not self.target_dir.exists():
+                self.target_dir.mkdir(parents=True)
+
+            def _execute(convert: Convert) -> Optional[str]:
                 return convert.convert(*convert_args)
 
-        print(f"Converting {len(self._converts)} DICOM series from {self.source_dir} to {self.target_dir}")
-        with tqdm(total=len(self._converts), desc=f"Converting to {self.extension}") as pbar:
-            if max_workers > 1:
-                with ThreadPoolExecutor(max_workers=max_workers) as pool:
-                    futures = [pool.submit(_execute, convert, exists) for convert, exists in self._mutation.items()]
-                    for future in as_completed(futures):
-                        errors.append(future.exception())
+            print(f"Converting {len(self._converts)} DICOM series from {self.source_dir} to {self.target_dir}")
+            with tqdm(total=len(self._converts), desc=f"Converting to {self.extension}") as pbar:
+                if max_workers > 1:
+                    with ThreadPoolExecutor(max_workers=max_workers) as pool:
+                        futures = [pool.submit(_execute, convert) for convert in self._converts]
+                        for future in as_completed(futures):
+                            errors.append(future.exception())
+                            pbar.update()
+                else:
+                    for convert in self._converts:
+                        try:
+                            _execute(convert)
+                        except Exception as e:
+                            errors.append(e)
                         pbar.update()
-            else:
-                for path, (mut, convert) in self._mutation.items():
-                    try:
-                        _execute(path, mut, convert)
-                    except Exception as e:
-                        errors.append(e)
-                    pbar.update()
-
-        errors = [e for e in errors if e]
-        error = f"Completed conversion with {len(errors)} errors.\n" + self._format_errors(errors)
-        print(error)
-        with open(self.target_dir / 'convert.log', 'w') as f:
-            f.write(error)
+        finally:
+            errors = [e for e in errors if e]
+            error = f"Completed conversion with {len(errors)} errors.\n" + self._format_errors(errors)
+            print(error)
+            with open(self.target_dir / LOG_FILENAME, 'w') as f:
+                f.write(error)
 
     @staticmethod
     def _format_errors(errors):
