@@ -8,7 +8,7 @@ import warnings
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from os import PathLike
 from pathlib import Path
-from typing import Dict, Tuple, Callable, Union, Optional
+from typing import Dict, Tuple, Callable, Union, Optional, List
 
 import pandas as pd
 from tqdm import tqdm
@@ -120,40 +120,43 @@ class Database:
 
         return Plan(self.source_dir, converts)
 
-    def _create_columns(self, data_dir: Path):
-        subdirectories = [data_dir / path for path in os.listdir(data_dir)]
-        dicom_metadata = None
+    def _collect_data(self, data_dir: Path) -> List[Tuple[DICOMImageReader, Path]]:
+        readers = []
+        for directory, _, filenames in os.walk(data_dir, onerror=lambda err: self._errors.append(err)):
+            if any([file.endswith('.dcm') for file in filenames]):
+                reader = DICOMImageReader(directory, allow_raw_tags=False, *self._additional_dicom_tags)
+                readers.append((reader, Path(directory)))
+            for file in filenames:
+                if file.endswith('.zip'):
+                    path = Path(directory) / file
+                    reader = DICOMImageReader(path, allow_raw_tags=False, *self._additional_dicom_tags)
+                    readers.append((reader, path))
+        return readers
+
+    def _create_columns(self, reader: DICOMImageReader):
         dicom_columns, custom_columns = [], []
-        for subdir in subdirectories:
-            try:
-                # any example dicom in the data_dir allows us to prepare SQL columns
-                root, _ = next(self._dicoms_in_dir(subdir))
-                reader = DICOMImageReader(root, allow_raw_tags=False, *self._additional_dicom_tags)
 
-                # confirm these do not break
-                dicom_metadata = reader.metadata | {'path': ''}
-                custom_metadata = self._custom_header_func_runner(reader, dicom_metadata)
+        # confirm these do not break
+        dicom_metadata = reader.metadata | {'path': ''}
+        custom_metadata = self._custom_header_func_runner(reader, dicom_metadata)
 
-                # populate SQL columns
-                self._custom_headers = {}
-                dicom_columns = [f'{name} {dtype}' for name, dtype in reader.column_info().items()]
-                for key, value in custom_metadata.items():  # split custom values into SQL datatypes
-                    for T, dtype in [(str, 'TEXT'), (int, 'INTEGER'), (float, 'REAL')]:
-                        if isinstance(value, T):
-                            self._custom_headers[key] = T  # apply contract that this key must be of type T
-                            custom_columns.append(f'{key} {dtype}')  # SQL column header
-                            break
+        # populate SQL columns
+        self._custom_headers = {}
+        dicom_columns = [f'{name} {dtype}' for name, dtype in reader.column_info().items()]
+        for key, value in custom_metadata.items():  # split custom values into SQL datatypes
+            for T, dtype in [(str, 'TEXT'), (int, 'INTEGER'), (float, 'REAL')]:
+                if isinstance(value, T):
+                    self._custom_headers[key] = T  # apply contract that this key must be of type T
+                    custom_columns.append(f'{key} {dtype}')  # SQL column header
+                    break
 
-                break  # only one successful example is necessary
-            except StopIteration:
-                pass
         if dicom_metadata is None or len(dicom_columns) == 0:
-            raise sqlite3.DataError(f'No dicom data found in {data_dir}')
+            raise sqlite3.DataError(f'No DICOM data found')
         return ', '.join(sorted(dicom_columns + custom_columns))
 
     def create(self, data_dir: PathLike, max_workers: int = 4, custom_header_func: Optional[CustomHeaderFunction] = None, *additional_dicom_tags: str):
         """
-        Build a database from DICOMs in subdirectories of data_dir.
+        Build a database from DICOMs in data_dir.
 
         Parameters
         ----------
@@ -169,28 +172,32 @@ class Database:
             See https://www.dicomlibrary.com/dicom/dicom-tags/, input any additional tags that are not included by default
             Each tag should be formatted as shown in the DICOM tag library, eg. '(0002,0000)'.
         """
+        data_dir = Path(data_dir).absolute()
         self._errors = []
 
         self._custom_header_func = custom_header_func
         self._additional_dicom_tags = additional_dicom_tags
+        readers = self._collect_data(data_dir)
+        readers_len = len(readers)
+        if readers_len == 0:
+            raise sqlite3.DataError(f'No DICOM data found in {data_dir}')
 
-        data_dir = Path(data_dir).absolute()
         with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as temp_dir:
             temp_db = Path(temp_dir) / 'temp.db'
 
             cursor = sqlite3.connect(temp_db)
-            cursor.execute(f'CREATE TABLE data (id INTEGER PRIMARY KEY AUTOINCREMENT, path TEXT, {self._create_columns(data_dir)});')
+            cursor.execute(f'CREATE TABLE data (id INTEGER PRIMARY KEY AUTOINCREMENT, path TEXT, {self._create_columns(readers[0][0])});')
             cursor.close()
 
-            print(f"Creating database from DICOMs subdirectories of {data_dir}.")
-            print("Collecting all subdirectories...")
+            print(f"Creating database of {readers_len} DICOMs from {data_dir}.")
 
-            subdirectories = [data_dir / path for path in os.listdir(data_dir)]
-            with tqdm(total=len(subdirectories)) as pbar, ThreadPoolExecutor(max_workers=max_workers) as pool:
-                futures = [pool.submit(self._thread_execute_dir, temp_db, path.absolute()) for path in subdirectories]
+            chunk_size = 10
+            chunks = [readers[i:i + chunk_size] for i in range(0, len(readers), chunk_size)]
+            with tqdm(total=readers_len) as pbar, ThreadPoolExecutor(max_workers=max_workers) as pool:
+                futures = [pool.submit(self._thread_execute, chunk) for chunk in chunks]
                 for future in as_completed(futures):
                     self._errors.append(future.exception())
-                    pbar.update()
+                    pbar.update(chunk_size)
 
             cursor = sqlite3.connect(temp_db, timeout=10)
             df_meta = pd.DataFrame({'datadir': str(data_dir), 'version': __version__}, index=[0])
@@ -209,28 +216,20 @@ class Database:
     def _format_errors(self):
         return "\t" + "\n\t".join([str(e) for e in self._errors if e])
 
-    def _dicoms_in_dir(self, subdir: Path) -> Tuple[Path, Path]:
-        for root, _, filenames in os.walk(subdir, onerror=lambda err: self._errors.append(err)):
-            if any([file.endswith('.dcm') for file in filenames]) or 'dicom.zip' in filenames:
-                rel_path = Path(root).relative_to(subdir.parent)
-                yield root, rel_path
+    def _extract_metadata(self, reader: DICOMImageReader, path: Path):
+        metadata = dict()
+        try:
+            metadata = reader.metadata.copy()
+            metadata["path"] = str(path)
+            metadata |= self._custom_header_func_runner(reader, metadata)
+        except BaseException as e:
+            self._errors.append(str(e))
+        if metadata:
+            yield metadata
 
-    def _metadata_in_dir(self, subdir: Path):
-        for root, rel_path in self._dicoms_in_dir(subdir):
-            metadata = dict()
-            try:
-                reader = DICOMImageReader(root, allow_raw_tags=False, *self._additional_dicom_tags)
-                metadata = reader.metadata.copy()
-                metadata["path"] = str(rel_path)
-                metadata |= self._custom_header_func_runner(reader, metadata)
-            except BaseException as e:
-                self._errors.append(str(e))
-            if metadata:
-                yield metadata
-
-    def _thread_execute_dir(self, db: Path, subdir: Path):
+    def _thread_execute(self, db: Path, readers: List[Tuple[DICOMImageReader, Path]]):
         with sqlite3.connect(db, timeout=10, check_same_thread=False) as conn:
-            df_rows = pd.DataFrame.from_dict(list(self._metadata_in_dir(subdir)), orient='columns')
+            df_rows = pd.DataFrame.from_dict([self._extract_metadata(reader, path) for reader, path in readers], orient='columns')
             df_rows.to_sql(name='data', con=conn, if_exists='append', index=False)
 
     def _custom_header_func_runner(self, reader: DICOMImageReader, existing_metadata: dict):

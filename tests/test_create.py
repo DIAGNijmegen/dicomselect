@@ -26,8 +26,18 @@ def test_input():
 
 
 def test_input_empty():
-    db_path = 'tests/output/test.db'
+    db_path = Path('tests/output/test.db')
+    db_path.parent.mkdir(exist_ok=True)
     db = Database(db_path)
 
     with pytest.raises(sqlite3.DataError):
         db.create('tests/input/ProstateX-empty')
+
+
+def test_input_flat():
+    db_path = Path('tests/output/test.db')
+    db_path.parent.mkdir(exist_ok=True)
+    db = Database(db_path)
+
+    db.create('tests/input/ProstateX-flat', max_workers=1)
+    db.create('tests/input/ProstateX-flat-mixed', max_workers=1)

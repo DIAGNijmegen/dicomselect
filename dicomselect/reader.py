@@ -118,8 +118,7 @@ class DICOMImageReader:
         self._dicom_slice_paths: Optional[List[str]] = None
 
         self._series_reader = sitk.ImageSeriesReader()
-        if (self._path / "dicom.zip").exists():
-            self._path = self._path / "dicom.zip"
+        if self._path.suffix == '.zip':
             with zipfile.ZipFile(self._path, "r") as zf:
                 self._dicom_slice_paths = [
                     self._path / name
