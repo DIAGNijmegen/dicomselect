@@ -116,9 +116,10 @@ class DICOMImageReader:
         self._image = None
         self._metadata = {}
         self._dicom_slice_paths: Optional[List[str]] = None
+        self._is_zip = self._path.suffix == '.zip'
 
         self._series_reader = sitk.ImageSeriesReader()
-        if self._path.suffix == '.zip':
+        if self.is_zipfile:
             with zipfile.ZipFile(self._path, "r") as zf:
                 self._dicom_slice_paths = [
                     self._path / name
@@ -132,6 +133,10 @@ class DICOMImageReader:
 
     def __len__(self):
         return len(self._dicom_slice_paths)
+
+    @property
+    def is_zipfile(self) -> bool:
+        return self._is_zip
 
     @property
     def path(self) -> Path:
@@ -179,7 +184,7 @@ class DICOMImageReader:
             path = self._path
         path = Path(path)
 
-        if path.name == "dicom.zip":
+        if self.is_zipfile:
             return self._read_image_dicom_zip(index=index, path=path)
         try:
             return self._read_image_sitk(index=index, path=path)
@@ -212,7 +217,7 @@ class DICOMImageReader:
         ----------
         path: PathLike
             path to the folder containing the DICOM slices. The folder should contain the DICOM slices,
-            or a zip file named "dicom.zip" containing the DICOM slices.
+            or a zip file containing the DICOM slices.
             default: self.path
         """
         if path is None:
@@ -239,7 +244,7 @@ class DICOMImageReader:
         ----------
         path: PathLike
             path to the folder containing the DICOM slices. The folder should contain the DICOM slices,
-            or a zip file named "dicom.zip" containing the DICOM slices.
+            or a zip file containing the DICOM slices.
             default: self.path
 
         Returns
@@ -282,7 +287,7 @@ class DICOMImageReader:
         ----------
         path: PathLike
             path to the folder containing the DICOM slices. The folder should contain the DICOM slices,
-            or a zip file named "dicom.zip" containing the DICOM slices.
+            or a zip file containing the DICOM slices.
             default: self.path
 
         Returns
@@ -322,11 +327,11 @@ class DICOMImageReader:
 
     def _read_image_dicom_zip(self, index: int, path: PathLike) -> sitk.Image:
         """
-        Read image from dicom.zip file using SimpleITK.
+        Read image from zip file using SimpleITK.
         """
         with zipfile.ZipFile(path) as zf:
             if not zf.namelist():
-                raise RuntimeError('dicom.zip is empty')
+                raise RuntimeError('zip file is empty')
 
             with tempfile.TemporaryDirectory() as tempdir:
                 zf.extractall(tempdir)
@@ -336,11 +341,11 @@ class DICOMImageReader:
         if self._image is not None and index == 0:
             return self._collect_metadata_sitk(self._image)
 
-        if self._path.name == "dicom.zip":
+        if self.is_zipfile:
             # read metadata from dicom.zip with pydicom
             with zipfile.ZipFile(self._path) as zf:
                 if not zf.namelist():
-                    raise RuntimeError('dicom.zip is empty')
+                    raise RuntimeError('zip file is empty')
 
                 with tempfile.TemporaryDirectory() as tempdir:
                     targetpath = zf.extract(member=zf.namelist()[-1-index], path=tempdir)

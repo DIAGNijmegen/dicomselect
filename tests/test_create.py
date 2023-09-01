@@ -26,7 +26,7 @@ def test_input():
 
 
 def test_input_empty():
-    db_path = Path('tests/output/test.db')
+    db_path = Path('tests/output/test_empty.db')
     db_path.parent.mkdir(exist_ok=True)
     db = Database(db_path)
 
