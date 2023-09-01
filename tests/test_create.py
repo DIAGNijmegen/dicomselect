@@ -35,9 +35,26 @@ def test_input_empty():
 
 
 def test_input_flat():
-    db_path = Path('tests/output/test.db')
+    db_path = Path('tests/output/test_flat.db')
     db_path.parent.mkdir(exist_ok=True)
     db = Database(db_path)
 
     db.create('tests/input/ProstateX-flat', max_workers=1)
-    db.create('tests/input/ProstateX-flat-mixed', max_workers=1)
+
+    with sqlite3.connect(db_path) as conn:
+        count = conn.execute('SELECT COUNT(*) FROM DATA;').fetchone()[0]
+        assert count > 0, f'{db_path} contains no data'
+        assert count == 7, f'{db_path} contains an unexpected amount of data'
+
+
+def test_input_duplicates():
+    db_path = Path('tests/output/test_duplicates.db')
+    db_path.parent.mkdir(exist_ok=True)
+    db = Database(db_path)
+
+    db.create('tests/input/ProstateX-duplicates', max_workers=1)
+
+    with sqlite3.connect(db_path) as conn:
+        count = conn.execute('SELECT COUNT(*) FROM DATA;').fetchone()[0]
+        assert count > 0, f'{db_path} contains no data'
+        assert count == 7, f'{db_path} contains an unexpected amount of data'
