@@ -180,6 +180,9 @@ class Database:
                 print(self._format_errors())
 
     def _collect_data(self, data_dir: Path) -> List[DICOMImageReader]:
+        """
+        Prepare all data in data_dir as an uninitialized DICOMImageReader
+        """
         readers = []
         for directory, _, filenames in os.walk(data_dir, onerror=lambda err: self._errors.append(err)):
             if any([file.endswith('.dcm') for file in filenames]):
@@ -190,6 +193,9 @@ class Database:
         return readers
 
     def _create_columns(self, reader: DICOMImageReader):
+        """
+        Obtain columns from any (uninitialized) DICOMImageReader
+        """
         dicom_columns, custom_columns = [], []
 
         # confirm these do not break
