@@ -180,24 +180,18 @@ class Database:
                         raise NotImplementedError('Found both .dcm and .zip in root directory')
 
                     with tqdm(total=len(filenames), desc='Scanning files') as pbar, ThreadPoolExecutor(max_workers=max_workers) as pool:
-                        futures = [pool.submit(self._collect_data, directory, *chunk) for chunk in chunks]
-                        for future in as_completed(futures):
-                            exc = future.exception()
-                            if exc:
-                                self._errors.append(exc)
-                            else:
-                                readers.extend(future.result())
+                        futures = {pool.submit(self._collect_data, directory, *chunk): chunk for chunk in chunks}
+                        for future in as_completed(futures.keys()):
+                            self._errors.append('\n'.join(['SCAN FILE', futures[future], future.exception()]))
+                            readers.extend(future.result())
                             pbar.update(chunk_size)
 
                 if len(subdirectories) > 1:  # subdirectory multithreading mode
                     with tqdm(total=len(subdirectories), desc='Scanning directories') as pbar, ThreadPoolExecutor(max_workers=max_workers) as pool:
-                        futures = [pool.submit(self._collect_data_walk, directory / subdir) for subdir in subdirectories]
+                        futures = {pool.submit(self._collect_data_walk, directory / subdir): subdir for subdir in subdirectories}
                         for future in as_completed(futures):
-                            exc = future.exception()
-                            if exc:
-                                self._errors.append(exc)
-                            else:
-                                readers.extend(future.result())
+                            self._errors.append('\n'.join(['SCAN DIR', directory / futures[future], future.exception()]))
+                            readers.extend(future.result())
                             pbar.update()
                     break
 
@@ -215,9 +209,9 @@ class Database:
             print(f"Creating database of {readers_len} DICOMs from {data_dir}.")
             chunks = [readers[i:i + chunk_size] for i in range(0, len(readers), chunk_size)]
             with tqdm(total=readers_len) as pbar, ThreadPoolExecutor(max_workers=max_workers) as pool:
-                futures = [pool.submit(self._thread_execute, temp_db, data_dir, chunk) for chunk in chunks]
+                futures = {pool.submit(self._thread_execute, temp_db, data_dir, chunk): chunk for chunk in chunks}
                 for future in as_completed(futures):
-                    self._errors.append(future.exception())
+                    self._errors.append('\n'.join(['CREATE', futures[future], future.exception()]))
                     pbar.update(chunk_size)
 
             cursor = sqlite3.connect(temp_db, timeout=10)
