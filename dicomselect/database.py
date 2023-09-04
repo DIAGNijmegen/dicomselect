@@ -164,7 +164,7 @@ class Database:
         self._custom_header_func = custom_header_func
         self._additional_dicom_tags = additional_dicom_tags
 
-        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as temp_dir:
+        with tempfile.TemporaryDirectory() as temp_dir:
             temp_db = Path(temp_dir) / 'temp.db'
 
             print(f'Scanning {data_dir}...')
