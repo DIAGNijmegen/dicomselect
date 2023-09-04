@@ -65,4 +65,4 @@ def test_input_temp():
     db_path.parent.mkdir(exist_ok=True)
     db = Database(db_path)
 
-    db.create('tests/input/temp', max_workers=1)
+    db.create('tests/input/temp', max_workers=2)
