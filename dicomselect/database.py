@@ -22,8 +22,12 @@ from dicomselect.__version__ import __version__
 CustomHeaderFunction = Callable[[DICOMImageReader], Dict[str, Union[str, int, float]]]
 
 
-class Database:
+class PreferMode:
+    PreferZipFile = 1
+    PreferDcmFile = 2
 
+
+class Database:
     def __init__(self, db_path: PathLike):
         self._db_path = Path(db_path).absolute()
         if self._db_path.is_dir() or self._db_path.suffix != '.db':
@@ -32,27 +36,41 @@ class Database:
         self._conn: sqlite3.Connection = None
         self._query_factory: QueryFactory = None
         self._db_dir: Path = None
+        self._prefer_mode = PreferMode.PreferZipFile
 
         self._custom_header_func: CustomHeaderFunction = None
         self._custom_headers: Dict[str, type] = None
         self._additional_dicom_tags = ()
 
     @property
-    def source_dir(self) -> Path:
+    def path(self) -> Path:
+        return self._db_path
+
+    @property
+    def data_dir(self) -> Path:
         if not self._db_dir:
             try:
                 with self:
                     self._db_dir = Path(self._conn.execute('SELECT datadir FROM meta').fetchone()[0])
             except:
-                raise sqlite3.DataError(f'No source directory found! Did you create a database at {self._db_path}?')
+                raise sqlite3.DataError(f'No source directory found! Did you create a database at {self.path}?')
         return self._db_dir
 
     @property
     def version(self) -> str:
-        if self._db_path.exists():
-            cursor = sqlite3.connect(self._db_path, timeout=10)
+        if self.path.exists():
+            cursor = sqlite3.connect(self.path, timeout=10)
             return cursor.execute('SELECT version FROM meta').fetchone()[0]
         return __version__
+
+    @property
+    def prefer_mode(self) -> int:
+        return self._prefer_mode
+
+    @prefer_mode.setter
+    def prefer_mode(self, value: PreferMode):
+        self._prefer_mode = value
+        assert self._prefer_mode > 0, ValueError('Must have a filetype preference')
 
     def __enter__(self) -> Query:
         return self.open()
@@ -61,11 +79,11 @@ class Database:
         self.close()
 
     def open(self) -> Query:
-        with open(self._db_path, "rb") as f:
+        with open(self.path, "rb") as f:
             file_header = binascii.hexlify(f.read(16)).decode("utf-8")
         # official sqlite3 file header
         if not file_header.startswith("53514c69746520666f726d6174203300"):
-            sqlite3.DatabaseError(f'{self._db_path} does not appear to be a valid database')
+            sqlite3.DatabaseError(f'{self.path} does not appear to be a valid database')
 
         db_version = __version__.split('.')
         this_db_version = self.version.split('.')
@@ -74,7 +92,7 @@ class Database:
         if db_version[1] > this_db_version[1]:
             warnings.warn(f'this database ({this_db_version}) is outdated by a minor revision {db_version}')
 
-        self._conn = sqlite3.connect(self._db_path)
+        self._conn = sqlite3.connect(self.path)
         self._query_factory = QueryFactory(self._conn)
 
         return self._query_factory.create_query(None)
@@ -118,7 +136,7 @@ class Database:
                 f'SELECT dicomselect_uid, path, {", ".join(requested_cols)} FROM data JOIN convert_ids ON data.id = convert_ids.id').fetchall()
             converts = [Convert(fetched[0], fetched[1], filepath_template, requested_cols, fetched[2:]) for fetched in converts_fetched]
 
-        return Plan(self.source_dir, converts)
+        return Plan(self.data_dir, converts)
 
     def create(self, data_dir: PathLike, max_workers: int = 4, custom_header_func: Optional[CustomHeaderFunction] = None, *additional_dicom_tags: str):
         """
@@ -170,12 +188,12 @@ class Database:
             df_meta.to_sql(name='meta', con=cursor, if_exists='replace')
             cursor.close()
 
-            if self._db_path.exists():
-                os.remove(self._db_path)
-            shutil.copy(temp_db, self._db_path)
+            if self.path.exists():
+                os.remove(self.path)
+            shutil.copy(temp_db, self.path)
 
             self._errors = [err for err in self._errors if err]
-            print(f"Database created at {self._db_path} with {len(self._errors)} errors.")
+            print(f"Database created at {self.path} with {len(self._errors)} errors.")
             if self._errors:
                 print(self._format_errors())
 
@@ -185,11 +203,20 @@ class Database:
         """
         readers = []
         for directory, _, filenames in os.walk(data_dir, onerror=lambda err: self._errors.append(err)):
-            if any([file.endswith('.dcm') for file in filenames]):
-                readers.append(DICOMImageReader(directory, allow_raw_tags=False, *self._additional_dicom_tags))
+            files: Dict[str, list[str]] = {'.zip': [], '.dcm': []}
             for file in filenames:
-                if file.endswith('.zip'):
-                    readers.append(DICOMImageReader(Path(directory) / file, allow_raw_tags=False, *self._additional_dicom_tags))
+                for suffix in files.keys():
+                    if file.endswith(suffix):
+                        files[suffix].append(file)
+
+            n = len({key for key in files.keys() if files[key]})
+            if n == 1 or self.prefer_mode & PreferMode.PreferZipFile:
+                for zipfile in files['.zip']:
+                    readers.append(DICOMImageReader(Path(directory) / zipfile, allow_raw_tags=False, *self._additional_dicom_tags))
+
+            if files['.dcm'] and n == 1 or self.prefer_mode & PreferMode.PreferDcmFile:
+                readers.append(DICOMImageReader(directory, allow_raw_tags=False, *self._additional_dicom_tags))
+
         return readers
 
     def _create_columns(self, reader: DICOMImageReader):

@@ -18,11 +18,8 @@ def test_input():
 
     with sqlite3.connect(db_path) as conn:
         count = conn.execute('SELECT COUNT(*) FROM DATA;').fetchone()[0]
-        assert count > 0, f'{db_path} contains no data'
-        assert count > 100, f'{db_path} contains an unexpectedly low amount of data'
-
-    # with open(db_path, 'rb') as file1, open('tests/output_expected/test.db', 'rb') as file2:
-    #     assert all(a == b for a, b in zip(file1, file2))
+        assert count > 0, f'{db_path} contains no data ({count} > 0)'
+        assert count > 100, f'{db_path} contains an unexpectedly low amount of data ({count} <= 100)'
 
 
 def test_input_empty():
@@ -43,18 +40,19 @@ def test_input_flat():
 
     with sqlite3.connect(db_path) as conn:
         count = conn.execute('SELECT COUNT(*) FROM DATA;').fetchone()[0]
-        assert count > 0, f'{db_path} contains no data'
-        assert count == 7, f'{db_path} contains an unexpected amount of data'
+        assert count > 0, f'{db_path} contains no data ({count} > 0)'
+        assert count == 7, f'{db_path} contains an unexpected amount of data ({count} != 7)'
 
 
 def test_input_duplicates():
-    db_path = Path('tests/output/test_duplicates.db')
-    db_path.parent.mkdir(exist_ok=True)
-    db = Database(db_path)
+    for flag, expected in [(1, 6), (2, 1), (3, 7)]:
+        db_path = Path(f'tests/output/test_duplicates_{flag}.db')
+        db_path.parent.mkdir(exist_ok=True)
+        db = Database(db_path)
+        db.prefer_mode = flag
+        db.create('tests/input/ProstateX-duplicates', max_workers=1)
 
-    db.create('tests/input/ProstateX-duplicates', max_workers=1)
-
-    with sqlite3.connect(db_path) as conn:
-        count = conn.execute('SELECT COUNT(*) FROM DATA;').fetchone()[0]
-        assert count > 0, f'{db_path} contains no data'
-        assert count == 7, f'{db_path} contains an unexpected amount of data'
+        with sqlite3.connect(db_path) as conn:
+            count = conn.execute('SELECT COUNT(*) FROM DATA;').fetchone()[0]
+            assert count > 0, f'{db_path} contains no data ({count} > 0)'
+            assert count == expected, f'{db_path} contains an unexpected amount of data ({count} != {expected})'
