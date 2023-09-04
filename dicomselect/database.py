@@ -163,6 +163,8 @@ class Database:
         self._additional_dicom_tags = additional_dicom_tags
         readers = self._collect_data(data_dir)
         readers_len = len(readers)
+        print(readers_len)
+        return
         if readers_len == 0:
             raise sqlite3.DataError(f'No DICOM data found in {data_dir}')
 
@@ -202,6 +204,7 @@ class Database:
         Prepare all data in data_dir as an uninitialized DICOMImageReader
         """
         readers = []
+
         for directory, _, filenames in os.walk(data_dir, onerror=lambda err: self._errors.append(err)):
             files: Dict[str, list[str]] = {'.zip': [], '.dcm': []}
             for file in filenames:
@@ -209,13 +212,13 @@ class Database:
                     if file.endswith(suffix):
                         files[suffix].append(file)
 
-            n = len({key for key in files.keys() if files[key]})
-            if n == 1 or self.prefer_mode & PreferMode.PreferZipFile:
-                for zipfile in files['.zip']:
-                    readers.append(DICOMImageReader(Path(directory) / zipfile, allow_raw_tags=False, *self._additional_dicom_tags))
-
-            if files['.dcm'] and n == 1 or self.prefer_mode & PreferMode.PreferDcmFile:
-                readers.append(DICOMImageReader(directory, allow_raw_tags=False, *self._additional_dicom_tags))
+            # n = len({key for key in files.keys() if files[key]})
+            # if n == 1 or self.prefer_mode & PreferMode.PreferZipFile:
+            #     for zipfile in files['.zip']:
+            #         readers.append(DICOMImageReader(Path(directory) / zipfile, allow_raw_tags=False, *self._additional_dicom_tags))
+            #
+            # if files['.dcm'] and n == 1 or self.prefer_mode & PreferMode.PreferDcmFile:
+            #     readers.append(DICOMImageReader(directory, allow_raw_tags=False, *self._additional_dicom_tags))
 
         return readers
 
