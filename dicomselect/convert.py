@@ -1,16 +1,14 @@
 import os
 import re
 from concurrent.futures import ThreadPoolExecutor, as_completed
-from enum import Enum
 from pathlib import Path
-from typing import Callable, Dict, List, Optional, Tuple, Union
+from typing import Callable, Dict, List, Optional, Union
 
 import SimpleITK as sitk
 from tqdm import tqdm
 from treelib import Tree
 
 from dicomselect.reader import DICOMImageReader
-
 
 LOG_FILENAME = 'dicomselect_convert.log'
 CustomPostprocessFunction = Callable[[DICOMImageReader], Union[sitk.Image, Dict[str, sitk.Image]]]
@@ -83,8 +81,7 @@ class Plan:
     def __init__(self, default_source_dir: Path, converts: List[Convert]):
         self._converts = converts
 
-        self._remove_existing: bool = False
-        self._overwrite_existing: bool = False
+        self._max_workers = 4
         self._source_dir = default_source_dir
         self._extension = '.mha'
         self._target_dir: Path = None
@@ -95,6 +92,18 @@ class Plan:
     def _invalidate(self, attr: str, value):
         if getattr(self, attr) != value:
             self._invalidated = True
+
+    @property
+    def max_workers(self) -> int:
+        return self._max_workers
+
+    @max_workers.setter
+    def max_workers(self, value: int):
+        """
+        Max workers for parallel processes.
+        """
+        assert value >= 1, ValueError('max_workers must be greater than 0.')
+        self._max_workers = value
 
     @property
     def source_dir(self) -> Path:
@@ -203,14 +212,12 @@ class Plan:
             text += '\n' + f'{param:<20}{getattr(self, param)}'
         return text + '\n\n' + tree.show(stdout=False)
 
-    def execute(self, max_workers: int = 1, postprocess_func: Optional[CustomPostprocessFunction] = None):
+    def execute(self, postprocess_func: Optional[CustomPostprocessFunction] = None):
         """
         Execute the conversion plan.
 
         Parameters
         ----------
-        max_workers: int
-            Max workers for the parallel process.
         postprocess_func:
             Postprocess function, providing a DICOMImageReader. If it returns False, the conversion is skipped. If it
             returns a SimpleITK.Image, the conversion is executed using the returned image. If it returns a dict of
@@ -231,20 +238,11 @@ class Plan:
                 return convert.convert(*convert_args)
 
             print(f"Converting {len(self._converts)} DICOM series from {self.source_dir} to {self.target_dir}")
-            with tqdm(total=len(self._converts), desc=f"Converting to {self.extension}") as pbar:
-                if max_workers > 1:
-                    with ThreadPoolExecutor(max_workers=max_workers) as pool:
-                        futures = [pool.submit(_execute, convert) for convert in self._converts]
-                        for future in as_completed(futures):
-                            errors.append(future.exception())
-                            pbar.update()
-                else:
-                    for convert in self._converts:
-                        try:
-                            _execute(convert)
-                        except Exception as e:
-                            errors.append(e)
-                        pbar.update()
+            with tqdm(total=len(self._converts), desc=f"Converting to {self.extension}") as pbar, ThreadPoolExecutor(max_workers=self.max_workers) as pool:
+                futures = [pool.submit(_execute, convert) for convert in self._converts]
+                for future in as_completed(futures):
+                    errors.append(future.exception())
+                    pbar.update()
         finally:
             errors = [e for e in errors if e]
             error = f"Completed conversion with {len(errors)} errors.\n" + self._format_errors(errors)

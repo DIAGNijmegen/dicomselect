@@ -173,7 +173,7 @@ class Database:
                 directory = Path(directory)
                 filenames_zip = [file for file in filenames if file.endswith('.zip')]
 
-                if len(filenames_zip) > 1:  # zipfile multithreading mode
+                if len(filenames_zip) > 0:  # zipfile multithreading mode
                     chunks = [filenames_zip[i:i + chunk_size] for i in range(0, len(filenames_zip), chunk_size)]
 
                     if len([file for file in filenames if file.endswith('.dcm')]):
