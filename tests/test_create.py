@@ -1,3 +1,4 @@
+import os
 import sqlite3
 from pathlib import Path
 
@@ -56,3 +57,12 @@ def test_input_duplicates():
             count = conn.execute('SELECT COUNT(*) FROM DATA;').fetchone()[0]
             assert count > 0, f'{db_path} contains no data ({count} > 0)'
             assert count == expected, f'{db_path} contains an unexpected amount of data ({count} != {expected})'
+
+
+@pytest.mark.skipif(len(os.listdir('tests/input/temp')) == 0, reason='gitignored tests/input/temp directory is empty')
+def test_input_temp():
+    db_path = Path('tests/output/test_temp.db')
+    db_path.parent.mkdir(exist_ok=True)
+    db = Database(db_path)
+
+    db.create('tests/input/temp', max_workers=1)

@@ -151,5 +151,6 @@ export/
 
 # dicomselect
 *.db-journal
+tests/input/temp
 tests/output/
 .DS_Store
