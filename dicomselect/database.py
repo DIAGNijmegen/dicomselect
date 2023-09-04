@@ -158,7 +158,6 @@ class Database:
             Each tag should be formatted as shown in the DICOM tag library, eg. '(0002,0000)'.
         """
         data_dir = Path(data_dir).absolute()
-        chunk_size = max_workers
 
         self._errors = []
 
@@ -195,68 +194,8 @@ class Database:
             log = self.path.with_suffix('.log')
             if self._errors:
                 with open(self.path.with_suffix('.log'), 'w') as f:
-                    for tb in self._errors:
-                        f.writelines(tb + ['\n'])
+                    f.writelines(self._errors)
             print(f"Wrote {len(self._errors)} errors to log at {log.as_posix()}.")
-
-    def _scan_data_dir(self, data_dir: Path, max_workers: int):
-        chunk_size = max_workers
-        readers = []
-        for directory, subdirectories, filenames in os.walk(data_dir):
-            directory = Path(directory)
-            filenames_zip = [file for file in filenames if file.endswith('.zip')]
-
-            if len(filenames_zip) > 0:  # zipfile multithreading mode
-                chunks = [filenames_zip[i:i + chunk_size] for i in range(0, len(filenames_zip), chunk_size)]
-
-                if len([file for file in filenames if file.endswith('.dcm')]):
-                    raise NotImplementedError('Found both .dcm and .zip in root directory')
-
-                with tqdm(total=len(filenames), desc='Scanning files') as pbar, ThreadPoolExecutor(
-                        max_workers=max_workers) as pool:
-                    futures = {pool.submit(self._collect_data, directory, *chunk): chunk for chunk in chunks}
-                    for future in as_completed(futures.keys()):
-                        try:
-                            readers.extend(future.result())
-                        except Exception as e:
-                            self._errors.append(traceback.format_exception(e))
-                        pbar.update(chunk_size)
-
-            if len(subdirectories) > 1:  # subdirectory multithreading mode
-                with tqdm(total=len(subdirectories), desc='Scanning directories') as pbar, ThreadPoolExecutor(
-                        max_workers=max_workers) as pool:
-                    futures = {pool.submit(self._collect_data_walk, directory / subdir): subdir for subdir in
-                               subdirectories}
-                    for future in as_completed(futures):
-                        try:
-                            readers.extend(future.result())
-                        except Exception as e:
-                            self._errors.append(traceback.format_exception(e))
-                        pbar.update()
-                break
-
-            elif len(subdirectories) == 0:  # single file, simply collect singlethreaded
-                readers.extend(self._collect_data(directory, *filenames))
-
-        return readers
-
-    def _create_data_dir(self, data_dir: Path, readers: List[DICOMImageReader], temp_db: Path, max_workers: int):
-        chunk_size = max_workers
-        chunks = [readers[i:i + chunk_size] for i in range(0, len(readers), chunk_size)]
-        with tqdm(total=len(readers)) as pbar, ThreadPoolExecutor(max_workers=max_workers) as pool:
-            futures = {pool.submit(self._thread_execute, temp_db, data_dir, chunk): chunk for chunk in chunks}
-            for future in as_completed(futures):
-                try:
-                    readers.extend(future.result())
-                except Exception as e:
-                    self._errors.append(traceback.format_exception(e))
-                pbar.update(chunk_size)
-
-    def _collect_data_walk(self, subdirectory: Path):
-        readers = []
-        for directory, _, filenames in os.walk(subdirectory, onerror=lambda err: self._errors.append(traceback.format_exception(err))):
-            readers.extend(self._collect_data(Path(directory), *filenames))
-        return readers
 
     def _collect_data(self, parent: Path, *filenames: str) -> List[DICOMImageReader]:
         """
@@ -277,6 +216,52 @@ class Database:
 
         if files['.dcm'] and n == 1 or self.prefer_mode & PreferMode.PreferDcmFile:
             readers.append(DICOMImageReader(parent, allow_raw_tags=False, *self._additional_dicom_tags))
+
+        return readers
+
+    def _collect_data_walk(self, subdirectory: Path):
+        readers = []
+        for directory, _, filenames in os.walk(subdirectory, onerror=lambda err: self._errors.append(traceback.format_exception(err))):
+            readers.extend(self._collect_data(Path(directory), *filenames))
+        return readers
+
+    def _scan_data_dir(self, data_dir: Path, max_workers: int):
+        chunk_size = max_workers
+        readers = []
+        for directory, subdirectories, filenames in os.walk(data_dir):
+            directory = Path(directory)
+            filenames_zip = [file for file in filenames if file.endswith('.zip')]
+
+            if len(filenames_zip) > 0:  # zipfile multithreading mode
+                if len([file for file in filenames if file.endswith('.dcm')]):
+                    raise NotImplementedError('Found both .dcm and .zip in root directory')
+
+                chunks = [filenames_zip[i:i + chunk_size] for i in range(0, len(filenames_zip), chunk_size)]
+                with tqdm(total=len(filenames), desc='Scanning files') as pbar, ThreadPoolExecutor(
+                        max_workers=max_workers) as pool:
+                    futures = {pool.submit(self._collect_data, directory, *chunk): chunk for chunk in chunks}
+                    for future in as_completed(futures.keys()):
+                        try:
+                            readers.extend(future.result())
+                        except Exception as e:
+                            self._append_error('file scan', e, filenames=futures[future])
+                        pbar.update(chunk_size)
+
+            if len(subdirectories) > 1:  # subdirectory multithreading mode
+                with tqdm(total=len(subdirectories), desc='Scanning directories') as pbar, ThreadPoolExecutor(
+                        max_workers=max_workers) as pool:
+                    futures = {pool.submit(self._collect_data_walk, directory / subdir): subdir for subdir in
+                               subdirectories}
+                    for future in as_completed(futures):
+                        try:
+                            readers.extend(future.result())
+                        except Exception as e:
+                            self._append_error('dir scan', e, subdir=futures[future])
+                        pbar.update()
+                break
+
+            elif len(subdirectories) == 0:  # single file, simply collect singlethreaded
+                readers.extend(self._collect_data(directory, *filenames))
 
         return readers
 
@@ -304,21 +289,17 @@ class Database:
             raise sqlite3.DataError(f'No DICOM data found')
         return ', '.join(sorted(dicom_columns + custom_columns))
 
-    def _extract_metadata(self, data_dir: Path, reader: DICOMImageReader):
-        metadata = dict()
-        try:
-            metadata = reader.metadata.copy()
-            metadata["path"] = str(reader.path.relative_to(data_dir))
-            metadata |= self._custom_header_func_runner(reader, metadata)
-        except BaseException as e:
-            self._errors.append(traceback.format_exception(e))
-        if metadata:
-            return metadata
-
-    def _thread_execute(self, db: Path, data_dir: Path, readers: List[DICOMImageReader]):
-        with sqlite3.connect(db, timeout=10, check_same_thread=False) as conn:
-            df_rows = pd.DataFrame.from_dict([self._extract_metadata(data_dir, reader) for reader in readers], orient='columns')
-            df_rows.to_sql(name='data', con=conn, if_exists='append', index=False)
+    def _create_data_dir(self, data_dir: Path, readers: List[DICOMImageReader], temp_db: Path, max_workers: int):
+        chunk_size = max_workers
+        chunks = [readers[i:i + chunk_size] for i in range(0, len(readers), chunk_size)]
+        with tqdm(total=len(readers)) as pbar, ThreadPoolExecutor(max_workers=max_workers) as pool:
+            futures = {pool.submit(self._thread_execute, temp_db, data_dir, chunk): chunk for chunk in chunks}
+            for future in as_completed(futures):
+                try:
+                    future.result()
+                except Exception as e:
+                    self._append_error('create', e, DICOMImageReaders=futures[future])
+                pbar.update(chunk_size)
 
     def _custom_header_func_runner(self, reader: DICOMImageReader, existing_metadata: dict):
         if self._custom_header_func:
@@ -337,5 +318,25 @@ class Database:
             return custom_metadata
         return {}
 
-    def _format_errors(self):
-        return "\t" + "\n\t".join([str(e) for e in self._errors if e])
+    def _extract_metadata(self, data_dir: Path, reader: DICOMImageReader):
+        metadata = dict()
+        try:
+            metadata = reader.metadata.copy()
+            metadata["path"] = str(reader.path.relative_to(data_dir))
+            metadata |= self._custom_header_func_runner(reader, metadata)
+        except BaseException as e:
+            self._errors.append(traceback.format_exception(e))
+        if metadata:
+            return metadata
+
+    def _thread_execute(self, db: Path, data_dir: Path, readers: List[DICOMImageReader]):
+        with sqlite3.connect(db, timeout=10, check_same_thread=False) as conn:
+            df_rows = pd.DataFrame.from_dict([self._extract_metadata(data_dir, reader) for reader in readers], orient='columns')
+            df_rows.to_sql(name='data', con=conn, if_exists='append', index=False)
+
+    def _append_error(self, name: str, exc: Exception, **kwargs):
+        text = [f'Error during {name}:']
+        for key, val in kwargs.items():
+            text.append(f'\t{key.capitalize()}:\n\t\t{str(val)}\n')
+        text.append('\t' + '\t'.join(traceback.format_exception(exc)))
+        self._errors.append('\n'.join(text + ['']))
