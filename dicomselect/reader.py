@@ -109,29 +109,19 @@ class DICOMImageReader:
         for tag in additional_tags:
             self._dcm_tags.append(DICOMTag(tag))
 
-        self._allow_raw_tags = allow_raw_tags
-
         self._path: Path = Path(path)
+        self._allow_raw_tags = allow_raw_tags
         self._verify_dicom_filenames = verify_dicom_filenames
+        self._is_zip = self._path.suffix == '.zip'
+
         self._image = None
         self._metadata = {}
         self._dicom_slice_paths: Optional[List[str]] = None
-        self._is_zip = self._path.suffix == '.zip'
-
         self._series_reader = sitk.ImageSeriesReader()
-        if self.is_zipfile:
-            with zipfile.ZipFile(self._path, "r") as zf:
-                self._dicom_slice_paths = [
-                    self._path / name
-                    for name in zf.namelist()
-                    if name.endswith(".dcm")
-                ]
-            if self._verify_dicom_filenames:
-                self._verify_dicom_filenames_func()
-        else:
-            self._set_dicom_list()
+        self._initialized = False
 
     def __len__(self):
+        self._initialize()
         return len(self._dicom_slice_paths)
 
     @property
@@ -144,13 +134,30 @@ class DICOMImageReader:
 
     @property
     def image(self) -> sitk.Image:
+        self._initialize()
         if self._image is None:
             self._image = self._read_image()
         return self._image
 
     @property
     def metadata(self) -> Dict[str, str]:
+        self._initialize()
         return self._get_metadata()
+
+    def _initialize(self):
+        if not self._initialized:
+            if self.is_zipfile:
+                with zipfile.ZipFile(self._path, 'r') as zf:
+                    self._dicom_slice_paths = [
+                        self._path / name
+                        for name in zf.namelist()
+                        if name.endswith(".dcm")
+                    ]
+                if self._verify_dicom_filenames:
+                    self._verify_dicom_filenames_func()
+            else:
+                self._set_dicom_list()
+        self._initialized = True
 
     def _get_metadata(self, index: int = 0) -> Dict[str, str]:
         if index < 0 or index >= len(self):
