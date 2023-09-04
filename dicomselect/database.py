@@ -182,7 +182,8 @@ class Database:
                     with tqdm(total=len(filenames), desc='Scanning files') as pbar, ThreadPoolExecutor(max_workers=max_workers) as pool:
                         futures = [pool.submit(self._collect_data, directory, *chunk) for chunk in chunks]
                         for future in as_completed(futures):
-                            if exc := future.exception():
+                            exc = future.exception()
+                            if exc:
                                 self._errors.append(exc)
                             else:
                                 readers.extend(future.result())
@@ -192,7 +193,8 @@ class Database:
                     with tqdm(total=len(subdirectories), desc='Scanning directories') as pbar, ThreadPoolExecutor(max_workers=max_workers) as pool:
                         futures = [pool.submit(self._collect_data_walk, directory / subdir) for subdir in subdirectories]
                         for future in as_completed(futures):
-                            if exc := future.exception():
+                            exc = future.exception()
+                            if exc:
                                 self._errors.append(exc)
                             else:
                                 readers.extend(future.result())
