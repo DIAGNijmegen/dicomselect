@@ -157,27 +157,59 @@ class Database:
             Each tag should be formatted as shown in the DICOM tag library, eg. '(0002,0000)'.
         """
         data_dir = Path(data_dir).absolute()
+        chunk_size = max_workers
+
         self._errors = []
 
         self._custom_header_func = custom_header_func
         self._additional_dicom_tags = additional_dicom_tags
-        readers = self._collect_data(data_dir)
-        readers_len = len(readers)
-        print(readers_len)
-        return
-        if readers_len == 0:
-            raise sqlite3.DataError(f'No DICOM data found in {data_dir}')
 
         with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as temp_dir:
             temp_db = Path(temp_dir) / 'temp.db'
+
+            print(f'Scanning {data_dir}...')
+            readers = []
+            for directory, subdirectories, filenames in os.walk(data_dir):
+                directory = Path(directory)
+                filenames_zip = [file for file in filenames if file.endswith('.zip')]
+                if len(subdirectories) > 1:  # subdirectory multithreading mode
+                    with tqdm(total=len(subdirectories)) as pbar, ThreadPoolExecutor(max_workers=max_workers) as pool:
+                        futures = [pool.submit(self._collect_data_walk, directory / subdir) for subdir in subdirectories]
+                        for future in as_completed(futures):
+                            if exc := future.exception():
+                                self._errors.append(exc)
+                            else:
+                                readers.extend(future.result())
+                            pbar.update()
+                    break
+
+                elif len(filenames_zip) > 1:  # zipfile multithreading mode
+                    chunks = [filenames_zip[i:i + chunk_size] for i in range(1, len(filenames_zip), chunk_size)]
+
+                    if len([file for file in filenames if file.endswith('.dcm')]):
+                        raise NotImplementedError('Found both .dcm and .zip in root directory')
+
+                    with tqdm(total=len(filenames)) as pbar, ThreadPoolExecutor(max_workers=max_workers) as pool:
+                        futures = [pool.submit(self._collect_data, directory, *chunk) for chunk in chunks]
+                        for future in as_completed(futures):
+                            if exc := future.exception():
+                                self._errors.append(exc)
+                            else:
+                                readers.extend(future.result())
+                            pbar.update(chunk_size)
+
+                elif len(subdirectories) == 0:  # single file, simply collect singlethreaded
+                    readers.extend(self._collect_data(directory, *filenames))
+
+            readers_len = len(readers)
+            if readers_len == 0:
+                raise sqlite3.DataError(f'No DICOM data found in {data_dir}')
 
             cursor = sqlite3.connect(temp_db)
             cursor.execute(f'CREATE TABLE data (id INTEGER PRIMARY KEY AUTOINCREMENT, path TEXT, {self._create_columns(readers[0])});')
             cursor.close()
 
             print(f"Creating database of {readers_len} DICOMs from {data_dir}.")
-
-            chunk_size = 10
             chunks = [readers[i:i + chunk_size] for i in range(0, len(readers), chunk_size)]
             with tqdm(total=readers_len) as pbar, ThreadPoolExecutor(max_workers=max_workers) as pool:
                 futures = [pool.submit(self._thread_execute, temp_db, data_dir, chunk) for chunk in chunks]
@@ -199,26 +231,31 @@ class Database:
             if self._errors:
                 print(self._format_errors())
 
-    def _collect_data(self, data_dir: Path) -> List[DICOMImageReader]:
+    def _collect_data_walk(self, subdirectory: Path):
+        readers = []
+        for directory, _, filenames in os.walk(subdirectory, onerror=lambda err: self._errors.append(err)):
+            readers.extend(self._collect_data(Path(directory), *filenames))
+        return readers
+
+    def _collect_data(self, parent: Path, *filenames: str) -> List[DICOMImageReader]:
         """
         Prepare all data in data_dir as an uninitialized DICOMImageReader
         """
         readers = []
+        files: Dict[str, list[str]] = {'.zip': [], '.dcm': None}
+        for file in filenames:
+            if file.endswith('.zip'):
+                files['.zip'].append(file)
+            if file.endswith('.dcm'):
+                files['.dcm'] = file
 
-        for directory, _, filenames in os.walk(data_dir, onerror=lambda err: self._errors.append(err)):
-            files: Dict[str, list[str]] = {'.zip': [], '.dcm': []}
-            for file in filenames:
-                for suffix in files.keys():
-                    if file.endswith(suffix):
-                        files[suffix].append(file)
+        n = len({key for key in files.keys() if files[key]})
+        if n == 1 or self.prefer_mode & PreferMode.PreferZipFile:
+            for zipfile in files['.zip']:
+                readers.append(DICOMImageReader(parent / zipfile, allow_raw_tags=False, *self._additional_dicom_tags))
 
-            # n = len({key for key in files.keys() if files[key]})
-            # if n == 1 or self.prefer_mode & PreferMode.PreferZipFile:
-            #     for zipfile in files['.zip']:
-            #         readers.append(DICOMImageReader(Path(directory) / zipfile, allow_raw_tags=False, *self._additional_dicom_tags))
-            #
-            # if files['.dcm'] and n == 1 or self.prefer_mode & PreferMode.PreferDcmFile:
-            #     readers.append(DICOMImageReader(directory, allow_raw_tags=False, *self._additional_dicom_tags))
+        if files['.dcm'] and n == 1 or self.prefer_mode & PreferMode.PreferDcmFile:
+            readers.append(DICOMImageReader(parent, allow_raw_tags=False, *self._additional_dicom_tags))
 
         return readers
 

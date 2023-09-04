@@ -55,7 +55,9 @@ class Convert:
             return_value = postprocess_func(reader)
             msg = f'PostProcessFunction did not return an Image or a Dict[str, Image] ({str(self)})'
 
-            if isinstance(return_value, sitk.Image):
+            if return_value is None or not return_value:
+                return
+            elif isinstance(return_value, sitk.Image):
                 convert_dict: Dict[str, sitk.Image] = {'': return_value}
             elif isinstance(return_value, dict):
                 for key, image in return_value.items():
