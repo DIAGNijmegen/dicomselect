@@ -15,7 +15,7 @@ def test_input():
     def custom_header_func(reader: DICOMImageReader):
         return {'custom_header': 'text', 'custom_header_int': 23}
 
-    db.create('tests/input/ProstateX', max_workers=1, custom_header_func=custom_header_func)
+    db.create('tests/input/ProstateX', max_workers=2, custom_header_func=custom_header_func)
 
     with sqlite3.connect(db_path) as conn:
         count = conn.execute('SELECT COUNT(*) FROM DATA;').fetchone()[0]
@@ -42,11 +42,11 @@ def test_input_flat():
     with sqlite3.connect(db_path) as conn:
         count = conn.execute('SELECT COUNT(*) FROM DATA;').fetchone()[0]
         assert count > 0, f'{db_path} contains no data ({count} > 0)'
-        assert count == 7, f'{db_path} contains an unexpected amount of data ({count} != 7)'
+        assert count == 9, f'{db_path} contains an unexpected amount of data ({count} != 7)'
 
 
 def test_input_duplicates():
-    for flag, expected in [(1, 6), (2, 1), (3, 7)]:
+    for flag, expected in [(1, 7), (2, 7), (3, 8)]:
         db_path = Path(f'tests/output/test_duplicates_{flag}.db')
         db_path.parent.mkdir(exist_ok=True)
         db = Database(db_path)

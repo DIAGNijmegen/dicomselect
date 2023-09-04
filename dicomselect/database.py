@@ -172,8 +172,24 @@ class Database:
             for directory, subdirectories, filenames in os.walk(data_dir):
                 directory = Path(directory)
                 filenames_zip = [file for file in filenames if file.endswith('.zip')]
+
+                if len(filenames_zip) > 1:  # zipfile multithreading mode
+                    chunks = [filenames_zip[i:i + chunk_size] for i in range(0, len(filenames_zip), chunk_size)]
+
+                    if len([file for file in filenames if file.endswith('.dcm')]):
+                        raise NotImplementedError('Found both .dcm and .zip in root directory')
+
+                    with tqdm(total=len(filenames), desc='Scanning files') as pbar, ThreadPoolExecutor(max_workers=max_workers) as pool:
+                        futures = [pool.submit(self._collect_data, directory, *chunk) for chunk in chunks]
+                        for future in as_completed(futures):
+                            if exc := future.exception():
+                                self._errors.append(exc)
+                            else:
+                                readers.extend(future.result())
+                            pbar.update(chunk_size)
+
                 if len(subdirectories) > 1:  # subdirectory multithreading mode
-                    with tqdm(total=len(subdirectories)) as pbar, ThreadPoolExecutor(max_workers=max_workers) as pool:
+                    with tqdm(total=len(subdirectories), desc='Scanning directories') as pbar, ThreadPoolExecutor(max_workers=max_workers) as pool:
                         futures = [pool.submit(self._collect_data_walk, directory / subdir) for subdir in subdirectories]
                         for future in as_completed(futures):
                             if exc := future.exception():
@@ -182,21 +198,6 @@ class Database:
                                 readers.extend(future.result())
                             pbar.update()
                     break
-
-                elif len(filenames_zip) > 1:  # zipfile multithreading mode
-                    chunks = [filenames_zip[i:i + chunk_size] for i in range(1, len(filenames_zip), chunk_size)]
-
-                    if len([file for file in filenames if file.endswith('.dcm')]):
-                        raise NotImplementedError('Found both .dcm and .zip in root directory')
-
-                    with tqdm(total=len(filenames)) as pbar, ThreadPoolExecutor(max_workers=max_workers) as pool:
-                        futures = [pool.submit(self._collect_data, directory, *chunk) for chunk in chunks]
-                        for future in as_completed(futures):
-                            if exc := future.exception():
-                                self._errors.append(exc)
-                            else:
-                                readers.extend(future.result())
-                            pbar.update(chunk_size)
 
                 elif len(subdirectories) == 0:  # single file, simply collect singlethreaded
                     readers.extend(self._collect_data(directory, *filenames))
