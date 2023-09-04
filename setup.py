@@ -1,6 +1,6 @@
 import setuptools
 
-version = '0.7.3'
+version = '0.7.4'
 
 if __name__ == '__main__':
     with open("README.md", "r", encoding="utf-8") as fh:

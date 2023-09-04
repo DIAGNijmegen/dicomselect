@@ -1,4 +1,5 @@
 import binascii
+import traceback
 import os
 import re
 import shutil
@@ -164,73 +165,96 @@ class Database:
         self._custom_header_func = custom_header_func
         self._additional_dicom_tags = additional_dicom_tags
 
-        with tempfile.TemporaryDirectory() as temp_dir:
-            temp_db = Path(temp_dir) / 'temp.db'
+        try:
+            with tempfile.TemporaryDirectory() as temp_dir:
+                temp_db = Path(temp_dir) / 'temp.db'
 
-            print(f'Scanning {data_dir}...')
-            readers = []
-            for directory, subdirectories, filenames in os.walk(data_dir):
-                directory = Path(directory)
-                filenames_zip = [file for file in filenames if file.endswith('.zip')]
+                print(f'Scanning {data_dir}...')
+                readers = self._scan_data_dir(data_dir, max_workers)
+                if len(readers) == 0:
+                    raise sqlite3.DataError(f'No DICOM data found in {data_dir} ({len(self._errors)} errors occurred)')
 
-                if len(filenames_zip) > 0:  # zipfile multithreading mode
-                    chunks = [filenames_zip[i:i + chunk_size] for i in range(0, len(filenames_zip), chunk_size)]
+                cursor = sqlite3.connect(temp_db)
+                cursor.execute(f'CREATE TABLE data (id INTEGER PRIMARY KEY AUTOINCREMENT, path TEXT, {self._create_columns(readers[0])});')
+                cursor.close()
 
-                    if len([file for file in filenames if file.endswith('.dcm')]):
-                        raise NotImplementedError('Found both .dcm and .zip in root directory')
+                print(f"Creating database of {len(readers)} DICOMs from {data_dir}.")
+                self._create_data_dir(data_dir, readers, temp_db, max_workers)
 
-                    with tqdm(total=len(filenames), desc='Scanning files') as pbar, ThreadPoolExecutor(max_workers=max_workers) as pool:
-                        futures = {pool.submit(self._collect_data, directory, *chunk): chunk for chunk in chunks}
-                        for future in as_completed(futures.keys()):
-                            self._errors.append('\n'.join(['SCAN FILE', futures[future], future.exception()]))
-                            readers.extend(future.result())
-                            pbar.update(chunk_size)
+                cursor = sqlite3.connect(temp_db, timeout=10)
+                df_meta = pd.DataFrame({'datadir': str(data_dir), 'version': __version__}, index=[0])
+                df_meta.to_sql(name='meta', con=cursor, if_exists='replace')
+                cursor.close()
 
-                if len(subdirectories) > 1:  # subdirectory multithreading mode
-                    with tqdm(total=len(subdirectories), desc='Scanning directories') as pbar, ThreadPoolExecutor(max_workers=max_workers) as pool:
-                        futures = {pool.submit(self._collect_data_walk, directory / subdir): subdir for subdir in subdirectories}
-                        for future in as_completed(futures):
-                            self._errors.append('\n'.join(['SCAN DIR', directory / futures[future], future.exception()]))
-                            readers.extend(future.result())
-                            pbar.update()
-                    break
+                if self.path.exists():
+                    os.remove(self.path)
+                shutil.copy(temp_db, self.path)
 
-                elif len(subdirectories) == 0:  # single file, simply collect singlethreaded
-                    readers.extend(self._collect_data(directory, *filenames))
-
-            readers_len = len(readers)
-            if readers_len == 0:
-                raise sqlite3.DataError(f'No DICOM data found in {data_dir}')
-
-            cursor = sqlite3.connect(temp_db)
-            cursor.execute(f'CREATE TABLE data (id INTEGER PRIMARY KEY AUTOINCREMENT, path TEXT, {self._create_columns(readers[0])});')
-            cursor.close()
-
-            print(f"Creating database of {readers_len} DICOMs from {data_dir}.")
-            chunks = [readers[i:i + chunk_size] for i in range(0, len(readers), chunk_size)]
-            with tqdm(total=readers_len) as pbar, ThreadPoolExecutor(max_workers=max_workers) as pool:
-                futures = {pool.submit(self._thread_execute, temp_db, data_dir, chunk): chunk for chunk in chunks}
-                for future in as_completed(futures):
-                    self._errors.append('\n'.join(['CREATE', futures[future], future.exception()]))
-                    pbar.update(chunk_size)
-
-            cursor = sqlite3.connect(temp_db, timeout=10)
-            df_meta = pd.DataFrame({'datadir': str(data_dir), 'version': __version__}, index=[0])
-            df_meta.to_sql(name='meta', con=cursor, if_exists='replace')
-            cursor.close()
-
-            if self.path.exists():
-                os.remove(self.path)
-            shutil.copy(temp_db, self.path)
-
-            self._errors = [err for err in self._errors if err]
-            print(f"Database created at {self.path} with {len(self._errors)} errors.")
+                print(f"Database created at {self.path} with {len(self._errors)} errors.")
+        finally:
+            log = self.path.with_suffix('.log')
             if self._errors:
-                print(self._format_errors())
+                with open(self.path.with_suffix('.log'), 'w') as f:
+                    for tb in self._errors:
+                        f.writelines(tb + ['\n'])
+            print(f"Wrote {len(self._errors)} errors to log at {log.as_posix()}.")
+
+    def _scan_data_dir(self, data_dir: Path, max_workers: int):
+        chunk_size = max_workers
+        readers = []
+        for directory, subdirectories, filenames in os.walk(data_dir):
+            directory = Path(directory)
+            filenames_zip = [file for file in filenames if file.endswith('.zip')]
+
+            if len(filenames_zip) > 0:  # zipfile multithreading mode
+                chunks = [filenames_zip[i:i + chunk_size] for i in range(0, len(filenames_zip), chunk_size)]
+
+                if len([file for file in filenames if file.endswith('.dcm')]):
+                    raise NotImplementedError('Found both .dcm and .zip in root directory')
+
+                with tqdm(total=len(filenames), desc='Scanning files') as pbar, ThreadPoolExecutor(
+                        max_workers=max_workers) as pool:
+                    futures = {pool.submit(self._collect_data, directory, *chunk): chunk for chunk in chunks}
+                    for future in as_completed(futures.keys()):
+                        try:
+                            readers.extend(future.result())
+                        except Exception as e:
+                            self._errors.append(traceback.format_exception(e))
+                        pbar.update(chunk_size)
+
+            if len(subdirectories) > 1:  # subdirectory multithreading mode
+                with tqdm(total=len(subdirectories), desc='Scanning directories') as pbar, ThreadPoolExecutor(
+                        max_workers=max_workers) as pool:
+                    futures = {pool.submit(self._collect_data_walk, directory / subdir): subdir for subdir in
+                               subdirectories}
+                    for future in as_completed(futures):
+                        try:
+                            readers.extend(future.result())
+                        except Exception as e:
+                            self._errors.append(traceback.format_exception(e))
+                        pbar.update()
+                break
+
+            elif len(subdirectories) == 0:  # single file, simply collect singlethreaded
+                readers.extend(self._collect_data(directory, *filenames))
+
+        return readers
+
+    def _create_data_dir(self, data_dir: Path, readers: List[DICOMImageReader], temp_db: Path, max_workers: int):
+        chunk_size = max_workers
+        chunks = [readers[i:i + chunk_size] for i in range(0, len(readers), chunk_size)]
+        with tqdm(total=len(readers)) as pbar, ThreadPoolExecutor(max_workers=max_workers) as pool:
+            futures = {pool.submit(self._thread_execute, temp_db, data_dir, chunk): chunk for chunk in chunks}
+            for future in as_completed(futures):
+                try:
+                    readers.extend(future.result())
+                except Exception as e:
+                    self._errors.append(traceback.format_exception(e))
+                pbar.update(chunk_size)
 
     def _collect_data_walk(self, subdirectory: Path):
         readers = []
-        for directory, _, filenames in os.walk(subdirectory, onerror=lambda err: self._errors.append(err)):
+        for directory, _, filenames in os.walk(subdirectory, onerror=lambda err: self._errors.append(traceback.format_exception(err))):
             readers.extend(self._collect_data(Path(directory), *filenames))
         return readers
 
@@ -287,7 +311,7 @@ class Database:
             metadata["path"] = str(reader.path.relative_to(data_dir))
             metadata |= self._custom_header_func_runner(reader, metadata)
         except BaseException as e:
-            self._errors.append(str(e))
+            self._errors.append(traceback.format_exception(e))
         if metadata:
             return metadata
 

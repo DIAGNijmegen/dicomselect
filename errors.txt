@@ -1,0 +1,633 @@
+        'utf-8' codec can't encode character '\udcb2' in position 210: surrogates not allowed
+        'NoneType' object has no attribute 'keys'
+        'utf-8' codec can't encode character '\udcb2' in position 218: surrogates not allowed
+        'utf-8' codec can't encode character '\udcb2' in position 218: surrogates not allowed
+        'NoneType' object has no attribute 'keys'
+        table data has no column named 0
+        'utf-8' codec can't encode character '\udcd3' in position 196: surrogates not allowed
+        'utf-8' codec can't encode character '\udccd' in position 355: surrogates not allowed
+        'utf-8' codec can't encode character '\udccd' in position 391: surrogates not allowed
+        'utf-8' codec can't encode character '\udccd' in position 368: surrogates not allowed
+        'NoneType' object has no attribute 'keys'
+        'NoneType' object has no attribute 'keys'
+        'utf-8' codec can't encode character '\udce9' in position 244: surrogates not allowed
+        'NoneType' object has no attribute 'keys'
+        'utf-8' codec can't encode character '\udcb2' in position 218: surrogates not allowed
+        'NoneType' object has no attribute 'keys'
+        string index out of range
+        string index out of range
+        string index out of range
+        string index out of range
+        string index out of range
+        table data has no column named 0
+        string index out of range
+        'NoneType' object has no attribute 'keys'
+        'utf-8' codec can't encode character '\udcf6' in position 226: surrogates not allowed
+        'utf-8' codec can't encode character '\udce4' in position 229: surrogates not allowed
+        'utf-8' codec can't encode character '\udcf6' in position 225: surrogates not allowed
+        'utf-8' codec can't encode character '\udcf6' in position 239: surrogates not allowed
+        'NoneType' object has no attribute 'keys'
+        'utf-8' codec can't encode character '\udcf6' in position 239: surrogates not allowed
+        'NoneType' object has no attribute 'keys'
+        'utf-8' codec can't encode character '\udcb2' in position 243: surrogates not allowed
+        'utf-8' codec can't encode character '\udcb2' in position 244: surrogates not allowed
+        'utf-8' codec can't encode character '\udcb2' in position 244: surrogates not allowed
+        table data has no column named 0
+        'utf-8' codec can't encode character '\udcb2' in position 244: surrogates not allowed
+        'utf-8' codec can't encode character '\udcb2' in position 244: surrogates not allowed
+        'NoneType' object has no attribute 'keys'
+        'utf-8' codec can't encode character '\udcb2' in position 243: surrogates not allowed
+        'NoneType' object has no attribute 'keys'
+        'NoneType' object has no attribute 'keys'
+        'NoneType' object has no attribute 'keys'
+        string index out of range
+        string index out of range
+        string index out of range
+        string index out of range
+        string index out of range
+        string index out of range
+        string index out of range
+        string index out of range
+        string index out of range
+        string index out of range
+        string index out of range
+        table data has no column named 0
+        string index out of range
+        'NoneType' object has no attribute 'keys'
+        'utf-8' codec can't encode character '\udcb2' in position 210: surrogates not allowed
+        'NoneType' object has no attribute 'keys'
+        'utf-8' codec can't encode character '\udcb2' in position 210: surrogates not allowed
+        'NoneType' object has no attribute 'keys'
+        'utf-8' codec can't encode character '\udcf6' in position 215: surrogates not allowed
+        'utf-8' codec can't encode character '\udcf6' in position 214: surrogates not allowed
+        'utf-8' codec can't encode character '\udcf6' in position 228: surrogates not allowed
+        'utf-8' codec can't encode character '\udcf6' in position 227: surrogates not allowed
+        'NoneType' object has no attribute 'keys'
+        table data has no column named 0
+        string index out of range
+        string index out of range
+        string index out of range
+        string index out of range
+        string index out of range
+        string index out of range
+        string index out of range
+        string index out of range
+        string index out of range
+        string index out of range
+        string index out of range
+        string index out of range
+        string index out of range
+        string index out of range
+        string index out of range
+        string index out of range
+        string index out of range
+        string index out of range
+        string index out of range
+        string index out of range
+        string index out of range
+        string index out of range
+        string index out of range
+        table data has no column named 0
+        string index out of range
+        table data has no column named 0
+        string index out of range
+        table data has no column named 0
+        string index out of range
+        string index out of range
+        table data has no column named 0
+        string index out of range
+        string index out of range
+        string index out of range
+        string index out of range
+        string index out of range
+        string index out of range
+        string index out of range
+        string index out of range
+        string index out of range
+        'NoneType' object has no attribute 'keys'
+        table data has no column named 0
+        'utf-8' codec can't encode character '\udcb2' in position 218: surrogates not allowed
+        'utf-8' codec can't encode character '\udcb2' in position 218: surrogates not allowed
+        'NoneType' object has no attribute 'keys'
+        'utf-8' codec can't encode character '\udce4' in position 257: surrogates not allowed
+        'NoneType' object has no attribute 'keys'
+        'utf-8' codec can't encode character '\udce4' in position 215: surrogates not allowed
+        'utf-8' codec can't encode character '\udce4' in position 218: surrogates not allowed
+        'NoneType' object has no attribute 'keys'
+        'utf-8' codec can't encode character '\udcb2' in position 210: surrogates not allowed
+        'utf-8' codec can't encode character '\udcb2' in position 210: surrogates not allowed
+        'NoneType' object has no attribute 'keys'
+        'utf-8' codec can't encode character '\udcb2' in position 209: surrogates not allowed
+        'utf-8' codec can't encode character '\udcb2' in position 210: surrogates not allowed
+        'utf-8' codec can't encode character '\udcb2' in position 210: surrogates not allowed
+        'utf-8' codec can't encode character '\udcb2' in position 209: surrogates not allowed
+        'NoneType' object has no attribute 'keys'
+        'utf-8' codec can't encode character '\udcb2' in position 218: surrogates not allowed
+        'NoneType' object has no attribute 'keys'
+        table data has no column named 0
+        'utf-8' codec can't encode character '\udcb2' in position 239: surrogates not allowed
+        'NoneType' object has no attribute 'keys'
+        'utf-8' codec can't encode character '\udcf6' in position 225: surrogates not allowed
+        'utf-8' codec can't encode character '\udcf6' in position 226: surrogates not allowed
+        'utf-8' codec can't encode character '\udcf6' in position 238: surrogates not allowed
+        'utf-8' codec can't encode character '\udcf6' in position 239: surrogates not allowed
+        'NoneType' object has no attribute 'keys'
+        string index out of range
+        string index out of range
+        string index out of range
+        string index out of range
+        string index out of range
+        string index out of range
+        string index out of range
+        string index out of range
+        string index out of range
+        string index out of range
+        string index out of range
+        string index out of range
+        'NoneType' object has no attribute 'keys'
+        string index out of range
+        string index out of range
+        table data has no column named 0
+        string index out of range
+        string index out of range
+        string index out of range
+        table data has no column named 0
+        string index out of range
+        string index out of range
+        'NoneType' object has no attribute 'keys'
+        'utf-8' codec can't encode character '\udcb2' in position 209: surrogates not allowed
+        table data has no column named 0
+        'utf-8' codec can't encode character '\udcb2' in position 209: surrogates not allowed
+        'NoneType' object has no attribute 'keys'
+        'utf-8' codec can't encode character '\udcb2' in position 210: surrogates not allowed
+        'NoneType' object has no attribute 'keys'
+        'utf-8' codec can't encode character '\udcb2' in position 238: surrogates not allowed
+        'utf-8' codec can't encode character '\udcb2' in position 239: surrogates not allowed
+        'NoneType' object has no attribute 'keys'
+        'NoneType' object has no attribute 'keys'
+        'utf-8' codec can't encode character '\udcb2' in position 238: surrogates not allowed
+        'NoneType' object has no attribute 'keys'
+        string index out of range
+        string index out of range
+        string index out of range
+        string index out of range
+        string index out of range
+        string index out of range
+        'NoneType' object has no attribute 'keys'
+        table data has no column named 0
+        'utf-8' codec can't encode character '\udcb2' in position 243: surrogates not allowed
+        'NoneType' object has no attribute 'keys'
+        'utf-8' codec can't encode character '\udceb' in position 207: surrogates not allowed
+        'utf-8' codec can't encode character '\udceb' in position 190: surrogates not allowed
+        'utf-8' codec can't encode character '\udceb' in position 202: surrogates not allowed
+        'utf-8' codec can't encode character '\udceb' in position 190: surrogates not allowed
+        'utf-8' codec can't encode character '\udceb' in position 207: surrogates not allowed
+        'utf-8' codec can't encode character '\udceb' in position 191: surrogates not allowed
+        'utf-8' codec can't encode character '\udceb' in position 207: surrogates not allowed
+        'utf-8' codec can't encode character '\udceb' in position 192: surrogates not allowed
+        'utf-8' codec can't encode character '\udceb' in position 189: surrogates not allowed
+        'utf-8' codec can't encode character '\udceb' in position 201: surrogates not allowed
+        'utf-8' codec can't encode character '\udceb' in position 192: surrogates not allowed
+        'utf-8' codec can't encode character '\udceb' in position 201: surrogates not allowed
+        'utf-8' codec can't encode character '\udceb' in position 192: surrogates not allowed
+        'utf-8' codec can't encode character '\udceb' in position 192: surrogates not allowed
+        'NoneType' object has no attribute 'keys'
+        'utf-8' codec can't encode character '\udceb' in position 207: surrogates not allowed
+        table data has no column named 0
+        table data has no column named 0
+        string index out of range
+        string index out of range
+        string index out of range
+        string index out of range
+        string index out of range
+        string index out of range
+        string index out of range
+        string index out of range
+        string index out of range
+        string index out of range
+        string index out of range
+        string index out of range
+        string index out of range
+        string index out of range
+        string index out of range
+        string index out of range
+        'NoneType' object has no attribute 'keys'
+        string index out of range
+        string index out of range
+        table data has no column named 0
+        table data has no column named 0
+        'utf-8' codec can't encode character '\udcb2' in position 217: surrogates not allowed
+        'NoneType' object has no attribute 'keys'
+        string index out of range
+        string index out of range
+        string index out of range
+        string index out of range
+        string index out of range
+        table data has no column named 0
+        'utf-8' codec can't encode character '\udcb2' in position 244: surrogates not allowed
+        'NoneType' object has no attribute 'keys'
+        'utf-8' codec can't encode character '\udcb2' in position 244: surrogates not allowed
+        'NoneType' object has no attribute 'keys'
+        string index out of range
+        string index out of range
+        string index out of range
+        string index out of range
+        string index out of range
+        string index out of range
+        string index out of range
+        string index out of range
+        'NoneType' object has no attribute 'keys'
+        table data has no column named 0
+        'utf-8' codec can't encode character '\udcf6' in position 230: surrogates not allowed
+        'NoneType' object has no attribute 'keys'
+        'utf-8' codec can't encode character '\udcb2' in position 210: surrogates not allowed
+        'NoneType' object has no attribute 'keys'
+        string index out of range
+        string index out of range
+        string index out of range
+        string index out of range
+        string index out of range
+        string index out of range
+        string index out of range
+        string index out of range
+        string index out of range
+        string index out of range
+        string index out of range
+        table data has no column named 0
+        table data has no column named 0
+        'utf-8' codec can't encode character '\udcb2' in position 209: surrogates not allowed
+        'NoneType' object has no attribute 'keys'
+        'utf-8' codec can't encode character '\udce4' in position 268: surrogates not allowed
+        'utf-8' codec can't encode character '\udce4' in position 229: surrogates not allowed
+        'NoneType' object has no attribute 'keys'
+        'utf-8' codec can't encode character '\udce4' in position 226: surrogates not allowed
+        'NoneType' object has no attribute 'keys'
+        string index out of range
+        string index out of range
+        string index out of range
+        string index out of range
+        'NoneType' object has no attribute 'keys'
+        string index out of range
+        string index out of range
+        string index out of range
+        table data has no column named 0
+        string index out of range
+        'NoneType' object has no attribute 'keys'
+        'utf-8' codec can't encode character '\udcb2' in position 210: surrogates not allowed
+        'NoneType' object has no attribute 'keys'
+        'utf-8' codec can't encode character '\udce9' in position 218: surrogates not allowed
+        'utf-8' codec can't encode character '\udce9' in position 217: surrogates not allowed
+        'utf-8' codec can't encode character '\udce9' in position 216: surrogates not allowed
+        'utf-8' codec can't encode character '\udce9' in position 217: surrogates not allowed
+        'utf-8' codec can't encode character '\udce9' in position 215: surrogates not allowed
+        'utf-8' codec can't encode character '\udce9' in position 218: surrogates not allowed
+        'NoneType' object has no attribute 'keys'
+        'utf-8' codec can't encode character '\udce9' in position 217: surrogates not allowed
+        'NoneType' object has no attribute 'keys'
+        'utf-8' codec can't encode character '\udcb2' in position 217: surrogates not allowed
+        'NoneType' object has no attribute 'keys'
+        'utf-8' codec can't encode character '\udcb2' in position 244: surrogates not allowed
+        'NoneType' object has no attribute 'keys'
+        'utf-8' codec can't encode character '\udcb2' in position 244: surrogates not allowed
+        'NoneType' object has no attribute 'keys'
+        'utf-8' codec can't encode character '\udcb2' in position 218: surrogates not allowed
+        'NoneType' object has no attribute 'keys'
+        'utf-8' codec can't encode character '\udcf6' in position 234: surrogates not allowed
+        'utf-8' codec can't encode character '\udcf6' in position 221: surrogates not allowed
+        'utf-8' codec can't encode character '\udcf6' in position 234: surrogates not allowed
+        'utf-8' codec can't encode character '\udcf6' in position 221: surrogates not allowed
+        'NoneType' object has no attribute 'keys'
+        table data has no column named 0
+        'utf-8' codec can't encode character '\udcb2' in position 244: surrogates not allowed
+        'NoneType' object has no attribute 'keys'
+        string index out of range
+        string index out of range
+        string index out of range
+        string index out of range
+        string index out of range
+        string index out of range
+        string index out of range
+        string index out of range
+        string index out of range
+        string index out of range
+        string index out of range
+        string index out of range
+        table data has no column named 0
+        string index out of range
+        'NoneType' object has no attribute 'keys'
+        string index out of range
+        table data has no column named 0
+        File is not a zip file
+        'NoneType' object has no attribute 'keys'
+        'utf-8' codec can't encode character '\udcb2' in position 209: surrogates not allowed
+        'NoneType' object has no attribute 'keys'
+        string index out of range
+        string index out of range
+        string index out of range
+        string index out of range
+        string index out of range
+        'NoneType' object has no attribute 'keys'
+        string index out of range
+        table data has no column named 0
+        'utf-8' codec can't encode character '\udcb2' in position 210: surrogates not allowed
+        'NoneType' object has no attribute 'keys'
+        string index out of range
+        string index out of range
+        string index out of range
+        string index out of range
+        string index out of range
+        string index out of range
+        string index out of range
+        table data has no column named 0
+        string index out of range
+        'NoneType' object has no attribute 'keys'
+        'utf-8' codec can't encode character '\udcb2' in position 238: surrogates not allowed
+        'NoneType' object has no attribute 'keys'
+        'utf-8' codec can't encode character '\udcf6' in position 234: surrogates not allowed
+        'utf-8' codec can't encode character '\udcf6' in position 221: surrogates not allowed
+        'utf-8' codec can't encode character '\udcf6' in position 234: surrogates not allowed
+        'utf-8' codec can't encode character '\udcf6' in position 221: surrogates not allowed
+        table data has no column named 0
+        'NoneType' object has no attribute 'keys'
+        'utf-8' codec can't encode character '\udce4' in position 207: surrogates not allowed
+        'utf-8' codec can't encode character '\udce4' in position 209: surrogates not allowed
+        'NoneType' object has no attribute 'keys'
+        string index out of range
+        string index out of range
+        string index out of range
+        string index out of range
+        string index out of range
+        string index out of range
+        string index out of range
+        string index out of range
+        table data has no column named 0
+        string index out of range
+        'NoneType' object has no attribute 'keys'
+        'utf-8' codec can't encode character '\udcb2' in position 218: surrogates not allowed
+        'NoneType' object has no attribute 'keys'
+        'utf-8' codec can't encode character '\udcb2' in position 210: surrogates not allowed
+        'NoneType' object has no attribute 'keys'
+        'utf-8' codec can't encode character '\udcb2' in position 218: surrogates not allowed
+        'NoneType' object has no attribute 'keys'
+        string index out of range
+        string index out of range
+        string index out of range
+        string index out of range
+        string index out of range
+        string index out of range
+        'NoneType' object has no attribute 'keys'
+        string index out of range
+        string index out of range
+        string index out of range
+        table data has no column named 0
+        'utf-8' codec can't encode character '\udcb2' in position 244: surrogates not allowed
+        table data has no column named 0
+        string index out of range
+        string index out of range
+        string index out of range
+        string index out of range
+        string index out of range
+        string index out of range
+        string index out of range
+        string index out of range
+        string index out of range
+        string index out of range
+        string index out of range
+        string index out of range
+        string index out of range
+        table data has no column named 0
+        string index out of range
+        string index out of range
+        string index out of range
+        table data has no column named 0
+        'utf-8' codec can't encode character '\udcb2' in position 209: surrogates not allowed
+        'NoneType' object has no attribute 'keys'
+        'utf-8' codec can't encode character '\udcb2' in position 218: surrogates not allowed
+        'NoneType' object has no attribute 'keys'
+        string index out of range
+        string index out of range
+        'NoneType' object has no attribute 'keys'
+        string index out of range
+        string index out of range
+        string index out of range
+        string index out of range
+        string index out of range
+        string index out of range
+        string index out of range
+        string index out of range
+        'NoneType' object has no attribute 'keys'
+        table data has no column named 0
+        string index out of range
+        string index out of range
+        string index out of range
+        string index out of range
+        string index out of range
+        'NoneType' object has no attribute 'keys'
+        table data has no column named 0
+        string index out of range
+        string index out of range
+        string index out of range
+        string index out of range
+        string index out of range
+        string index out of range
+        string index out of range
+        string index out of range
+        string index out of range
+        string index out of range
+        string index out of range
+        'NoneType' object has no attribute 'keys'
+        string index out of range
+        table data has no column named 0
+        'utf-8' codec can't encode character '\udcb0' in position 213: surrogates not allowed
+        'NoneType' object has no attribute 'keys'
+        string index out of range
+        string index out of range
+        string index out of range
+        string index out of range
+        string index out of range
+        string index out of range
+        string index out of range
+        string index out of range
+        string index out of range
+        string index out of range
+        string index out of range
+        string index out of range
+        string index out of range
+        string index out of range
+        string index out of range
+        string index out of range
+        string index out of range
+        string index out of range
+        string index out of range
+        string index out of range
+        string index out of range
+        string index out of range
+        'NoneType' object has no attribute 'keys'
+        string index out of range
+        string index out of range
+        string index out of range
+        table data has no column named 0
+        string index out of range
+        table data has no column named 0
+        string index out of range
+        string index out of range
+        string index out of range
+        string index out of range
+        table data has no column named 0
+        string index out of range
+        string index out of range
+        string index out of range
+        string index out of range
+        table data has no column named 0
+        string index out of range
+        string index out of range
+        string index out of range
+        string index out of range
+        string index out of range
+        string index out of range
+        string index out of range
+        'NoneType' object has no attribute 'keys'
+        table data has no column named 0
+        'utf-8' codec can't encode character '\udced' in position 212: surrogates not allowed
+        'utf-8' codec can't encode character '\udced' in position 212: surrogates not allowed
+        'NoneType' object has no attribute 'keys'
+        'utf-8' codec can't encode character '\udced' in position 212: surrogates not allowed
+        'NoneType' object has no attribute 'keys'
+        string index out of range
+        string index out of range
+        string index out of range
+        string index out of range
+        string index out of range
+        string index out of range
+        string index out of range
+        string index out of range
+        string index out of range
+        string index out of range
+        string index out of range
+        string index out of range
+        table data has no column named 0
+        string index out of range
+        'NoneType' object has no attribute 'keys'
+        'utf-8' codec can't encode character '\udcb2' in position 210: surrogates not allowed
+        table data has no column named 0
+        'utf-8' codec can't encode character '\udcb2' in position 210: surrogates not allowed
+        'NoneType' object has no attribute 'keys'
+        'utf-8' codec can't encode character '\udcb2' in position 209: surrogates not allowed
+        'NoneType' object has no attribute 'keys'
+        'utf-8' codec can't encode character '\udcf6' in position 226: surrogates not allowed
+        'utf-8' codec can't encode character '\udcf6' in position 226: surrogates not allowed
+        'utf-8' codec can't encode character '\udcf6' in position 238: surrogates not allowed
+        'NoneType' object has no attribute 'keys'
+        string index out of range
+        string index out of range
+        string index out of range
+        string index out of range
+        string index out of range
+        'NoneType' object has no attribute 'keys'
+        string index out of range
+        table data has no column named 0
+        'utf-8' codec can't encode character '\udcf6' in position 225: surrogates not allowed
+        'NoneType' object has no attribute 'keys'
+        'utf-8' codec can't encode character '\udcb2' in position 244: surrogates not allowed
+        'NoneType' object has no attribute 'keys'
+        'utf-8' codec can't encode character '\udcb2' in position 243: surrogates not allowed
+        'NoneType' object has no attribute 'keys'
+        'utf-8' codec can't encode character '\udcb2' in position 239: surrogates not allowed
+        'NoneType' object has no attribute 'keys'
+        string index out of range
+        string index out of range
+        string index out of range
+        string index out of range
+        string index out of range
+        string index out of range
+        string index out of range
+        string index out of range
+        string index out of range
+        string index out of range
+        string index out of range
+        string index out of range
+        string index out of range
+        string index out of range
+        table data has no column named 0
+        string index out of range
+        'NoneType' object has no attribute 'keys'
+        string index out of range
+        string index out of range
+        table data has no column named 0
+        'utf-8' codec can't encode character '\udccd' in position 340: surrogates not allowed
+        'utf-8' codec can't encode character '\udccd' in position 407: surrogates not allowed
+        'utf-8' codec can't encode character '\udccd' in position 352: surrogates not allowed
+        'utf-8' codec can't encode character '\udccd' in position 415: surrogates not allowed
+        'utf-8' codec can't encode character '\udccd' in position 383: surrogates not allowed
+        'utf-8' codec can't encode character '\udccd' in position 396: surrogates not allowed
+        'utf-8' codec can't encode character '\udccd' in position 429: surrogates not allowed
+        'utf-8' codec can't encode character '\udccd' in position 409: surrogates not allowed
+        'NoneType' object has no attribute 'keys'
+        table data has no column named 0
+        'utf-8' codec can't encode character '\udcb0' in position 235: surrogates not allowed
+        'utf-8' codec can't encode character '\udcb0' in position 236: surrogates not allowed
+        'utf-8' codec can't encode character '\udcb0' in position 236: surrogates not allowed
+        'NoneType' object has no attribute 'keys'
+        'NoneType' object has no attribute 'keys'
+        string index out of range
+        string index out of range
+        string index out of range
+        string index out of range
+        string index out of range
+        string index out of range
+        string index out of range
+        string index out of range
+        string index out of range
+        'NoneType' object has no attribute 'keys'
+        table data has no column named 0
+        string index out of range
+        string index out of range
+        string index out of range
+        string index out of range
+        string index out of range
+        string index out of range
+        string index out of range
+        string index out of range
+        string index out of range
+        string index out of range
+        string index out of range
+        table data has no column named 0
+        string index out of range
+        'NoneType' object has no attribute 'keys'
+        'utf-8' codec can't encode character '\udce4' in position 222: surrogates not allowed
+        'utf-8' codec can't encode character '\udce4' in position 219: surrogates not allowed
+        table data has no column named 0
+        'utf-8' codec can't encode character '\udcf6' in position 238: surrogates not allowed
+        'utf-8' codec can't encode character '\udcf6' in position 239: surrogates not allowed
+        'utf-8' codec can't encode character '\udcf6' in position 226: surrogates not allowed
+        table data has no column named 0
+        'utf-8' codec can't encode character '\udcf6' in position 226: surrogates not allowed
+        'NoneType' object has no attribute 'keys'
+        'utf-8' codec can't encode character '\udce4' in position 221: surrogates not allowed
+        'utf-8' codec can't encode character '\udce4' in position 211: surrogates not allowed
+        'utf-8' codec can't encode character '\udce4' in position 215: surrogates not allowed
+        'utf-8' codec can't encode character '\udce4' in position 204: surrogates not allowed
+        'utf-8' codec can't encode character '\udce4' in position 242: surrogates not allowed
+        'NoneType' object has no attribute 'keys'
+        'utf-8' codec can't encode character '\udce4' in position 220: surrogates not allowed
+        'NoneType' object has no attribute 'keys'
+        'NoneType' object has no attribute 'keys'
+        'utf-8' codec can't encode character '\udcb2' in position 210: surrogates not allowed
+        'NoneType' object has no attribute 'keys'
+        'utf-8' codec can't encode character '\udcb2' in position 210: surrogates not allowed
+        'NoneType' object has no attribute 'keys'
+        string index out of range
+        string index out of range
+        string index out of range
+        string index out of range
+        string index out of range
+        string index out of range
+        string index out of range
+        table data has no column named 0
+        string index out of range
+        'NoneType' object has no attribute 'keys'
+        string index out of range
+        string index out of range
+        string index out of range
+        string index out of range
+        'NoneType' object has no attribute 'keys'
