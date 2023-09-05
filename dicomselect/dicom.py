@@ -1,8 +1,8 @@
 import re
-from typing import Callable, Tuple
+from typing import Callable
 
-from dicomselect.tags_generated import tags_generated, version
 from dicomselect.constants import DEFAULT_DICOM_TAGS
+from dicomselect.tags_generated import tags_generated, version
 
 
 class InvalidTagError(ValueError):
@@ -82,7 +82,7 @@ class DICOMTag:
         return self._datatype
 
     def convert(self, value: str):
-        return self._convert_func(value)
+        return self._convert_func(value) if value else ''
 
     def __repr__(self):
         return f'{self.key} {self.name} {self.column_type}'

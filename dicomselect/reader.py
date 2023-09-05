@@ -380,8 +380,7 @@ class DICOMImageReader:
         metadata = {}
         for tag in self._dcm_tags:
             # collect metadata with DICOM names, e.g. patientsage, as keys)
-            metadata[tag.name] = tag.convert(
-                ref.GetMetaData(tag.key.lower()).strip() if ref.HasMetaDataKey(tag.key) else '')
+            metadata[tag.name] = tag.convert(ref.GetMetaData(tag.key.lower()).strip() if ref.HasMetaDataKey(tag.key) else '')
         if self._allow_raw_tags:
             for key in ref.GetMetaDataKeys():
                 # collect all available metadata (with DICOM tags, e.g. 0010|1010, as keys)
