@@ -64,5 +64,6 @@ def test_input_temp():
     db_path = Path('tests/output/test_temp.db')
     db_path.parent.mkdir(exist_ok=True)
     db = Database(db_path)
+    db.verify_dcm_filenames = False
 
     db.create('tests/input/temp', max_workers=1)

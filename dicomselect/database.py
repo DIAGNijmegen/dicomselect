@@ -1,24 +1,24 @@
 import binascii
-import traceback
 import os
 import re
 import shutil
 import sqlite3
 import tempfile
+import traceback
 import warnings
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from os import PathLike
 from pathlib import Path
-from typing import Dict, Tuple, Callable, Union, Optional, List
+from typing import Dict, Callable, Union, Optional, List
 
 import pandas as pd
 from tqdm import tqdm
 
+from dicomselect.__version__ import __version__
 from dicomselect.convert import Convert, Plan
 from dicomselect.query import Query
 from dicomselect.queryfactory import QueryFactory
 from dicomselect.reader import DICOMImageReader
-from dicomselect.__version__ import __version__
 
 CustomHeaderFunction = Callable[[DICOMImageReader], Dict[str, Union[str, int, float]]]
 
@@ -37,7 +37,9 @@ class Database:
         self._conn: sqlite3.Connection = None
         self._query_factory: QueryFactory = None
         self._db_dir: Path = None
+
         self._prefer_mode = PreferMode.PreferZipFile
+        self._verify_dcm_filenames = True
 
         self._custom_header_func: CustomHeaderFunction = None
         self._custom_headers: Dict[str, type] = None
@@ -72,6 +74,18 @@ class Database:
     def prefer_mode(self, value: PreferMode):
         self._prefer_mode = value
         assert self._prefer_mode > 0, ValueError('Must have a filetype preference')
+
+    @property
+    def verify_dcm_filenames(self) -> bool:
+        return self._verify_dcm_filenames
+
+    @verify_dcm_filenames.setter
+    def verify_dcm_filenames(self, value: bool) -> bool:
+        """
+        Verify whether .dcm files in a directory are named logically (e.g. 01.dcm, 02.dcm, ..., 11.dcm with none missing)
+        Set to False when .dcm filenames have no clear meaning.
+        """
+        self._verify_dcm_filenames = value
 
     def __enter__(self) -> Query:
         return self.open()
@@ -213,10 +227,10 @@ class Database:
         n = len({key for key in files.keys() if files[key]})
         if n == 1 or self.prefer_mode & PreferMode.PreferZipFile:
             for zipfile in files['.zip']:
-                readers.append(DICOMImageReader(parent / zipfile, allow_raw_tags=False, *self._additional_dicom_tags))
+                readers.append(DICOMImageReader(parent / zipfile, verify_dicom_filenames=self.verify_dcm_filenames, *self._additional_dicom_tags))
 
         if files['.dcm'] and n == 1 or self.prefer_mode & PreferMode.PreferDcmFile:
-            readers.append(DICOMImageReader(parent, allow_raw_tags=False, *self._additional_dicom_tags))
+            readers.append(DICOMImageReader(parent, verify_dicom_filenames=self.verify_dcm_filenames, *self._additional_dicom_tags))
 
         return readers
 
@@ -327,13 +341,13 @@ class Database:
             metadata |= self._custom_header_func_runner(reader, metadata)
         except BaseException as e:
             self._errors.append(traceback.format_exception(e))
-            reader.metadata.copy()
         if metadata:
             return metadata
 
     def _thread_execute(self, db: Path, data_dir: Path, readers: List[DICOMImageReader]):
         with sqlite3.connect(db, timeout=10, check_same_thread=False) as conn:
             metadata = [self._extract_metadata(data_dir, reader) for reader in readers]
+            metadata = [data for data in metadata if data]
             df_rows = pd.DataFrame.from_dict(metadata, orient='columns')
             df_rows.to_sql(name='data', con=conn, if_exists='append', index=False)
 

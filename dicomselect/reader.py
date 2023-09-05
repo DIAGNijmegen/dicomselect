@@ -103,7 +103,7 @@ class DICOMImageReader:
     >>> metadata = reader.metadata
     """
 
-    def __init__(self, path: PathLike, verify_dicom_filenames: bool = True, allow_raw_tags: bool = True,
+    def __init__(self, path: PathLike, verify_dicom_filenames: bool = False, allow_raw_tags: bool = False,
                  *additional_tags: str):
         self._dcm_tags: List[DICOMTag] = DEFAULT_DICOM_TAGS
         for tag in additional_tags:
