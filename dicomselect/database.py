@@ -327,17 +327,19 @@ class Database:
             metadata |= self._custom_header_func_runner(reader, metadata)
         except BaseException as e:
             self._errors.append(traceback.format_exception(e))
+            reader.metadata.copy()
         if metadata:
             return metadata
 
     def _thread_execute(self, db: Path, data_dir: Path, readers: List[DICOMImageReader]):
         with sqlite3.connect(db, timeout=10, check_same_thread=False) as conn:
-            df_rows = pd.DataFrame.from_dict([self._extract_metadata(data_dir, reader) for reader in readers], orient='columns')
+            metadata = [self._extract_metadata(data_dir, reader) for reader in readers]
+            df_rows = pd.DataFrame.from_dict(metadata, orient='columns')
             df_rows.to_sql(name='data', con=conn, if_exists='append', index=False)
 
     def _append_error(self, name: str, exc: Exception, **kwargs):
         text = [f'Error during {name}:']
         for key, val in kwargs.items():
-            text.append(f'\t{key.capitalize()}:\n\t\t{str(val)}\n')
+            text.append(f'\t{key}:\n\t\t{str(val)}\n')
         text.append('\t' + '\t'.join(traceback.format_exception(exc)))
         self._errors.append('\n'.join(text + ['']))

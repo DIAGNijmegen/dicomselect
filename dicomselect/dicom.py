@@ -1,5 +1,5 @@
 import re
-from typing import Callable
+from typing import Callable, Tuple
 
 from dicomselect.tags_generated import tags_generated, version
 from dicomselect.constants import DEFAULT_DICOM_TAGS
@@ -58,7 +58,8 @@ class DICOMTag:
         self._name = from_generated_tags[0]
         vr = VR.get(from_generated_tags[1], "TEXT")
         if isinstance(vr, str):
-            vr = (vr, lambda v: v)
+            # "TEXT", "REAL" or "INTEGER", encode.decode deals with invalid characters
+            vr = (vr, lambda v: v.encode(errors='ignore').decode(errors='ignore'))
 
         self._datatype = vr[0]
         self._convert_func: Callable[[str], str] = vr[1]
