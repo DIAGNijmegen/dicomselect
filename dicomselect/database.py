@@ -191,11 +191,12 @@ class Database:
 
                 print(f"Database created at {self.path} with {len(self._errors)} errors.")
         finally:
-            log = self.path.with_suffix('.log')
+            self._errors = [str(e) for e in self._errors if e]
             if self._errors:
+                log = self.path.with_suffix('.log')
                 with open(self.path.with_suffix('.log'), 'w') as f:
                     f.writelines(self._errors)
-            print(f"Wrote {len(self._errors)} errors to log at {log.as_posix()}.")
+                print(f"Wrote {len(self._errors)} errors to log at {log.as_posix()}.")
 
     def _collect_data(self, parent: Path, *filenames: str) -> List[DICOMImageReader]:
         """
