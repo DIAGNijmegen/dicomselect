@@ -241,7 +241,8 @@ class Plan:
             with tqdm(total=len(self._converts), desc=f"Converting to {self.extension}") as pbar, ThreadPoolExecutor(max_workers=self.max_workers) as pool:
                 futures = [pool.submit(_execute, convert) for convert in self._converts]
                 for future in as_completed(futures):
-                    errors.append(future.exception())
+                    if exc := future.exception():
+                        errors.append(exc)
                     pbar.update()
 
             print(f"Conversion complete with {len(errors)} errors.")
