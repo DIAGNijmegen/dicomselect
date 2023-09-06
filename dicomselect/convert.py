@@ -10,7 +10,7 @@ from treelib import Tree
 
 from dicomselect.reader import DICOMImageReader
 
-LOG_FILENAME = 'dicomselect_convert.log'
+LOG_FILENAME = 'dicomselect.log'
 CustomPostprocessFunction = Callable[[DICOMImageReader], Union[sitk.Image, Dict[str, sitk.Image]]]
 
 
@@ -38,7 +38,7 @@ class Convert:
         value = re.sub(r'[\. ]+$', '', value)
         # if the result is empty, return [col]=blank instead
         if len(value) == 0:
-            return f'{col}=blank'
+            return text.replace(placeholder, f'empty_{col}')
         return text.replace(placeholder, value)
 
     def __repr__(self):
@@ -172,12 +172,12 @@ class Plan:
         for d, txt in [(sources, 'sources'), (targets, 'targets')]:
             for key, converts in d.items():
                 if len(converts) > 1:
-                    errors.append(f'Error: Duplicate {txt} found:\n\t' + '\n\t'.join([str(c) for c in converts]))
+                    errors.append(f'Error: Duplicate {txt} found: (source -> target)\n\t' + '\n\t'.join([str(c) for c in converts]))
         for convert in missing:
             errors.append(f'Error: Missing source file for {str(convert)}')
 
         if len(errors) > 0:
-            raise ValueError('\n'.join(errors))
+            raise AssertionError('\n'.join(errors))
 
         self._invalidated = False
 
@@ -192,7 +192,7 @@ class Plan:
             for parent in path.parents:
                 if parent not in tree:
                     tree.create_node(str(parent), parent, parent=prev_parent.identifier)
-            tree.create_node(path.with_suffix(self.extension), path, parent=path.parent)
+            tree.create_node(path.with_suffix(self.extension).name, path, parent=path.parent)
 
         return tree
 
@@ -243,12 +243,16 @@ class Plan:
                 for future in as_completed(futures):
                     errors.append(future.exception())
                     pbar.update()
+
+            print(f"Conversion complete with {len(errors)} errors.")
         finally:
-            errors = [e for e in errors if e]
-            error = f"Completed conversion with {len(errors)} errors.\n" + self._format_errors(errors)
-            print(error)
-            with open(self.target_dir / LOG_FILENAME, 'w') as f:
-                f.write(error)
+            errors = [str(e) for e in errors if e]
+            if errors:
+                log = self.target_dir / LOG_FILENAME
+                with open(log, 'w') as f:
+                    f.write(f'There are {len(errors)} errors.\n')
+                    f.writelines(errors)
+                print(f"Wrote {len(errors)} errors to log at {log.as_posix()}.")
 
     @staticmethod
     def _format_errors(errors):

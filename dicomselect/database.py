@@ -209,6 +209,7 @@ class Database:
             if self._errors:
                 log = self.path.with_suffix('.log')
                 with open(self.path.with_suffix('.log'), 'w') as f:
+                    f.write(f'There are {len(self._errors)} errors.\n')
                     f.writelines(self._errors)
                 print(f"Wrote {len(self._errors)} errors to log at {log.as_posix()}.")
 

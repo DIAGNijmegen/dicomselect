@@ -1,0 +1,27 @@
+dicomselect conversion plan
+
+source_dir          C:\Repos\dicomselect\tests\input\ProstateX
+target_dir          C:\Repos\dicomselect\tests\output\convert
+extension           .mha
+
+.
+├── ProstateX-0000
+│   ├── prostateX_ep2d_diff_tra_DYNDISTCALC_BVAL_120403.mha
+│   ├── prostateX_ep2d_diff_tra_DYNDIST_120403.mha
+│   ├── prostateX_ep2d_diff_tra_DYNDIST_ADC_120403.mha
+│   ├── prostateX_t2_tse_cor_115949.mha
+│   ├── prostateX_t2_tse_sag_115243.mha
+│   ├── prostateX_t2_tse_tra_115754.mha
+│   └── prostateX_tfl_3d PD ref_tra_1.5x1.5_t3_120615.mha
+└── ProstateX-0001
+    ├── prostateX_ep2d_diff_tra_DYNDIST_MIXCALC_BVAL_114750.mha
+    ├── prostateX_ep2d_diff_tra_DYNDIST_MIX_114750.mha
+    ├── prostateX_ep2d_diff_tra_DYNDIST_MIX_ADC_114750.mha
+    ├── prostateX_t2_loc sag_113105.mha
+    ├── prostateX_t2_localizer_112931.mha
+    ├── prostateX_t2_localizer_113011.mha
+    ├── prostateX_t2_tse_cor_113835.mha
+    ├── prostateX_t2_tse_sag_113449.mha
+    ├── prostateX_t2_tse_tra_114336.mha
+    ├── prostateX_t2_tse_tra_115225.mha
+    └── prostateX_tfl_3d PD ref_tra_1.5x1.5_t3_115435.mha
