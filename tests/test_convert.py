@@ -112,7 +112,8 @@ def test_convert_missing(execute):
         execute_func('convert_missing')
 
 
-@pytest.mark.skipif(len(os.listdir('tests/input/temp')) == 0, reason='gitignored tests/input/temp directory is empty')
+@pytest.mark.skipif(not os.path.exists('tests/input/temp') or len(os.listdir('tests/input/temp')) == 0,
+                    reason='gitignored tests/input/temp directory is empty')
 def test_convert_temp():
     try:
         db_path = Path('tests/output/test_temp.db')
