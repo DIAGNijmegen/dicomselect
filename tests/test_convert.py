@@ -1,18 +1,40 @@
 import filecmp
 import shutil
+import sqlite3
+import os
 from pathlib import Path
+from typing import Callable
 
 import pytest
-import SimpleITK as sitk
 
 from dicomselect import Database, DICOMImageReader
-from dicomselect.convert import LOG_FILENAME
+from dicomselect.convert import LOG_FILENAME, Plan
 
 
-@pytest.fixture(params=[1, 4])
-def query(request):
-    output = Path('tests/output')
+@pytest.fixture(scope='session')
+def db():
     output_expected = Path('tests/output_expected')
+    db_path = output_expected / 'test.db'
+    db_path.parent.mkdir(exist_ok=True)
+    db = Database(db_path)
+
+    def custom_header_func(reader: DICOMImageReader):
+        return {'custom_header': 'text', 'custom_header_int': 23}
+
+    os.remove(db_path)
+    db.create('tests/input/ProstateX', max_workers=1, custom_header_func=custom_header_func)
+
+    with sqlite3.connect(db_path) as conn:
+        count = conn.execute('SELECT COUNT(*) FROM DATA;').fetchone()[0]
+        assert count == 111, f'{db_path} does not contain 111 items!'
+
+    return db
+
+
+@pytest.fixture(scope='session')
+def execute(db: Database):
+    output = Path('tests/output')
+    output_expected = db.path.parent
     if output.exists():
         shutil.rmtree(output)
     output.mkdir()
@@ -23,17 +45,10 @@ def query(request):
         query_0000 = query.where('patient_id', '=', 'ProstateX-0000')
         query_0001 = query.where('patient_id', '=', 'ProstateX-0001')
 
-    return request.param, output, output_expected, db, query_0000, query_0001
-
-
-def test_plan(query):
-    max_workers, output, output_expected, db, query_0000, query_0001 = query
-
-    def setup_plan(template: str):
-        plan = db.plan('{patient_id}/prostateX_{series_description}_{instance_creation_time}', query_0000, query_0001)
-        plan.source_dir = Path('tests/input/ProstateX').absolute()
-        plan.target_dir = (output / 'convert').absolute()
-        return plan
+    plan = db.plan('{patient_id}/prostateX_{series_description}_{instance_creation_time}', query_0000, query_0001)
+    plan.max_workers = 1
+    plan.source_dir = Path('tests/input/ProstateX').absolute()
+    plan.target_dir = (output / 'convert').absolute()
 
     def execute(dirname: str, postprocessfunc=None):
         plan.target_dir = (output / dirname).absolute()
@@ -42,28 +57,56 @@ def test_plan(query):
             # f.write(plan_str)
             assert f.read() == plan_str
 
-        plan.execute(max_workers=max_workers, postprocess_func=postprocessfunc)
+        plan.execute(postprocess_func=postprocessfunc)
         assert filecmp.dircmp(output_expected / dirname, output / dirname, ignore=[LOG_FILENAME]).diff_files == []
         with open(output_expected / dirname / LOG_FILENAME) as a:
             with open(output / dirname / LOG_FILENAME) as b:
                 assert len(a.read()) == len(b.read())  # asserting on content may fail due to random ordering
 
-    def postprocessfunc_skip(reader: DICOMImageReader):
-        return False
+    return plan, execute
+
+
+def test_convert(execute: (Plan, Callable)):
+    plan, execute_func = execute
+    execute_func('convert')
+
+
+def test_convert_noop(execute):
+    plan, execute_func = execute
 
     def postprocessfunc_noop(reader: DICOMImageReader):
         return reader.image
 
+    execute_func('convert_noop', postprocessfunc_noop)
+
+def test_convert_skip(execute):
+    plan, execute_func = execute
+
+    def postprocessfunc_skip(reader: DICOMImageReader):
+        return False
+
+    execute_func('convert_skip', postprocessfunc_skip)
+
+
+def test_convert_split(execute):
+    plan, execute_func = execute
+
     def postprocessfunc_split(reader: DICOMImageReader):
         return {'_a': reader.image, '_b': reader.image, '_c': reader.image}
 
-    plan = setup_plan('{patient_id}/prostateX_{series_description}_{instance_creation_time}')
-    execute('convert')
-    execute('convert_noop', postprocessfunc_noop)
-    execute('convert_skip', postprocessfunc_skip)
-    execute('convert_split', postprocessfunc_split)
+    execute_func('convert_split', postprocessfunc_split)
+
+
+def test_convert_existing(execute):
+    plan, execute_func = execute
+
     with pytest.raises(AssertionError):
-        execute('convert_existing')
+        execute_func('convert_existing')
+
+
+def test_convert_missing(execute):
+    plan, execute_func = execute
     plan.source_dir =  Path('tests/input/ProstateX-missing').absolute()
+
     with pytest.raises(ValueError):
-        execute('convert_missing')
+        execute_func('convert_missing')
