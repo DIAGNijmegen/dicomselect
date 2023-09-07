@@ -244,6 +244,7 @@ class Plan:
                     if exc := future.exception():
                         errors.append(exc)
                     pbar.update()
+                    pbar.set_description(f'({len(errors)} errors)')
 
             print(f"Conversion complete with {len(errors)} errors.")
         finally:

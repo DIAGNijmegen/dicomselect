@@ -272,6 +272,7 @@ class Database:
                         except Exception as e:
                             self._append_error('file scan', e, filenames=futures[future])
                         pbar.update(chunk_size)
+                        pbar.set_description(f'({len(self._errors)} errors)')
 
             if len(subdirectories) > 1:  # subdirectory multithreading mode
                 with tqdm(total=len(subdirectories), desc='Scanning directories') as pbar, ThreadPoolExecutor(
@@ -284,6 +285,7 @@ class Database:
                         except Exception as e:
                             self._append_error('dir scan', e, subdir=futures[future])
                         pbar.update()
+                        pbar.set_description(f'({len(self._errors)} errors)')
                 break
 
             elif len(subdirectories) == 0:  # single file, simply collect singlethreaded
@@ -316,6 +318,7 @@ class Database:
         return ', '.join(sorted(dicom_columns + custom_columns))
 
     def _create_data_dir(self, data_dir: Path, readers: List[DICOMImageReader], temp_db: Path, max_workers: int):
+        existing_errors_len = len(self._errors)
         chunk_size = max_workers
         chunks = [readers[i:i + chunk_size] for i in range(0, len(readers), chunk_size)]
         with tqdm(total=len(readers)) as pbar, ThreadPoolExecutor(max_workers=max_workers) as pool:
@@ -326,6 +329,7 @@ class Database:
                 except Exception as e:
                     self._append_error('create', e, DICOMImageReaders=futures[future])
                 pbar.update(chunk_size)
+                pbar.set_description(f'({len(self._errors) - existing_errors_len} errors)')
 
     def _custom_header_func_runner(self, reader: DICOMImageReader, existing_metadata: dict):
         if self._custom_header_func:
