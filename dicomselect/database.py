@@ -184,14 +184,24 @@ class Database:
 
                 print(f'Scanning {data_dir}...')
                 readers = self._scan_data_dir(data_dir, max_workers)
-                if len(readers) == 0:
+                readers_len = len(readers)
+                if readers_len == 0:
                     raise sqlite3.DataError(f'No DICOM data found in {data_dir} ({len(self._errors)} errors occurred)')
 
                 cursor = sqlite3.connect(temp_db)
-                cursor.execute(f'CREATE TABLE data (id INTEGER PRIMARY KEY AUTOINCREMENT, path TEXT, {self._create_columns(readers[0])});')
+                for i, reader in enumerate(readers, start=1):
+                    try:
+                        cursor.execute(f'CREATE TABLE data (id INTEGER PRIMARY KEY AUTOINCREMENT, path TEXT, {self._create_columns(reader)});')
+                    except Exception as e:
+                        if i < readers_len:
+                            print(f'Error: {str(e)}. Retrying... ({i}/{readers_len})')
+                        else:
+                            raise e
+                    else:
+                        break
                 cursor.close()
 
-                print(f"Creating database of {len(readers)} DICOMs from {data_dir}.")
+                print(f"Creating database of {readers_len} DICOMs from {data_dir}.")
                 self._create_data_dir(data_dir, readers, temp_db, max_workers)
 
                 cursor = sqlite3.connect(temp_db, timeout=10)

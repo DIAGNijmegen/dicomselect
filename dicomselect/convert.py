@@ -132,7 +132,7 @@ class Plan:
         value = Path(value).absolute()
         assert not value.exists() or value.is_dir(), NotADirectoryError(f'{value} is not a directory.')
         if value.exists():
-            files = list(value.iterdir())
+            files = [file.name for file in value.iterdir()]
             assert len(files) == 0 or files == [LOG_FILENAME], ValueError(f'{value} is not empty.')
         self._invalidate('target_dir', value)
         self._target_dir = value
@@ -251,8 +251,8 @@ class Plan:
             if errors:
                 log = self.target_dir / LOG_FILENAME
                 with open(log, 'w') as f:
-                    f.write(f'There are {len(errors)} errors.\n')
-                    f.writelines(errors)
+                    f.write(f'There are {len(errors)} errors.\n\t')
+                    f.write('\n\t'.join(errors))
                 print(f"Wrote {len(errors)} errors to log at {log.as_posix()}.")
 
     @staticmethod
