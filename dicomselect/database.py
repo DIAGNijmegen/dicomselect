@@ -220,7 +220,7 @@ class Database:
                 log = self.path.with_suffix('.log')
                 with open(self.path.with_suffix('.log'), 'w') as f:
                     f.write(f'There are {len(self._errors)} errors.\n')
-                    f.writelines(self._errors)
+                    f.write([err for err in self._errors])
                 print(f"Wrote {len(self._errors)} errors to log at {log.as_posix()}.")
 
     def _collect_data(self, parent: Path, *filenames: str) -> List[DICOMImageReader]:
