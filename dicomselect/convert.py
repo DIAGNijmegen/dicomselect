@@ -2,15 +2,15 @@ import os
 import re
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
-from typing import Callable, Dict, List, Optional, Union
+from typing import Callable, Dict, List, Optional, Union, TextIO
 
 import SimpleITK as sitk
 from tqdm import tqdm
 from treelib import Tree
 
 from dicomselect.reader import DICOMImageReader
+from dicomselect.logging import Logger, LOG_FILENAME
 
-LOG_FILENAME = 'dicomselect.log'
 CustomPostprocessFunction = Callable[[DICOMImageReader], Union[sitk.Image, Dict[str, sitk.Image]]]
 
 
@@ -21,7 +21,7 @@ class Convert:
 
         self.uid = uid
         self.source = Path(source)
-        for col, value in zip(columns, values):
+        for col, value in set(zip(columns, values)):
             target = self._column_replace_sanitize(target, col, value)
         self.target = Path(target)
 
@@ -41,7 +41,7 @@ class Convert:
             return text.replace(placeholder, f'empty_{col}')
         return text.replace(placeholder, value)
 
-    def __repr__(self):
+    def __str__(self):
         return f'{self.source} -> {self.target}'
 
     def convert(self, extension: str, source_dir: Path, target_dir: Path,
@@ -49,25 +49,26 @@ class Convert:
         reader = DICOMImageReader(source_dir / self.source)
 
         if postprocess_func:
-            # apply postprocess function
-            return_value = postprocess_func(reader)
-            msg = f'PostProcessFunction did not return an Image or a Dict[str, Image] ({str(self)})'
+            try:
+                return_value = postprocess_func(reader)
+                msg = f'PostProcessFunction did not return an Image or a Dict[str, Image] ({str(self)})'
 
-            if return_value is None or not return_value:
-                return
-            elif isinstance(return_value, sitk.Image):
-                convert_dict: Dict[str, sitk.Image] = {'': return_value}
-            elif isinstance(return_value, dict):
-                for key, image in return_value.items():
-                    assert isinstance(key, str), ValueError(msg)
-                    assert isinstance(image, sitk.Image), ValueError(msg)
-                convert_dict: Dict[str, sitk.Image] = return_value
-            else:
-                raise ValueError(msg)
+                if return_value is None or not return_value:
+                    return
+                elif isinstance(return_value, sitk.Image):
+                    convert_dict: Dict[str, sitk.Image] = {'': return_value}
+                elif isinstance(return_value, dict):
+                    for key, image in return_value.items():
+                        assert isinstance(key, str), ValueError(msg)
+                        assert isinstance(image, sitk.Image), ValueError(msg)
+                    convert_dict: Dict[str, sitk.Image] = return_value
+                else:
+                    raise ValueError(msg)
+            except Exception as e:
+                raise e
         else:
             convert_dict: Dict[str, sitk.Image] = {'': reader.image}
 
-        # write images to disk
         for suffix, image in convert_dict.items():
             name = str(self.target) + suffix + extension
             target = target_dir / name
@@ -77,8 +78,9 @@ class Convert:
             os.replace(target_tmp, target)
 
 
-class Plan:
+class Plan(Logger):
     def __init__(self, default_source_dir: Path, converts: List[Convert]):
+        super().__init__()
         self._converts = converts
 
         self._max_workers = 4
@@ -157,6 +159,7 @@ class Plan:
 
         self.source_dir = self._source_dir  # performs a validation of source dir
         self.target_dir = self._target_dir  # performs a validation of target dir
+        self.init_logger(self.target_dir / LOG_FILENAME)
 
         sources: Dict[str, List[Convert]] = dict()
         targets: Dict[str, List[Convert]] = dict()
@@ -168,16 +171,15 @@ class Plan:
             if not (self.source_dir / convert.source).exists():
                 missing.append(convert)
 
-        errors = []
         for d, txt in [(sources, 'sources'), (targets, 'targets')]:
             for key, converts in d.items():
                 if len(converts) > 1:
-                    errors.append(f'Error: Duplicate {txt} found: (source -> target)\n\t' + '\n\t'.join([str(c) for c in converts]))
+                    self.log(f'Duplicate {txt} found: (source -> target)\n' + '\n'.join([' ' * 33 + str(c) for c in converts]))
         for convert in missing:
-            errors.append(f'Error: Missing source file for {str(convert)}')
+            self.log(f'Missing source file for {str(convert)}')
 
-        if len(errors) > 0:
-            raise AssertionError('\n'.join(errors))
+        if self.errors > 0:
+            raise RuntimeError(f'{self.errors} errors during data validation: See {self.path_log} for details')
 
         self._invalidated = False
 
@@ -192,7 +194,7 @@ class Plan:
             for parent in path.parents:
                 if parent not in tree:
                     tree.create_node(str(parent), parent, parent=prev_parent.identifier)
-            tree.create_node(path.with_suffix(self.extension).name, path, parent=path.parent)
+            tree.create_node(path.name + self.extension, path, parent=path.parent)
 
         return tree
 
@@ -226,7 +228,7 @@ class Plan:
             plans due to the anonymous nature of this function.
         """
         self._validate()
-        errors = []
+        self.init_logger(self.target_dir / LOG_FILENAME)
 
         try:
             convert_args = (self.extension, self.source_dir, self.target_dir, postprocess_func)
@@ -239,26 +241,17 @@ class Plan:
 
             print(f"Converting {len(self._converts)} DICOM series from {self.source_dir} to {self.target_dir}")
             with tqdm(total=len(self._converts), desc=f"Converting to {self.extension}") as pbar, ThreadPoolExecutor(max_workers=self.max_workers) as pool:
-                futures = [pool.submit(_execute, convert) for convert in self._converts]
+                futures = {pool.submit(_execute, convert): convert for convert in self._converts}
                 for future in as_completed(futures):
                     if exc := future.exception():
-                        errors.append(exc)
+                        self.log(exc, Convert=futures[future])
                     pbar.update()
-                    pbar.set_description(f'({len(errors)} errors)')
+                    pbar.set_description(f'({self.errors} errors)')
 
-            print(f"Conversion complete with {len(errors)} errors.")
+            print(f"Conversion complete with {self.errors} errors.")
         finally:
-            errors = [str(e) for e in errors if e]
-            if errors:
-                log = self.target_dir / LOG_FILENAME
-                with open(log, 'w') as f:
-                    f.write(f'There are {len(errors)} errors.\n\t')
-                    f.write('\n\t'.join(errors))
-                print(f"Wrote {len(errors)} errors to log at {log.as_posix()}.")
-
-    @staticmethod
-    def _format_errors(errors):
-        return "\t" + "\n\t".join([str(e) for e in errors if e])
+            if self.errors > 0:
+                print(f'{self.errors} errors during conversion: See {self.path_log} for details')
 
     def __str__(self) -> str:
         return self.to_string()

@@ -148,9 +148,10 @@ export/
 
 # pycharms
 .idea/workspace.xml
+.DS_Store
 
 # dicomselect
 *.db-journal
 tests/input/temp
 tests/output/
-.DS_Store
+tests/test_temp.py

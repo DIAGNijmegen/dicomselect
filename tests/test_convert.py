@@ -58,9 +58,9 @@ def execute(db: Database):
 
         plan.execute(postprocess_func=postprocessfunc)
         assert filecmp.dircmp(output_expected / dirname, output / dirname, ignore=[LOG_FILENAME]).diff_files == []
-        # with open(output_expected / dirname / LOG_FILENAME) as a:
-        #     with open(output / dirname / LOG_FILENAME) as b:
-        #         assert len(a.read()) == len(b.read())  # asserting on content may fail due to random ordering
+        with open(plan.path_log, encoding='utf-8', mode='r') as a:
+            with open(output_expected / dirname / LOG_FILENAME, encoding='utf-8', mode='r') as b:
+                assert a.read() == b.read()  # asserting on content may fail due to random ordering
 
     return plan, execute
 
@@ -108,7 +108,7 @@ def test_convert_missing(execute):
     plan, execute_func = execute
     plan.source_dir =  Path('tests/input/ProstateX-missing').absolute()
 
-    with pytest.raises(AssertionError):
+    with pytest.raises(RuntimeError):
         execute_func('convert_missing')
 
 
@@ -128,6 +128,9 @@ def test_convert_temp():
         with db as query:
             query_0000 = query.where('patient_id', '=', '10016')
             query_0001 = query.where('patient_id', '=', '10051')
+
+            if query_0000.count == 0 and query_0001.count == 0:
+                pytest.skip('query contains no items')
 
         plan = db.plan('{patient_id}/temp_{series_description}_{sequence_name}', query_0000, query_0001)
         plan.max_workers = 1

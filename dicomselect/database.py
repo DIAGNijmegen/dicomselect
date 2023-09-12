@@ -19,6 +19,7 @@ from dicomselect.convert import Convert, Plan
 from dicomselect.query import Query
 from dicomselect.queryfactory import QueryFactory
 from dicomselect.reader import DICOMImageReader
+from dicomselect.logging import Logger
 
 CustomHeaderFunction = Callable[[DICOMImageReader], Dict[str, Union[str, int, float]]]
 
@@ -28,12 +29,13 @@ class PreferMode:
     PreferDcmFile = 2
 
 
-class Database:
+class Database(Logger):
     def __init__(self, db_path: PathLike):
+        super().__init__()
+
         self._db_path = Path(db_path).absolute()
         if self._db_path.is_dir() or self._db_path.suffix != '.db':
             raise IsADirectoryError('Provide a file path with as extension, .db')
-        self._errors = []
         self._conn: sqlite3.Connection = None
         self._query_factory: QueryFactory = None
         self._db_dir: Path = None
@@ -151,6 +153,9 @@ class Database:
                 f'SELECT dicomselect_uid, path, {", ".join(requested_cols)} FROM data JOIN convert_ids ON data.id = convert_ids.id').fetchall()
             converts = [Convert(fetched[0], fetched[1], filepath_template, requested_cols, fetched[2:]) for fetched in converts_fetched]
 
+        if len(converts) == 0:
+            raise ValueError('query contains no items!')
+
         return Plan(self.data_dir, converts)
 
     def create(self, data_dir: PathLike, max_workers: int = 4, custom_header_func: Optional[CustomHeaderFunction] = None, *additional_dicom_tags: str):
@@ -173,7 +178,7 @@ class Database:
         """
         data_dir = Path(data_dir).absolute()
 
-        self._errors = []
+        self.init_logger(self.path.with_suffix('.log'))
 
         self._custom_header_func = custom_header_func
         self._additional_dicom_tags = additional_dicom_tags
@@ -186,7 +191,7 @@ class Database:
                 readers = self._scan_data_dir(data_dir, max_workers)
                 readers_len = len(readers)
                 if readers_len == 0:
-                    raise sqlite3.DataError(f'No DICOM data found in {data_dir} ({len(self._errors)} errors occurred)')
+                    raise sqlite3.DataError(f'No DICOM data found in {data_dir} ({self.errors} errors occurred)')
 
                 cursor = sqlite3.connect(temp_db)
                 for i, reader in enumerate(readers, start=1):
@@ -213,15 +218,10 @@ class Database:
                     os.remove(self.path)
                 shutil.copy(temp_db, self.path)
 
-                print(f"Database created at {self.path} with {len(self._errors)} errors.")
+                print(f"Database created at {self.path} with {self.errors} errors.")
         finally:
-            self._errors = [str(e) for e in self._errors if e]
-            if self._errors:
-                log = self.path.with_suffix('.log')
-                with open(self.path.with_suffix('.log'), 'w') as f:
-                    f.write(f'There are {len(self._errors)} errors.\n')
-                    f.write([err for err in self._errors])
-                print(f"Wrote {len(self._errors)} errors to log at {log.as_posix()}.")
+            if self.errors > 0:
+                print(f'{self.errors} errors during database create: See {self.path_log} for details')
 
     def _collect_data(self, parent: Path, *filenames: str) -> List[DICOMImageReader]:
         """
@@ -247,7 +247,7 @@ class Database:
 
     def _collect_data_walk(self, subdirectory: Path):
         readers = []
-        for directory, _, filenames in os.walk(subdirectory, onerror=lambda err: self._errors.append(traceback.format_exception(err))):
+        for directory, _, filenames in os.walk(subdirectory, onerror=lambda err: self.log(traceback.format_exception(err))):
             readers.extend(self._collect_data(Path(directory), *filenames))
         return readers
 
@@ -270,9 +270,9 @@ class Database:
                         try:
                             readers.extend(future.result())
                         except Exception as e:
-                            self._append_error('file scan', e, filenames=futures[future])
+                            self.log(e, name='file scan', filenames=futures[future])
                         pbar.update(chunk_size)
-                        pbar.set_description(f'({len(self._errors)} errors)')
+                        pbar.set_description(f'({self._errors} errors)')
 
             if len(subdirectories) > 1:  # subdirectory multithreading mode
                 with tqdm(total=len(subdirectories), desc='Scanning directories') as pbar, ThreadPoolExecutor(
@@ -283,9 +283,9 @@ class Database:
                         try:
                             readers.extend(future.result())
                         except Exception as e:
-                            self._append_error('dir scan', e, subdir=futures[future])
+                            self.log(e, name='dir scan', subdir=futures[future])
                         pbar.update()
-                        pbar.set_description(f'({len(self._errors)} errors)')
+                        pbar.set_description(f'({self._errors} errors)')
                 break
 
             elif len(subdirectories) == 0:  # single file, simply collect singlethreaded
@@ -318,7 +318,7 @@ class Database:
         return ', '.join(sorted(dicom_columns + custom_columns))
 
     def _create_data_dir(self, data_dir: Path, readers: List[DICOMImageReader], temp_db: Path, max_workers: int):
-        existing_errors_len = len(self._errors)
+        existing_errors_len = self.errors
         chunk_size = max_workers
         chunks = [readers[i:i + chunk_size] for i in range(0, len(readers), chunk_size)]
         with tqdm(total=len(readers)) as pbar, ThreadPoolExecutor(max_workers=max_workers) as pool:
@@ -327,9 +327,9 @@ class Database:
                 try:
                     future.result()
                 except Exception as e:
-                    self._append_error('create', e, DICOMImageReaders=futures[future])
+                    self.log(e, name='create', DICOMImageReaders=futures[future])
                 pbar.update(chunk_size)
-                pbar.set_description(f'({len(self._errors) - existing_errors_len} errors)')
+                pbar.set_description(f'({self.errors - existing_errors_len} errors)')
 
     def _custom_header_func_runner(self, reader: DICOMImageReader, existing_metadata: dict):
         if self._custom_header_func:
@@ -355,7 +355,7 @@ class Database:
             metadata["path"] = str(reader.path.relative_to(data_dir))
             metadata |= self._custom_header_func_runner(reader, metadata)
         except BaseException as e:
-            self._errors.append(traceback.format_exception(e))
+            self.log(e)
         if metadata:
             return metadata
 
@@ -365,10 +365,3 @@ class Database:
             metadata = [data for data in metadata if data]
             df_rows = pd.DataFrame.from_dict(metadata, orient='columns')
             df_rows.to_sql(name='data', con=conn, if_exists='append', index=False)
-
-    def _append_error(self, name: str, exc: Exception, **kwargs):
-        text = [f'Error during {name}:']
-        for key, val in kwargs.items():
-            text.append(f'\t{key}:\n\t\t{str(val)}\n')
-        text.append('\t' + '\t'.join(traceback.format_exception(exc)))
-        self._errors.append('\n'.join(text + ['']))
