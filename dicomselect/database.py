@@ -5,7 +5,6 @@ import shutil
 import sqlite3
 import tempfile
 import traceback
-import warnings
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from os import PathLike
 from pathlib import Path
@@ -98,16 +97,19 @@ class Database(Logger):
     def open(self) -> Query:
         with open(self.path, "rb") as f:
             file_header = binascii.hexlify(f.read(16)).decode("utf-8")
+
         # official sqlite3 file header
         if not file_header.startswith("53514c69746520666f726d6174203300"):
-            sqlite3.DatabaseError(f'{self.path} does not appear to be a valid database')
+            raise sqlite3.DatabaseError(f'{self.path} does not appear to be a valid database')
 
         db_version = __version__.split('.')
         this_db_version = self.version.split('.')
         if db_version[0] != this_db_version[0]:
             raise RuntimeError(f'this database ({this_db_version}) is outdated by a major revision {db_version}')
         if db_version[1] > this_db_version[1]:
-            warnings.warn(f'this database ({this_db_version}) is outdated by a minor revision {db_version}')
+            warn = f'this database ({this_db_version}) is outdated by a minor revision {db_version}'
+            print(warn)
+            self.log(warn, level=Logger.WARNING)
 
         self._conn = sqlite3.connect(self.path)
         self._query_factory = QueryFactory(self._conn)

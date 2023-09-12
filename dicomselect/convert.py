@@ -2,7 +2,7 @@ import os
 import re
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
-from typing import Callable, Dict, List, Optional, Union, TextIO
+from typing import Callable, Dict, List, Optional, Union
 
 import SimpleITK as sitk
 from tqdm import tqdm

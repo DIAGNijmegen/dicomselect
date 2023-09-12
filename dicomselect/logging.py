@@ -6,6 +6,15 @@ LOG_FILENAME = 'dicomselect.log'
 
 
 class Logger:
+    CRITICAL = 50
+    FATAL = CRITICAL
+    ERROR = 40
+    WARNING = 30
+    WARN = WARNING
+    INFO = 20
+    DEBUG = 10
+    NOTSET = 0
+
     def __init__(self):
         self._log: logging.Logger = None
         self._log_path: Path = None

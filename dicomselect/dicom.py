@@ -9,41 +9,6 @@ class InvalidTagError(ValueError):
     pass
 
 
-def convert_AS(value: str):
-    t = value[3]
-    value = int(value[:3])
-    if t == 'D':
-        value /= 365
-    elif t == 'M':
-        value /= 12
-    elif t == 'W':
-        value /= 52
-    return value
-
-
-def convert_DT(value: str):
-    value = value.replace(' ', '')
-    r = re.search(r'^(\d{14}).?(\d+)?', value)
-    return r.group()
-
-
-# https://dicom.nema.org/medical/dicom/current/output/chtml/part05/sect_6.2.html
-VR = {
-    "AS": ("REAL", convert_AS),
-    "DA": "INTEGER",
-    "DT": ("REAL", convert_DT),
-    "DS": "REAL",
-    "FL": "REAL",
-    "FD": "REAL",
-    "IS": "INTEGER",
-    "SL": "INTEGER",
-    "SS": "INTEGER",
-    "TM": "REAL",
-    "UL": "INTEGER",
-    "US": "INTEGER"
-}
-
-
 class DICOMTag:
     def __init__(self, tag: str):
         r = re.search(r'(.{4})[,| ]+(.{4})', tag.upper())
@@ -86,6 +51,41 @@ class DICOMTag:
 
     def __repr__(self):
         return f'{self.key} {self.name} {self.column_type}'
+
+
+def convert_AS(value: str):
+    t = value[3]
+    value = int(value[:3])
+    if t == 'D':
+        value /= 365
+    elif t == 'M':
+        value /= 12
+    elif t == 'W':
+        value /= 52
+    return value
+
+
+def convert_DT(value: str):
+    value = value.replace(' ', '')
+    r = re.search(r'^(\d{14}).?(\d+)?', value)
+    return r.group()
+
+
+# https://dicom.nema.org/medical/dicom/current/output/chtml/part05/sect_6.2.html
+VR = {
+    "AS": ("REAL", convert_AS),
+    "DA": "INTEGER",
+    "DT": ("REAL", convert_DT),
+    "DS": "REAL",
+    "FL": "REAL",
+    "FD": "REAL",
+    "IS": "INTEGER",
+    "SL": "INTEGER",
+    "SS": "INTEGER",
+    "TM": "REAL",
+    "UL": "INTEGER",
+    "US": "INTEGER"
+}
 
 
 DEFAULT_DICOM_TAGS = [DICOMTag(tag) for tag in DEFAULT_DICOM_TAGS]
