@@ -1,8 +1,16 @@
 from time import time
+import os
 
 import pytest
 
 from dicomselect.database import Database
+
+
+@pytest.mark.skipif(not os.path.exists('tests/input/temp/temp.db'), reason='gitignored tests/input/temp directory is empty')
+def test_temp():
+    db = Database('tests/input/temp/temp.db')
+    with db as query:
+        str(query)
 
 
 def test_select_simple():
