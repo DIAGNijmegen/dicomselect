@@ -151,7 +151,7 @@ class Plan(Logger):
 
         sources: Dict[str, List[Convert]] = dict()
         targets: Dict[str, List[Convert]] = dict()
-        for convert in tqdm(self._converts, desc=f"Preparing conversion plan"):
+        for convert in tqdm(self._converts, desc="Validating conversion plan"):
             source, target = convert.source.as_posix(), convert.target.as_posix()
             sources[source] = sources.get(source, []) + [convert]
             targets[target] = targets.get(target, []) + [convert]

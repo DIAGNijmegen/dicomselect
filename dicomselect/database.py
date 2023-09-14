@@ -57,7 +57,7 @@ class Database(Logger):
             try:
                 with self:
                     self._db_dir = Path(self._conn.execute('SELECT datadir FROM meta').fetchone()[0])
-            except:
+            except Exception:
                 raise sqlite3.DataError(f'No source directory found! Did you create a database at {self.path}?')
         return self._db_dir
 
@@ -316,7 +316,7 @@ class Database(Logger):
                     break
 
         if dicom_metadata is None or len(dicom_columns) == 0:
-            raise sqlite3.DataError(f'No DICOM data found')
+            raise sqlite3.DataError('No DICOM data found')
         return ', '.join(sorted(dicom_columns + custom_columns))
 
     def _create_data_dir(self, data_dir: Path, readers: List[DICOMImageReader], temp_db: Path, max_workers: int):

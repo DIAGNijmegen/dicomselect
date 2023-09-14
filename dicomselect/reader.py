@@ -75,21 +75,22 @@ def get_orientation_matrix(ds: pydicom.FileDataset) -> np.ndarray:
     x, y = np.array(list(map(float, ds.ImageOrientationPatient))).reshape(2, 3)
     return np.stack([x, y, np.cross(x, y)])
 
+
 def filter_localizer_slices(dicom_slice_paths: List[str]) -> List[str]:
-        """
-        Filter out localizer slices (slices with ImageType == LOCALIZER).
-        WARNING: this is slow and a heuristic that may not work for all datasets.
-        """
-        filtered_dicom_slice_paths = []
-        for path in dicom_slice_paths:
-            reader = sitk.ImageFileReader()
-            reader.SetFileName(str(path))
-            reader.LoadPrivateTagsOn()
-            reader.ReadImageInformation()
-            image_type = reader.GetMetaData("0008|0008")
-            if "LOCALIZER" not in image_type.upper():
-                filtered_dicom_slice_paths.append(path)
-        return filtered_dicom_slice_paths
+    """
+    Filter out localizer slices (slices with ImageType == LOCALIZER).
+    WARNING: this is slow and a heuristic that may not work for all datasets.
+    """
+    filtered_dicom_slice_paths = []
+    for path in dicom_slice_paths:
+        reader = sitk.ImageFileReader()
+        reader.SetFileName(str(path))
+        reader.LoadPrivateTagsOn()
+        reader.ReadImageInformation()
+        image_type = reader.GetMetaData("0008|0008")
+        if "LOCALIZER" not in image_type.upper():
+            filtered_dicom_slice_paths.append(path)
+    return filtered_dicom_slice_paths
 
 
 class DICOMImageReader:
@@ -353,7 +354,7 @@ class DICOMImageReader:
             raise IndexError(f"Index {index} out of range")
         if index in self._metadata:
             return self._metadata[index]
-        
+
         # Read metadata from DICOM file
         metadata = self._read_metadata(index)
 
