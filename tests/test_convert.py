@@ -132,9 +132,13 @@ def test_convert_temp():
             if query_0000.count == 0 and query_0001.count == 0:
                 pytest.skip('query contains no items')
 
+        target_dir = Path('tests/output/convert_temp')
+        if target_dir.exists():
+            shutil.rmtree(target_dir)
+
         plan = db.plan('{patient_id}/temp_{series_description}_{sequence_name}', query_0000, query_0001)
         plan.max_workers = 1
-        plan.target_dir = Path('tests/output/convert_temp')
+        plan.target_dir = target_dir
 
         plan.to_string()
         plan.execute()

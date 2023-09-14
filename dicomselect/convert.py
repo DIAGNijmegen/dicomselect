@@ -83,7 +83,6 @@ class Plan(Logger):
         super().__init__()
         self._converts = converts
 
-        self._max_workers = 4
         self._source_dir = default_source_dir
         self._extension = '.mha'
         self._target_dir: Path = None
@@ -94,18 +93,6 @@ class Plan(Logger):
     def _invalidate(self, attr: str, value):
         if getattr(self, attr) != value:
             self._invalidated = True
-
-    @property
-    def max_workers(self) -> int:
-        return self._max_workers
-
-    @max_workers.setter
-    def max_workers(self, value: int):
-        """
-        Max workers for parallel processes.
-        """
-        assert value >= 1, ValueError('max_workers must be greater than 0.')
-        self._max_workers = value
 
     @property
     def source_dir(self) -> Path:
@@ -159,24 +146,22 @@ class Plan(Logger):
 
         self.source_dir = self._source_dir  # performs a validation of source dir
         self.target_dir = self._target_dir  # performs a validation of target dir
+
         self.init_logger(self.target_dir / LOG_FILENAME)
 
         sources: Dict[str, List[Convert]] = dict()
         targets: Dict[str, List[Convert]] = dict()
-        missing: List[Convert] = []
         for convert in tqdm(self._converts, desc=f"Preparing conversion plan"):
             source, target = convert.source.as_posix(), convert.target.as_posix()
             sources[source] = sources.get(source, []) + [convert]
             targets[target] = targets.get(target, []) + [convert]
             if not (self.source_dir / convert.source).exists():
-                missing.append(convert)
+                self.log(f'Missing source file for {str(convert)}')
 
-        for d, txt in [(sources, 'sources'), (targets, 'targets')]:
-            for key, converts in d.items():
+        for sourgets, txt in [(sources, 'sources'), (targets, 'targets')]:
+            for key, converts in sourgets.items():
                 if len(converts) > 1:
                     self.log(f'Duplicate {txt} found: (source -> target)\n' + '\n'.join([' ' * 33 + str(c) for c in converts]))
-        for convert in missing:
-            self.log(f'Missing source file for {str(convert)}')
 
         if self.errors > 0:
             raise RuntimeError(f'{self.errors} errors during data validation: See {self.path_log} for details')
@@ -214,12 +199,14 @@ class Plan(Logger):
             text += '\n' + f'{param:<20}{getattr(self, param)}'
         return text + '\n\n' + tree.show(stdout=False)
 
-    def execute(self, postprocess_func: Optional[CustomPostprocessFunction] = None):
+    def execute(self, max_workers: int = 4, postprocess_func: Optional[CustomPostprocessFunction] = None):
         """
         Execute the conversion plan.
 
         Parameters
         ----------
+        max_workers
+            Max number of workers for parallel execution of this conversion.
         postprocess_func:
             Postprocess function, providing a DICOMImageReader. If it returns False, the conversion is skipped. If it
             returns a SimpleITK.Image, the conversion is executed using the returned image. If it returns a dict of
@@ -230,6 +217,8 @@ class Plan(Logger):
         self._validate()
         self.init_logger(self.target_dir / LOG_FILENAME)
 
+        converts_len = len(self._converts)
+
         try:
             convert_args = (self.extension, self.source_dir, self.target_dir, postprocess_func)
 
@@ -239,14 +228,16 @@ class Plan(Logger):
             def _execute(convert: Convert) -> Optional[str]:
                 return convert.convert(*convert_args)
 
-            print(f"Converting {len(self._converts)} DICOM series from {self.source_dir} to {self.target_dir}")
-            with tqdm(total=len(self._converts), desc=f"Converting to {self.extension}") as pbar, ThreadPoolExecutor(max_workers=self.max_workers) as pool:
-                futures = {pool.submit(_execute, convert): convert for convert in self._converts}
-                for future in as_completed(futures):
-                    if exc := future.exception():
-                        self.log(exc, Convert=futures[future])
-                    pbar.update()
-                    pbar.set_description(f'({self.errors} errors)')
+            print(f"Converting {converts_len} DICOM series from {self.source_dir} to {self.target_dir}")
+            with tqdm(total=converts_len, desc=f"Converting to {self.extension}") as pbar, ThreadPoolExecutor(max_workers=max_workers) as pool:
+                chunk_size = 5000
+                for i in range(0, converts_len, chunk_size):
+                    futures = {pool.submit(_execute, convert): convert for convert in self._converts[i:i+chunk_size]}
+                    for future in as_completed(futures):
+                        if exc := future.exception():
+                            self.log(exc, Convert=futures[future])
+                        pbar.update()
+                        pbar.set_description(f'({self.errors} errors)')
 
             print(f"Conversion complete with {self.errors} errors.")
         finally:

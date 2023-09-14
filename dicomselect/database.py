@@ -38,6 +38,7 @@ class Database(Logger):
         self._conn: sqlite3.Connection = None
         self._query_factory: QueryFactory = None
         self._db_dir: Path = None
+        self._is_warned_outdated_db = False
 
         self._prefer_mode = PreferMode.PreferZipFile
         self._verify_dcm_filenames = True
@@ -106,8 +107,9 @@ class Database(Logger):
         this_db_version = self.version.split('.')
         if db_version[0] != this_db_version[0]:
             raise RuntimeError(f'Error: this database ({this_db_version}) is outdated by a major revision {db_version}')
-        if db_version[1] > this_db_version[1]:
+        if db_version[1] > this_db_version[1] and not self._is_warned_outdated_db:
             print(f'Warning: this database ({this_db_version}) is outdated by a minor revision {db_version}')
+            self._is_warned_outdated_db = True
 
         self._conn = sqlite3.connect(self.path)
         self._query_factory = QueryFactory(self._conn)
