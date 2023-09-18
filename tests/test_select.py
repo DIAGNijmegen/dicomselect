@@ -6,13 +6,6 @@ import pytest
 from dicomselect.database import Database
 
 
-@pytest.mark.skipif(not os.path.exists('tests/input/temp/temp.db'), reason='gitignored tests/input/temp directory is empty')
-def test_temp():
-    db = Database('tests/input/temp/temp.db')
-    with db as query:
-        str(query)
-
-
 def test_select_simple():
     db = Database('tests/output_expected/test.db')
     vals = ['75', '80', '97', '100']
@@ -103,3 +96,10 @@ def test_select_info(capfd):
         assert 'modality\n' not in exclude_none_distinct
 
         assert paths_info.count == 7
+
+
+@pytest.mark.skipif(not os.path.exists('tests/input/temp/temp.db'), reason='gitignored tests/input/temp directory is empty')
+def test_temp():
+    db = Database('tests/input/temp/temp.db')
+    with db as query:
+        str(query)
