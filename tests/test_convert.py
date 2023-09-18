@@ -12,8 +12,8 @@ from dicomselect import Database, DICOMImageReader
 from dicomselect.convert import LOG_FILENAME, Plan
 
 
-@pytest.fixture(scope='session')
-def db():
+@pytest.fixture(scope='session', autouse=True)
+def output_expected_test_db():
     output_expected = Path('tests/output_expected')
     db_path = output_expected / 'test.db'
     db_path.parent.mkdir(exist_ok=True)
@@ -22,7 +22,6 @@ def db():
     def custom_header_func(reader: DICOMImageReader):
         return {'custom_header': 'text', 'custom_header_int': 23}
 
-    os.remove(db_path)
     db.create('tests/input/ProstateX', max_workers=4, custom_header_func=custom_header_func)
 
     with sqlite3.connect(db_path) as conn:
@@ -33,19 +32,19 @@ def db():
 
 
 @pytest.fixture(scope='session')
-def execute(db: Database):
-    output_expected = db.path.parent
+def execute(output_expected_test_db: Database):
+    output_expected = output_expected_test_db.path.parent
     output = Path('tests/output')
     if output.exists():
         shutil.rmtree(output)
     output.mkdir()
     shutil.copytree(output_expected / 'convert', output / 'convert_existing')
 
-    with db as query:
+    with output_expected_test_db as query:
         query_0000 = query.where('patient_id', '=', 'ProstateX-0000')
         query_0001 = query.where('patient_id', '=', 'ProstateX-0001')
 
-    plan = db.plan('{patient_id}/prostateX_{series_description}_{instance_creation_time}', query_0000, query_0001)
+    plan = output_expected_test_db.plan('{patient_id}/prostateX_{series_description}_{instance_creation_time}', query_0000, query_0001)
     plan.max_workers = 1
     plan.source_dir = Path('tests/input/ProstateX').absolute()
     plan.target_dir = (output / 'convert').absolute()

@@ -25,6 +25,11 @@ def test_example():
     # (note: dcm to dcm conversion is possible, if you only need restructuring of your data)
     plan = db.plan('{patient_id}/prostateX_{series_description}_{instance_creation_time}', query_0000)
 
+    target_dir = Path('tests/output/example')
+    if target_dir.exists():
+        import shutil
+        shutil.rmtree(target_dir)
+
     # ensure these properties are set
     plan.target_dir = 'tests/output/example'
     plan.extension = '.mha'
