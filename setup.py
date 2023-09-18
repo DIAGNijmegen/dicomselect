@@ -17,5 +17,21 @@ if __name__ == '__main__':
             "Bug Tracker": "https://github.com/DIAGNijmegen/dicomselect"
         },
         license='MIT License',
-        packages=setuptools.find_packages('./dicomselect'),
+        install_requires=[
+            'pydicom~=2.3.1',
+            'SimpleITK~=2.2.1',
+            'tqdm~=4.65.0',
+            'pandas~=2.0.0',
+            'pylibjpeg~=1.4.0',
+            'pylibjpeg-libjpeg~=1.3.4',
+            'rapidfuzz~=3.0.0',
+            'python-Levenshtein~=0.21.0',
+            'treelib~=1.6.4'
+        ],
+        extras_require={
+            'dev': [
+                'pytest',
+                'flake8',
+            ]
+        },
     )

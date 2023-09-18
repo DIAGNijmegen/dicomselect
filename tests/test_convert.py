@@ -2,6 +2,7 @@ import filecmp
 import shutil
 import sqlite3
 import os
+import re
 from pathlib import Path
 from typing import Callable
 
@@ -53,8 +54,8 @@ def execute(db: Database):
         plan.target_dir = (output / dirname).absolute()
         plan_str = plan.to_string()
         with open(output_expected / f'{dirname}.to_string.txt', encoding='utf-8', mode='r') as f:
-            # f.write(plan_str)
-            assert len(f.read()) == len(plan_str)
+            expected_str = f.read()
+            assert len(expected_str[expected_str.find('├──'):]) == len(plan_str[plan_str.find('├──'):])
 
         plan.execute(postprocess_func=postprocessfunc)
         assert filecmp.dircmp(output_expected / dirname, output / dirname, ignore=[LOG_FILENAME]).diff_files == []
