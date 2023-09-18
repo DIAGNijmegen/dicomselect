@@ -9,8 +9,8 @@ from dicomselect.info import Info
 class Query:
     def __init__(self, factory: 'QueryFactory', name: str):
         self._factory = factory
-        self._name = name
-        ids = factory.temp_tables[name] if name else 'data'
+        self._name = name or 'data'
+        ids = factory.temp_tables[self._name]
         self._ids = ids[0]
         self._count = ids[1]
 

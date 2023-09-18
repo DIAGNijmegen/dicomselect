@@ -76,6 +76,23 @@ def get_orientation_matrix(ds: pydicom.FileDataset) -> np.ndarray:
     return np.stack([x, y, np.cross(x, y)])
 
 
+def filter_localizer_slices(dicom_slice_paths: List[str]) -> List[str]:
+    """
+    Filter out localizer slices (slices with ImageType == LOCALIZER).
+    WARNING: this is slow and a heuristic that may not work for all datasets.
+    """
+    filtered_dicom_slice_paths = []
+    for path in dicom_slice_paths:
+        reader = sitk.ImageFileReader()
+        reader.SetFileName(str(path))
+        reader.LoadPrivateTagsOn()
+        reader.ReadImageInformation()
+        image_type = reader.GetMetaData("0008|0008")
+        if "LOCALIZER" not in image_type.upper():
+            filtered_dicom_slice_paths.append(path)
+    return filtered_dicom_slice_paths
+
+
 class DICOMImageReader:
     """
     Read folder containing DICOM slices (possibly enclosed in a 'dicom.zip' file).
@@ -103,36 +120,30 @@ class DICOMImageReader:
     >>> metadata = reader.metadata
     """
 
-    def __init__(self, path: PathLike, verify_dicom_filenames: bool = True, allow_raw_tags: bool = True,
+    def __init__(self, path: PathLike, verify_dicom_filenames: bool = False, allow_raw_tags: bool = True,
                  *additional_tags: str):
         self._dcm_tags: List[DICOMTag] = DEFAULT_DICOM_TAGS
         for tag in additional_tags:
             self._dcm_tags.append(DICOMTag(tag))
 
-        self._allow_raw_tags = allow_raw_tags
-
         self._path: Path = Path(path)
+        self._allow_raw_tags = allow_raw_tags
         self._verify_dicom_filenames = verify_dicom_filenames
+        self._is_zip = self._path.suffix == '.zip'
+
         self._image = None
         self._metadata = {}
         self._dicom_slice_paths: Optional[List[str]] = None
-
         self._series_reader = sitk.ImageSeriesReader()
-        if (self._path / "dicom.zip").exists():
-            self._path = self._path / "dicom.zip"
-            with zipfile.ZipFile(self._path, "r") as zf:
-                self._dicom_slice_paths = [
-                    self._path / name
-                    for name in zf.namelist()
-                    if name.endswith(".dcm")
-                ]
-            if self._verify_dicom_filenames:
-                self._verify_dicom_filenames_func()
-        else:
-            self._set_dicom_list()
+        self._initialized = False
 
     def __len__(self):
+        self._initialize()
         return len(self._dicom_slice_paths)
+
+    @property
+    def is_zipfile(self) -> bool:
+        return self._is_zip
 
     @property
     def path(self) -> Path:
@@ -140,33 +151,24 @@ class DICOMImageReader:
 
     @property
     def image(self) -> sitk.Image:
+        self._initialize()
         if self._image is None:
-            self._image = self._read_image()
+            path = Path(self._path)
+            if self.is_zipfile:
+                with zipfile.ZipFile(path) as zf:
+                    if not zf.namelist():
+                        raise RuntimeError('zip file is empty')
+                    with tempfile.TemporaryDirectory() as tempdir:
+                        zf.extractall(tempdir)
+                        self._image = self._read_image(path=tempdir)
+            else:
+                self._image = self._read_image(path=path)
         return self._image
 
     @property
     def metadata(self) -> Dict[str, str]:
+        self._initialize()
         return self._get_metadata()
-
-    def _get_metadata(self, index: int = 0) -> Dict[str, str]:
-        if index < 0 or index >= len(self):
-            raise IndexError(f"Index {index} out of range")
-        if index in self._metadata:
-            return self._metadata[index]
-        
-        # Read metadata from DICOM file
-        metadata = self._read_metadata(index)
-
-        uid_str = '_'.join([str(metadata[tag.name]) for tag in DEFAULT_DICOM_TAGS])
-        metadata['dicomselect_uid'] = hashlib.blake2b(uid_str.encode()).hexdigest()
-        metadata["series_length"] = len(self)
-
-        self._metadata[index] = metadata
-        return metadata
-
-    def iter_metadata_slices(self) -> Dict[str, str]:
-        for i in range(len(self)):
-            yield self._get_metadata(i)
 
     def column_info(self):
         columns = {tag.name: tag.column_type for tag in self._dcm_tags}
@@ -175,35 +177,54 @@ class DICOMImageReader:
                 columns[key] = "TEXT"
         return columns
 
-    def _read_image(self, index: int = 0, path: Optional[PathLike] = None) -> sitk.Image:
-        if path is None:
-            path = self._path
-        path = Path(path)
+    def _initialize(self):
+        if not self._initialized:
+            if self.is_zipfile:
+                with zipfile.ZipFile(self._path, 'r') as zf:
+                    self._dicom_slice_paths = [
+                        self._path / name
+                        for name in zf.namelist()
+                        if name.endswith(".dcm")
+                    ]
+                if self._verify_dicom_filenames:
+                    self._verify_dicom_filenames_func()
+            else:
+                self._set_dicom_list()
+        self._initialized = True
 
-        if path.name == "dicom.zip":
-            return self._read_image_dicom_zip(index=index, path=path)
-        try:
-            return self._read_image_sitk(index=index, path=path)
-        except RuntimeError:
-            # try again with pydicom
-            return self._read_image_pydicom(index=index, path=path)
+    def _verify_dicom_filenames_func(self, filenames: Optional[List[PathLike]] = None) -> bool:
+        """
+        Verify DICOM filenames have increasing numbers, with no gaps
 
-    @staticmethod
-    def _filter_localizer_slices(dicom_slice_paths: List[str]) -> List[str]:
+        Common prefixes are removed from the filenames before checking the numbers,
+        this allows to verify filenames like "1.2.86.1.dcm", ..., "1.2.86.12.dcm".
         """
-        Filter out localizer slices (slices with ImageType == LOCALIZER).
-        WARNING: this is slow and a heuristic that may not work for all datasets.
-        """
-        filtered_dicom_slice_paths = []
-        for path in dicom_slice_paths:
-            reader = sitk.ImageFileReader()
-            reader.SetFileName(str(path))
-            reader.LoadPrivateTagsOn()
-            reader.ReadImageInformation()
-            image_type = reader.GetMetaData("0008|0008")
-            if "LOCALIZER" not in image_type.upper():
-                filtered_dicom_slice_paths.append(path)
-        return filtered_dicom_slice_paths
+        if filenames is None:
+            filenames = [os.path.basename(dcm) for dcm in self._dicom_slice_paths]
+
+        # remove common prefixes
+        common_prefix = os.path.commonprefix(filenames)
+        if common_prefix:
+            filenames = [fn.replace(common_prefix, "") for fn in filenames]
+        common_postfix = os.path.commonprefix([fn[::-1] for fn in filenames])[::-1]
+        if common_postfix:
+            filenames = [fn.replace(common_postfix, "") for fn in filenames]
+
+        # extract numbers from filenames
+        filename_digits = [(''.join(c for c in str(fn) if c.isdigit())) for fn in filenames]
+        filename_digits = [int(d) for d in filename_digits if d]
+        if len(filename_digits) < 2:
+            # either no numbers in the filenames, or only one file
+            return True
+
+        missing_slices = False
+        for num in range(min(filename_digits), max(filename_digits) + 1):
+            if num not in filename_digits:
+                missing_slices = True
+                break
+        if missing_slices:
+            raise MissingDICOMFilesError(self._path)
+        return True
 
     def _set_dicom_list(self, path: Optional[PathLike] = None) -> None:
         """
@@ -213,7 +234,7 @@ class DICOMImageReader:
         ----------
         path: PathLike
             path to the folder containing the DICOM slices. The folder should contain the DICOM slices,
-            or a zip file named "dicom.zip" containing the DICOM slices.
+            or a zip file containing the DICOM slices.
             default: self.path
         """
         if path is None:
@@ -228,11 +249,18 @@ class DICOMImageReader:
         if self._verify_dicom_filenames:
             self._verify_dicom_filenames_func()
 
-    def _read_image_sitk(
-        self,
-        index: int = 0,
-        path: Optional[PathLike] = None,
-    ) -> sitk.Image:
+    def _read_image(self, index: int = 0, path: Optional[PathLike] = None) -> sitk.Image:
+        if path is None:
+            path = self._path
+        path = Path(path)
+
+        try:
+            return self._read_image_sitk(index=index, path=path)
+        except RuntimeError:
+            # try again with pydicom
+            return self._read_image_pydicom(index=index, path=path)
+
+    def _read_image_sitk(self, index: int = 0, path: Optional[PathLike] = None) -> sitk.Image:
         """
         Read image using SimpleITK.
 
@@ -240,7 +268,7 @@ class DICOMImageReader:
         ----------
         path: PathLike
             path to the folder containing the DICOM slices. The folder should contain the DICOM slices,
-            or a zip file named "dicom.zip" containing the DICOM slices.
+            or a zip file containing the DICOM slices.
             default: self.path
 
         Returns
@@ -257,7 +285,7 @@ class DICOMImageReader:
             image: sitk.Image = self._series_reader.Execute()
         except RuntimeError:
             # try again while removing localizer slices
-            self._dicom_slice_paths = self._filter_localizer_slices(self._dicom_slice_paths)
+            self._dicom_slice_paths = filter_localizer_slices(self._dicom_slice_paths)
             self._series_reader.SetFileNames(self._dicom_slice_paths)
             image: sitk.Image = self._series_reader.Execute()
 
@@ -283,7 +311,7 @@ class DICOMImageReader:
         ----------
         path: PathLike
             path to the folder containing the DICOM slices. The folder should contain the DICOM slices,
-            or a zip file named "dicom.zip" containing the DICOM slices.
+            or a zip file containing the DICOM slices.
             default: self.path
 
         Returns
@@ -321,27 +349,31 @@ class DICOMImageReader:
 
         return image
 
-    def _read_image_dicom_zip(self, index: int, path: PathLike) -> sitk.Image:
-        """
-        Read image from dicom.zip file using SimpleITK.
-        """
-        with zipfile.ZipFile(path) as zf:
-            if not zf.namelist():
-                raise RuntimeError('dicom.zip is empty')
+    def _get_metadata(self, index: int = 0) -> Dict[str, str]:
+        if index < 0 or index >= len(self):
+            raise IndexError(f"Index {index} out of range")
+        if index in self._metadata:
+            return self._metadata[index]
 
-            with tempfile.TemporaryDirectory() as tempdir:
-                zf.extractall(tempdir)
-                return self._read_image(index, tempdir)
+        # Read metadata from DICOM file
+        metadata = self._read_metadata(index)
+
+        uid_str = '_'.join([str(metadata[tag.name]) for tag in DEFAULT_DICOM_TAGS])
+        metadata['dicomselect_uid'] = hashlib.blake2b(uid_str.encode()).hexdigest()
+        metadata["series_length"] = len(self)
+
+        self._metadata[index] = metadata
+        return metadata
 
     def _read_metadata(self, index: int = 0) -> Dict[str, str]:
         if self._image is not None and index == 0:
             return self._collect_metadata_sitk(self._image)
 
-        if self._path.name == "dicom.zip":
+        if self.is_zipfile:
             # read metadata from dicom.zip with pydicom
             with zipfile.ZipFile(self._path) as zf:
                 if not zf.namelist():
-                    raise RuntimeError('dicom.zip is empty')
+                    raise RuntimeError('zip file is empty')
 
                 with tempfile.TemporaryDirectory() as tempdir:
                     targetpath = zf.extract(member=zf.namelist()[-1-index], path=tempdir)
@@ -369,8 +401,7 @@ class DICOMImageReader:
         metadata = {}
         for tag in self._dcm_tags:
             # collect metadata with DICOM names, e.g. patientsage, as keys)
-            metadata[tag.name] = tag.convert(
-                ref.GetMetaData(tag.key.lower()).strip() if ref.HasMetaDataKey(tag.key) else '')
+            metadata[tag.name] = tag.convert(ref.GetMetaData(tag.key.lower()).strip() if ref.HasMetaDataKey(tag.key) else '')
         if self._allow_raw_tags:
             for key in ref.GetMetaDataKeys():
                 # collect all available metadata (with DICOM tags, e.g. 0010|1010, as keys)
@@ -404,40 +435,6 @@ class DICOMImageReader:
         metadata["spacing_in_plane"] = str(ds.PixelSpacing[0:2])
         metadata["image_direction"] = get_orientation([])
         return metadata
-
-    def _verify_dicom_filenames_func(self, filenames: Optional[List[PathLike]] = None) -> bool:
-        """
-        Verify DICOM filenames have increasing numbers, with no gaps
-
-        Common prefixes are removed from the filenames before checking the numbers,
-        this allows to verify filenames like "1.2.86.1.dcm", ..., "1.2.86.12.dcm".
-        """
-        if filenames is None:
-            filenames = [os.path.basename(dcm) for dcm in self._dicom_slice_paths]
-
-        # remove common prefixes
-        common_prefix = os.path.commonprefix(filenames)
-        if common_prefix:
-            filenames = [fn.replace(common_prefix, "") for fn in filenames]
-        common_postfix = os.path.commonprefix([fn[::-1] for fn in filenames])[::-1]
-        if common_postfix:
-            filenames = [fn.replace(common_postfix, "") for fn in filenames]
-
-        # extract numbers from filenames
-        filename_digits = [(''.join(c for c in str(fn) if c.isdigit())) for fn in filenames]
-        filename_digits = [int(d) for d in filename_digits if d]
-        if len(filename_digits) < 2:
-            # either no numbers in the filenames, or only one file
-            return True
-
-        missing_slices = False
-        for num in range(min(filename_digits), max(filename_digits) + 1):
-            if num not in filename_digits:
-                missing_slices = True
-                break
-        if missing_slices:
-            raise MissingDICOMFilesError(self._path)
-        return True
 
     def __repr__(self) -> str:
         return f'DICOMImageReader({self._path})'
