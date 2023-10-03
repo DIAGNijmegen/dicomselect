@@ -45,7 +45,7 @@ class Database(Logger):
 
         self._custom_header_func: CustomHeaderFunction = None
         self._custom_headers: Dict[str, type] = None
-        self._additional_dicom_tags = ()
+        self._additional_dicom_tags: List[str] = None
 
     @property
     def path(self) -> Path:
@@ -82,7 +82,7 @@ class Database(Logger):
         return self._verify_dcm_filenames
 
     @verify_dcm_filenames.setter
-    def verify_dcm_filenames(self, value: bool) -> bool:
+    def verify_dcm_filenames(self, value: bool):
         """
         Verify whether .dcm files in a directory are named logically (e.g. 01.dcm, 02.dcm, ..., 11.dcm with none missing)
         Set to False when .dcm filenames have no clear meaning.
@@ -160,7 +160,7 @@ class Database(Logger):
 
         return Plan(self.data_dir, converts)
 
-    def create(self, data_dir: PathLike, max_workers: int = 4, custom_header_func: Optional[CustomHeaderFunction] = None, *additional_dicom_tags: str):
+    def create(self, data_dir: PathLike, max_workers: int = 4, custom_header_func: Optional[CustomHeaderFunction] = None, additional_dicom_tags: list[str] = None):
         """
         Build a database from DICOMs in data_dir.
 
@@ -240,10 +240,10 @@ class Database(Logger):
         n = len({key for key in files.keys() if files[key]})
         if n == 1 or self.prefer_mode & PreferMode.PreferZipFile:
             for zipfile in files['.zip']:
-                readers.append(DICOMImageReader(parent / zipfile, verify_dicom_filenames=self.verify_dcm_filenames, *self._additional_dicom_tags))
+                readers.append(DICOMImageReader(parent / zipfile, verify_dicom_filenames=self.verify_dcm_filenames, additional_tags=self._additional_dicom_tags))
 
         if files['.dcm'] and n == 1 or self.prefer_mode & PreferMode.PreferDcmFile:
-            readers.append(DICOMImageReader(parent, verify_dicom_filenames=self.verify_dcm_filenames, *self._additional_dicom_tags))
+            readers.append(DICOMImageReader(parent, verify_dicom_filenames=self.verify_dcm_filenames, additional_tags=self._additional_dicom_tags))
 
         return readers
 
