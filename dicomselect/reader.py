@@ -359,7 +359,7 @@ class DICOMImageReader:
         metadata = self._read_metadata(index)
 
         uid_str = '_'.join([str(metadata[tag.name]) for tag in DEFAULT_DICOM_TAGS])
-        metadata['dicomselect_uid'] = hashlib.blake2b(uid_str.encode()).hexdigest()
+        metadata['dicomselect_uid'] = hashlib.blake2b(uid_str.encode(), digest_size=32).hexdigest()
         metadata["series_length"] = len(self)
 
         self._metadata[index] = metadata

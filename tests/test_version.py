@@ -1,7 +1,7 @@
-from dicomselect import version as dicomselect_version
-from setup import version
+from dicomselect import version as module_version
+from setup import version as setup_version
 
 
 def test_version():
-    assert version == dicomselect_version
+    assert setup_version == module_version
     
