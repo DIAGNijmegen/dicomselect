@@ -188,6 +188,7 @@ class Database(Logger):
         try:
             with tempfile.TemporaryDirectory() as temp_dir:
                 temp_db = Path(temp_dir) / 'temp.db'
+                print(f'temp db is at {temp_db.as_posix()}')
 
                 print(f'Scanning {data_dir}...')
                 readers = self._scan_data_dir(data_dir, max_workers)
