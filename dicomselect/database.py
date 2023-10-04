@@ -43,6 +43,7 @@ class Database(Logger):
         self._prefer_mode = PreferMode.PreferZipFile
         self._verify_dcm_filenames = True
 
+        self._headers: List[str] = None
         self._custom_header_func: CustomHeaderFunction = None
         self._custom_headers: Dict[str, type] = None
         self._additional_dicom_tags: List[str] = None
@@ -186,7 +187,7 @@ class Database(Logger):
         self._additional_dicom_tags = additional_dicom_tags
 
         try:
-            with tempfile.TemporaryDirectory() as temp_dir:
+            with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as temp_dir:
                 temp_db = Path(temp_dir) / 'temp.db'
                 print(f'temp db is at {temp_db.as_posix()}')
 
@@ -196,26 +197,24 @@ class Database(Logger):
                 if readers_len == 0:
                     raise sqlite3.DataError(f'No DICOM data found in {data_dir} ({self.errors} errors occurred)')
 
-                cursor = sqlite3.connect(temp_db)
-                for i, reader in enumerate(readers, start=1):
-                    try:
-                        cursor.execute(f'CREATE TABLE data (id INTEGER PRIMARY KEY AUTOINCREMENT, path TEXT, {self._create_columns(reader)});')
-                    except Exception as e:
-                        if i < readers_len:
-                            print(f'Error: {str(e)}. Retrying... ({i}/{readers_len})')
+                with sqlite3.connect(temp_db, timeout=10) as cursor:
+                    for i, reader in enumerate(readers, start=1):
+                        try:
+                            cursor.execute(f'CREATE TABLE data (id INTEGER PRIMARY KEY AUTOINCREMENT, path TEXT, {self._create_columns(reader)});')
+                        except Exception as e:
+                            if i < readers_len:
+                                print(f'Error: {str(e)}. Retrying... ({i}/{readers_len})')
+                            else:
+                                raise e
                         else:
-                            raise e
-                    else:
-                        break
-                cursor.close()
+                            break
 
                 print(f"Creating database of {readers_len} DICOMs from {data_dir}.")
                 self._create_data_dir(data_dir, readers, temp_db, max_workers)
 
-                cursor = sqlite3.connect(temp_db, timeout=10)
-                df_meta = pd.DataFrame({'datadir': str(data_dir), 'version': __version__}, index=[0])
-                df_meta.to_sql(name='meta', con=cursor, if_exists='replace')
-                cursor.close()
+                with sqlite3.connect(temp_db, timeout=10) as cursor:
+                    df_meta = pd.DataFrame({'datadir': str(data_dir), 'version': __version__}, index=[0])
+                    df_meta.to_sql(name='meta', con=cursor, if_exists='replace')
 
                 if self.path.exists():
                     os.remove(self.path)
@@ -318,6 +317,8 @@ class Database(Logger):
 
         if dicom_metadata is None or len(dicom_columns) == 0:
             raise sqlite3.DataError('No DICOM data found')
+
+        self._headers = set(dicom_metadata.keys()).union(set(custom_metadata.keys()))
         return ', '.join(sorted(dicom_columns + custom_columns))
 
     def _create_data_dir(self, data_dir: Path, readers: List[DICOMImageReader], temp_db: Path, max_workers: int):
@@ -364,7 +365,9 @@ class Database(Logger):
 
     def _thread_execute(self, db: Path, data_dir: Path, readers: List[DICOMImageReader]):
         with sqlite3.connect(db, timeout=10, check_same_thread=False) as conn:
-            metadata = [self._extract_metadata(data_dir, reader) for reader in readers]
-            metadata = [data for data in metadata if data]
+            metadata = []
+            for reader in readers:
+                if md := self._extract_metadata(data_dir, reader):
+                    metadata.append({key: value for key, value in md.items() if key in self._headers})
             df_rows = pd.DataFrame.from_dict(metadata, orient='columns')
             df_rows.to_sql(name='data', con=conn, if_exists='append', index=False)
