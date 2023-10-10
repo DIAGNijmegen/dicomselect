@@ -137,7 +137,7 @@ class DICOMImageReader:
         self._series_reader = sitk.ImageSeriesReader()
         self._initialized = False
 
-    def __len__(self):
+    def __len__(self) -> int:
         self._initialize()
         return len(self._dicom_slice_paths)
 
@@ -169,6 +169,11 @@ class DICOMImageReader:
     def metadata(self) -> Dict[str, str]:
         self._initialize()
         return self._get_metadata()
+
+    def clear(self):
+        self._image = None
+        self._metadata = {}
+        self._initialized = False
 
     def column_info(self):
         columns = {tag.name: tag.column_type for tag in self._dcm_tags}
@@ -360,7 +365,7 @@ class DICOMImageReader:
 
         uid_str = '_'.join([str(metadata[tag.name]) for tag in DEFAULT_DICOM_TAGS])
         metadata['dicomselect_uid'] = hashlib.blake2b(uid_str.encode(), digest_size=32).hexdigest()
-        metadata["series_length"] = len(self)
+        metadata["series_length"] = str(len(self))
 
         self._metadata[index] = metadata
         return metadata

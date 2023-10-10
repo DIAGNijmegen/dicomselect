@@ -358,6 +358,7 @@ class Database(Logger):
             metadata = reader.metadata.copy()
             metadata["path"] = str(reader.path.relative_to(data_dir))
             metadata |= self._custom_header_func_runner(reader, metadata)
+            reader.clear()
         except BaseException as e:
             self.log(e)
         if metadata:
