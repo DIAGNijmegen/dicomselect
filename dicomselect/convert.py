@@ -199,7 +199,7 @@ class Plan(Logger):
             text += '\n' + f'{param:<20}{getattr(self, param)}'
         return text + '\n\n' + tree.show(stdout=False)
 
-    def execute(self, max_workers: int = 4, postprocess_func: Optional[CustomPostprocessFunction] = None):
+    def execute(self, max_workers: int = 4, postprocess_func: Optional[CustomPostprocessFunction] = None, exists_ok=False):
         """
         Execute the conversion plan.
 
@@ -213,6 +213,8 @@ class Plan(Logger):
             [str, SimpleITK.Image], it converts each entry, where key is attached to the end of the name template.
             Note that multiple converted files from one image will not be cached and will be marked for deletion in future
             plans due to the anonymous nature of this function.
+        exists_ok:
+            If exist_ok is true, FileExistsError exceptions will be ignored.
         """
         self._validate()
         self.init_logger(self.target_dir / LOG_FILENAME)
@@ -223,7 +225,7 @@ class Plan(Logger):
             convert_args = (self.extension, self.source_dir, self.target_dir, postprocess_func)
 
             if not self.target_dir.exists():
-                self.target_dir.mkdir(parents=True)
+                self.target_dir.mkdir(parents=True, exist_ok=exists_ok)
 
             def _execute(convert: Convert) -> Optional[str]:
                 return convert.convert(*convert_args)
