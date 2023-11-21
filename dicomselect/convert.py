@@ -228,7 +228,7 @@ class Plan(Logger):
         try:
             convert_kwargs = {
                 "extension": self.extension,
-                "source_dir" self.source_dir,
+                "source_dir": self.source_dir,
                 "target_dir": self.target_dir,
                 "postprocess_func": postprocess_func,
                 "exists_ok": exists_ok,
