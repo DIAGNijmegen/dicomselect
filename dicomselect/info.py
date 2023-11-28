@@ -44,6 +44,18 @@ class Info:
 
         return '\n'.join(contents)
 
+    def to_df(self, sort_by_homogeneous: bool = True):
+        # untested
+        df = pd.DataFrame(columns=self._cols)
+        sort_by_similarity = sorted(
+            sorted(self._cols.keys()),
+            key=lambda k: len(self._cols[k]),
+            reverse=not sort_by_homogeneous
+        )
+
+        for c, row in enumerate(self._rows):
+            df.loc[c] = row[1:]
+
     def include(self, *columns) -> 'Info':
         included_cols = {key: value for key, value in self._cols.items() if key in columns}
         return Info(self._query_parent, self._rows, included_cols)
