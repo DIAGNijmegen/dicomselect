@@ -8,8 +8,8 @@ import SimpleITK as sitk
 from tqdm import tqdm
 from treelib import Tree
 
+from dicomselect.logging import LOG_FILENAME, Logger
 from dicomselect.reader import DICOMImageReader
-from dicomselect.logging import Logger, LOG_FILENAME
 
 CustomPostprocessFunction = Callable[[DICOMImageReader], Union[sitk.Image, Dict[str, sitk.Image]]]
 
@@ -45,7 +45,8 @@ class Convert:
         return f'{self.source} -> {self.target}'
 
     def convert(self, extension: str, source_dir: Path, target_dir: Path,
-                postprocess_func: Optional[CustomPostprocessFunction] = None) -> str:
+                postprocess_func: Optional[CustomPostprocessFunction] = None,
+                exist_ok: bool = False) -> str:
         reader = DICOMImageReader(source_dir / self.source)
 
         if postprocess_func:
@@ -72,7 +73,7 @@ class Convert:
         for suffix, image in convert_dict.items():
             name = str(self.target) + suffix + extension
             target = target_dir / name
-            target.parent.mkdir(parents=True, exist_ok=True)
+            target.parent.mkdir(parents=True, exist_ok=exist_ok)
             target_tmp = target.parent / ('tmp_' + target.name)
             sitk.WriteImage(image, target_tmp.as_posix(), useCompression=True)
             os.replace(target_tmp, target)
@@ -122,7 +123,8 @@ class Plan(Logger):
         assert not value.exists() or value.is_dir(), NotADirectoryError(f'{value} is not a directory.')
         if value.exists():
             files = [file.name for file in value.iterdir()]
-            assert len(files) == 0 or files == [LOG_FILENAME], ValueError(f'{value} is not empty.')
+            if len(files) > 0 and files != [LOG_FILENAME]:
+                print(f'Warning: {value} is not empty. Set exist_ok=True to overwrite existing files.')
         self._invalidate('target_dir', value)
         self._target_dir = value
 
@@ -199,7 +201,7 @@ class Plan(Logger):
             text += '\n' + f'{param:<20}{getattr(self, param)}'
         return text + '\n\n' + tree.show(stdout=False)
 
-    def execute(self, max_workers: int = 4, postprocess_func: Optional[CustomPostprocessFunction] = None, exists_ok=False):
+    def execute(self, max_workers: int = 4, postprocess_func: Optional[CustomPostprocessFunction] = None, exist_ok=False):
         """
         Execute the conversion plan.
 
@@ -213,7 +215,7 @@ class Plan(Logger):
             [str, SimpleITK.Image], it converts each entry, where key is attached to the end of the name template.
             Note that multiple converted files from one image will not be cached and will be marked for deletion in future
             plans due to the anonymous nature of this function.
-        exists_ok:
+        exist_ok:
             If exist_ok is true, FileExistsError exceptions will be ignored.
         """
         self._validate()
@@ -222,13 +224,19 @@ class Plan(Logger):
         converts_len = len(self._converts)
 
         try:
-            convert_args = (self.extension, self.source_dir, self.target_dir, postprocess_func)
+            convert_kwargs = {
+                "extension": self.extension,
+                "source_dir": self.source_dir,
+                "target_dir": self.target_dir,
+                "postprocess_func": postprocess_func,
+                "exist_ok": exist_ok,
+            }
 
             if not self.target_dir.exists():
-                self.target_dir.mkdir(parents=True, exist_ok=exists_ok)
+                self.target_dir.mkdir(parents=True, exist_ok=exist_ok)
 
             def _execute(convert: Convert) -> Optional[str]:
-                return convert.convert(*convert_args)
+                return convert.convert(**convert_kwargs)
 
             print(f"Converting {converts_len} DICOM series from {self.source_dir} to {self.target_dir}")
             with tqdm(total=converts_len, desc=f"Converting to {self.extension}") as pbar, ThreadPoolExecutor(max_workers=max_workers) as pool:
