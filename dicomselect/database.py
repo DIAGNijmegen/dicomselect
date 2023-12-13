@@ -41,7 +41,7 @@ class Database(Logger):
         self._is_warned_outdated_db = False
 
         self._prefer_mode = PreferMode.PreferZipFile
-        self._verify_dcm_filenames = True
+        self._verify_dcm_filenames = False
 
         self._headers: List[str] = None
         self._custom_header_func: CustomHeaderFunction = None

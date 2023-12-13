@@ -53,7 +53,7 @@ plan.execute()
 Check out the results in `tests/output/example`
 
 
-===========================================================================
+---
 
 # Create a new database
 ```python
