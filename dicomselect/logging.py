@@ -42,7 +42,7 @@ class Logger:
         handler = logging.FileHandler(file.as_posix())
         handler.setFormatter(formatter)
         self._log.addHandler(handler)
-        self._log.log(logging.INFO, )
+        self._log.log(logging.INFO, 'dicomselect ' + __version__)
 
     def log(self, exc: Exception | str, level: int = logging.ERROR, **kwargs):
         if self._errors == 0:
