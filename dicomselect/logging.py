@@ -1,7 +1,6 @@
 import logging
 import traceback
 from pathlib import Path
-from __version__ import __version__
 
 LOG_FILENAME = 'dicomselect.log'
 
@@ -42,7 +41,9 @@ class Logger:
         handler = logging.FileHandler(file.as_posix())
         handler.setFormatter(formatter)
         self._log.addHandler(handler)
-        self._log.log(logging.INFO, 'dicomselect ' + __version__)
+
+        from dicomselect import version
+        self._log.log(logging.INFO, 'dicomselect ' + version())
 
     def log(self, exc: Exception | str, level: int = logging.ERROR, **kwargs):
         if self._errors == 0:

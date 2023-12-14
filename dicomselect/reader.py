@@ -356,7 +356,7 @@ class DICOMImageReader:
 
     def _get_metadata(self, index: int = 0) -> Dict[str, str]:
         if index < 0 or index >= len(self):
-            raise IndexError(f"Index {index} out of range")
+            raise IndexError(f"{str(self)}: Index {index} out of range")
         if index in self._metadata:
             return self._metadata[index]
 

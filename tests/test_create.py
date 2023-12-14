@@ -67,4 +67,4 @@ def test_input_temp():
     db = Database(db_path)
     db.verify_dcm_filenames = False
 
-    db.create('tests/input/temp', max_workers=1)
+    db.create('tests/input/temp', max_workers=1, max_rows=2)

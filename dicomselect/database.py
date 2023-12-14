@@ -1,5 +1,6 @@
 import binascii
 import os
+import math
 import re
 import shutil
 import sqlite3
@@ -161,7 +162,7 @@ class Database(Logger):
 
         return Plan(self.data_dir, converts)
 
-    def create(self, data_dir: PathLike, max_workers: int = 4, custom_header_func: Optional[CustomHeaderFunction] = None, additional_dicom_tags: list[str] = None):
+    def create(self, data_dir: PathLike, max_workers: int = 4, max_rows: int = -1, custom_header_func: Optional[CustomHeaderFunction] = None, additional_dicom_tags: list[str] = None):
         """
         Build a database from DICOMs in data_dir.
 
@@ -171,6 +172,8 @@ class Database(Logger):
             Directory containing .dcm data or dicom.zip data.
         max_workers
             Max number of workers for parallel execution of database creation.
+        max_rows
+            Max rows sets the maximum number of rows in the database. Useful when doing a test run.
         custom_header_func
             Create custom headers by returning a dict of [str, str | int | float] using the dicom reader.
             Note that using DICOMImageReader.image is a heavy operation and will significantly slow down database
@@ -192,7 +195,7 @@ class Database(Logger):
                 print(f'temp db is at {temp_db.as_posix()}')
 
                 print(f'Scanning {data_dir}...')
-                readers = self._scan_data_dir(data_dir, max_workers)
+                readers = self._scan_data_dir(data_dir, max_workers, max_rows)
                 readers_len = len(readers)
                 if readers_len == 0:
                     raise sqlite3.DataError(f'No DICOM data found in {data_dir} ({self.errors} errors occurred)')
@@ -253,7 +256,10 @@ class Database(Logger):
             readers.extend(self._collect_data(Path(directory), *filenames))
         return readers
 
-    def _scan_data_dir(self, data_dir: Path, max_workers: int):
+    def _scan_data_dir(self, data_dir: Path, max_workers: int, max_rows: int):
+        if max_rows < 0:
+            max_rows = math.inf
+
         chunk_size = max_workers
         readers = []
         for directory, subdirectories, filenames in os.walk(data_dir):
@@ -271,6 +277,8 @@ class Database(Logger):
                     for future in as_completed(futures.keys()):
                         try:
                             readers.extend(future.result())
+                            if len(readers) >= max_rows:
+                                break
                         except Exception as e:
                             self.log(e, name='file scan', filenames=futures[future])
                         pbar.update(chunk_size)
@@ -284,6 +292,8 @@ class Database(Logger):
                     for future in as_completed(futures):
                         try:
                             readers.extend(future.result())
+                            if len(readers) >= max_rows:
+                                break
                         except Exception as e:
                             self.log(e, name='dir scan', subdir=futures[future])
                         pbar.update()
@@ -293,7 +303,7 @@ class Database(Logger):
             elif len(subdirectories) == 0:  # single file, simply collect singlethreaded
                 readers.extend(self._collect_data(directory, *filenames))
 
-        return readers
+        return readers if max_rows == math.inf else readers[:max_rows]
 
     def _create_columns(self, reader: DICOMImageReader):
         """
