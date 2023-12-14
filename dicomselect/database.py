@@ -278,7 +278,7 @@ class Database(Logger):
                         try:
                             readers.extend(future.result())
                             if len(readers) >= max_rows:
-                                break
+                                return readers[:max_rows]
                         except Exception as e:
                             self.log(e, name='file scan', filenames=futures[future])
                         pbar.update(chunk_size)
@@ -293,7 +293,7 @@ class Database(Logger):
                         try:
                             readers.extend(future.result())
                             if len(readers) >= max_rows:
-                                break
+                                return readers[:max_rows]
                         except Exception as e:
                             self.log(e, name='dir scan', subdir=futures[future])
                         pbar.update()
@@ -303,7 +303,7 @@ class Database(Logger):
             elif len(subdirectories) == 0:  # single file, simply collect singlethreaded
                 readers.extend(self._collect_data(directory, *filenames))
 
-        return readers if max_rows == math.inf else readers[:max_rows]
+        return readers
 
     def _create_columns(self, reader: DICOMImageReader):
         """
