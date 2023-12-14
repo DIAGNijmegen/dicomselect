@@ -256,7 +256,7 @@ class Database(Logger):
         return readers
 
     def _scan_data_dir(self, data_dir: Path, max_workers: int, max_rows: int):
-        print(f'Scanning {data_dir}... ' + '' if max_rows < 0 else f'(capped to {max_rows} rows)')
+        print(f'Scanning {data_dir}... ' + ('' if max_rows < 0 else f'(capped to {max_rows} rows)'))
         if max_rows < 0:
             max_rows = math.inf
 
