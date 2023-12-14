@@ -198,6 +198,7 @@ class Database(Logger):
                 readers_len = len(readers)
                 if readers_len == 0:
                     raise sqlite3.DataError(f'No DICOM data found in {data_dir} ({self.errors} errors occurred)')
+                print(f"Creating database of {readers_len} DICOMs from {data_dir}.")
 
                 with sqlite3.connect(temp_db, timeout=10) as cursor:
                     for i, reader in enumerate(readers, start=1):
@@ -211,7 +212,6 @@ class Database(Logger):
                         else:
                             break
 
-                print(f"Creating database of {readers_len} DICOMs from {data_dir}.")
                 self._create_data_dir(data_dir, readers, temp_db, max_workers)
 
                 with sqlite3.connect(temp_db, timeout=10) as cursor:
@@ -276,14 +276,12 @@ class Database(Logger):
                     futures = {pool.submit(self._collect_data, directory, *chunk): chunk for chunk in chunks}
                     for future in as_completed(futures.keys()):
                         try:
-                            readers.extend(future.result())
+                            if len(readers) < max_rows:
+                                readers.extend(future.result())
                         except Exception as e:
                             self.log(e, name='file scan', filenames=futures[future])
                         pbar.update(chunk_size)
                         pbar.set_description(f'({self._errors} errors)')
-                        if len(readers) >= max_rows:
-                            print('ready')
-                            return readers[:max_rows]
 
             if len(subdirectories) > 1:  # subdirectory multithreading mode
                 with tqdm(total=len(subdirectories), desc='Scanning directories') as pbar, ThreadPoolExecutor(
@@ -292,20 +290,18 @@ class Database(Logger):
                                subdirectories}
                     for future in as_completed(futures):
                         try:
-                            readers.extend(future.result())
+                            if len(readers) < max_rows:
+                                readers.extend(future.result())
                         except Exception as e:
                             self.log(e, name='dir scan', subdir=futures[future])
                         pbar.update()
                         pbar.set_description(f'({self._errors} errors)')
-                        if len(readers) >= max_rows:
-                            print('ready')
-                            return readers[:max_rows]
                 break
 
             elif len(subdirectories) == 0:  # single file, simply collect singlethreaded
                 readers.extend(self._collect_data(directory, *filenames))
 
-        return readers
+        return readers if max_rows < 0 else readers[:max_rows]
 
     def _create_columns(self, reader: DICOMImageReader):
         """
