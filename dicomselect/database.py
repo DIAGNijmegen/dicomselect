@@ -195,6 +195,7 @@ class Database(Logger):
                 print(f'temp db is at {temp_db.as_posix()}')
 
                 readers = self._scan_data_dir(data_dir, max_workers, max_rows)
+                print('a')
                 readers_len = len(readers)
                 if readers_len == 0:
                     raise sqlite3.DataError(f'No DICOM data found in {data_dir} ({self.errors} errors occurred)')
