@@ -44,6 +44,7 @@ class Database(Logger):
         self._prefer_mode = PreferMode.PreferZipFile
         self._verify_dcm_filenames = False
 
+        self._stop_scan = False
         self._headers: List[str] = None
         self._custom_header_func: CustomHeaderFunction = None
         self._custom_headers: Dict[str, type] = None
@@ -231,6 +232,9 @@ class Database(Logger):
         """
         Prepare all data in data_dir as an uninitialized DICOMImageReader
         """
+        if self._stop_scan:
+            return []
+
         readers = []
         files: Dict[str, list[str]] = {'.zip': [], '.dcm': None}
         for file in filenames:
@@ -250,6 +254,9 @@ class Database(Logger):
         return readers
 
     def _collect_data_walk(self, subdirectory: Path):
+        if self._stop_scan:
+            return []
+
         readers = []
         for directory, _, filenames in os.walk(subdirectory, onerror=lambda err: self.log(traceback.format_exception(err))):
             readers.extend(self._collect_data(Path(directory), *filenames))
@@ -276,12 +283,13 @@ class Database(Logger):
                     futures = {pool.submit(self._collect_data, directory, *chunk): chunk for chunk in chunks}
                     for future in as_completed(futures.keys()):
                         try:
-                            if len(readers) < max_rows:
-                                readers.extend(future.result())
+                            readers.extend(future.result())
                         except Exception as e:
                             self.log(e, name='file scan', filenames=futures[future])
                         pbar.update(chunk_size)
                         pbar.set_description(f'({self._errors} errors)')
+                        if len(readers) > max_rows:
+                            self._stop_scan = True
 
             if len(subdirectories) > 1:  # subdirectory multithreading mode
                 with tqdm(total=len(subdirectories), desc='Scanning directories') as pbar, ThreadPoolExecutor(
@@ -290,12 +298,13 @@ class Database(Logger):
                                subdirectories}
                     for future in as_completed(futures):
                         try:
-                            if len(readers) < max_rows:
-                                readers.extend(future.result())
+                            readers.extend(future.result())
                         except Exception as e:
                             self.log(e, name='dir scan', subdir=futures[future])
                         pbar.update()
                         pbar.set_description(f'({self._errors} errors)')
+                        if len(readers) > max_rows:
+                            self._stop_scan = True
                 break
 
             elif len(subdirectories) == 0:  # single file, simply collect singlethreaded
