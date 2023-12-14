@@ -195,7 +195,6 @@ class Database(Logger):
                 print(f'temp db is at {temp_db.as_posix()}')
 
                 readers = self._scan_data_dir(data_dir, max_workers, max_rows)
-                print('a')
                 readers_len = len(readers)
                 if readers_len == 0:
                     raise sqlite3.DataError(f'No DICOM data found in {data_dir} ({self.errors} errors occurred)')
@@ -283,6 +282,7 @@ class Database(Logger):
                         pbar.update(chunk_size)
                         pbar.set_description(f'({self._errors} errors)')
                         if len(readers) >= max_rows:
+                            print('ready')
                             return readers[:max_rows]
 
             if len(subdirectories) > 1:  # subdirectory multithreading mode
@@ -298,6 +298,7 @@ class Database(Logger):
                         pbar.update()
                         pbar.set_description(f'({self._errors} errors)')
                         if len(readers) >= max_rows:
+                            print('ready')
                             return readers[:max_rows]
                 break
 
