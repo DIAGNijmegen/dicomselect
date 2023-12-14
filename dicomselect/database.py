@@ -194,7 +194,6 @@ class Database(Logger):
                 temp_db = Path(temp_dir) / 'temp.db'
                 print(f'temp db is at {temp_db.as_posix()}')
 
-                print(f'Scanning {data_dir}...')
                 readers = self._scan_data_dir(data_dir, max_workers, max_rows)
                 readers_len = len(readers)
                 if readers_len == 0:
@@ -257,6 +256,7 @@ class Database(Logger):
         return readers
 
     def _scan_data_dir(self, data_dir: Path, max_workers: int, max_rows: int):
+        print(f'Scanning {data_dir}... ' + '' if max_rows < 0 else f'(capped to {max_rows} rows)')
         if max_rows < 0:
             max_rows = math.inf
 
