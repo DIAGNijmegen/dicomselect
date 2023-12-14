@@ -277,12 +277,12 @@ class Database(Logger):
                     for future in as_completed(futures.keys()):
                         try:
                             readers.extend(future.result())
-                            if len(readers) >= max_rows:
-                                return readers[:max_rows]
                         except Exception as e:
                             self.log(e, name='file scan', filenames=futures[future])
                         pbar.update(chunk_size)
                         pbar.set_description(f'({self._errors} errors)')
+                        if len(readers) >= max_rows:
+                            return readers[:max_rows]
 
             if len(subdirectories) > 1:  # subdirectory multithreading mode
                 with tqdm(total=len(subdirectories), desc='Scanning directories') as pbar, ThreadPoolExecutor(
@@ -292,12 +292,12 @@ class Database(Logger):
                     for future in as_completed(futures):
                         try:
                             readers.extend(future.result())
-                            if len(readers) >= max_rows:
-                                return readers[:max_rows]
                         except Exception as e:
                             self.log(e, name='dir scan', subdir=futures[future])
                         pbar.update()
                         pbar.set_description(f'({self._errors} errors)')
+                        if len(readers) >= max_rows:
+                            return readers[:max_rows]
                 break
 
             elif len(subdirectories) == 0:  # single file, simply collect singlethreaded
