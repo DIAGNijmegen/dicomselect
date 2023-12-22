@@ -163,7 +163,9 @@ class Database(Logger):
 
         return Plan(self.data_dir, converts)
 
-    def create(self, data_dir: PathLike, max_workers: int = 4, max_rows: int = -1, custom_header_func: Optional[CustomHeaderFunction] = None, additional_dicom_tags: list[str] = None):
+    def create(self, data_dir: PathLike, max_workers: int = 4, max_rows: int = -1,
+               custom_header_func: Optional[CustomHeaderFunction] = None,
+               additional_dicom_tags: list[str] = None):
         """
         Build a database from DICOMs in data_dir.
 
@@ -191,6 +193,20 @@ class Database(Logger):
         self._additional_dicom_tags = additional_dicom_tags
 
         try:
+            part_db = self.path.with_suffix('.part.db')
+            part_atomic_db = self.path.with_suffix('.part.db.tmp')
+
+            data_dir_directories = [d for d in data_dir.iterdir() if d.is_dir()]
+            data_dir_zips = [f for f in data_dir.iterdir() if not f.is_dir() and f.suffix == '.zip']
+
+            print(f"Creating a DICOM database from {data_dir}.")
+
+
+
+            base_dir_tqdm = tqdm()
+
+
+
             with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as temp_dir:
                 temp_db = Path(temp_dir) / 'temp.db'
                 print(f'temp db is at {temp_db.as_posix()}')
