@@ -187,12 +187,12 @@ class Database(Logger):
         """
         data_dir = Path(data_dir).absolute()
 
-        self.init_logger(self.path.with_suffix('.log'))
-
+        self.init_logger(self.path.with_suffix('.part.log'))
         self._custom_header_func = custom_header_func
         self._additional_dicom_tags = additional_dicom_tags
 
         try:
+            db = self.path.with_suffix('.db')
             part_db = self.path.with_suffix('.part.db')
             part_atomic_db = self.path.with_suffix('.part.db.tmp')
 
@@ -200,6 +200,23 @@ class Database(Logger):
             data_dir_zips = [f for f in data_dir.iterdir() if not f.is_dir() and f.suffix == '.zip']
 
             print(f"Creating a DICOM database from {data_dir}.")
+
+            existing_rows = set()
+            if db.exists():
+                with sqlite3.connect(db, timeout=10) as cursor:
+                    existing_rows = {row[0] for row in cursor.execute('SELECT path FROM data').fetchall()}
+
+            for root, dirs, allfiles in os.walk(data_dir, onerror=lambda err: self.log(traceback.format_exception(err))):
+                root = Path(root)
+                # if all files are .dcm, its one row
+                # if all files are .zip, its multiple rows
+                # if only one .zip, its one row
+                # if only one .zip, and other .dcm, its one row; use preference
+
+
+                for files in [allfiles[i:i + 100] for i in range(0, len(allfiles), 100)]:
+
+                    readers = self._collect_data(Path(root), *files)
 
 
 
