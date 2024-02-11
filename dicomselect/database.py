@@ -206,12 +206,43 @@ class Database(Logger):
                 with sqlite3.connect(db, timeout=10) as cursor:
                     existing_rows = {row[0] for row in cursor.execute('SELECT path FROM data').fetchall()}
 
-            for root, dirs, allfiles in os.walk(data_dir, onerror=lambda err: self.log(traceback.format_exception(err))):
+            readers = []
+            reader_kwargs = {'verify_dicom_filenames': self.verify_dcm_filenames, 'additional_tags': self._additional_dicom_tags}
+
+            def _collect_readers(root: Path, *filenames: str):
+                files: Dict[str, list[str]] = {'.zip': [], '.dcm': []}
+                for file in filenames:
+                    files[Path(file).suffix].append(file)
+                files_zip, files_dcm = files['.zip'], files['.dcm']
+
+                if len(files_dcm) >= 1 and len(files_zip) <= 1:
+                    if len(files_zip) == 1 and self.prefer_mode & PreferMode.PreferZipFile:
+                        yield DICOMImageReader(root / files_zip.pop(), **reader_kwargs)
+                    else:
+                        yield DICOMImageReader(root, **reader_kwargs)
+
+                if len(files_zip) > 1:
+                    for zipfile in files_zip:
+                        yield DICOMImageReader(root / zipfile, **reader_kwargs)
+
+            for root, dirs, filenames in os.walk(data_dir, onerror=lambda err: self.log(traceback.format_exception(err))):
                 root = Path(root)
                 # if all files are .dcm, its one row
                 # if all files are .zip, its multiple rows
                 # if only one .zip, its one row
                 # if only one .zip, and other .dcm, its one row; use preference
+                # one thread collects readers, n - 1 threads perform action
+
+                n = len({key for key in files.keys() if files[key]})
+                if n == 1 or self.prefer_mode & PreferMode.PreferZipFile:
+                    for zipfile in files['.zip']:
+                        readers.append(
+                            DICOMImageReader(parent / zipfile, verify_dicom_filenames=self.verify_dcm_filenames,
+                                             additional_tags=self._additional_dicom_tags))
+
+                if files['.dcm'] and n == 1 or self.prefer_mode & PreferMode.PreferDcmFile:
+                    readers.append(DICOMImageReader(parent, verify_dicom_filenames=self.verify_dcm_filenames,
+                                                    additional_tags=self._additional_dicom_tags))
 
 
                 for files in [allfiles[i:i + 100] for i in range(0, len(allfiles), 100)]:
