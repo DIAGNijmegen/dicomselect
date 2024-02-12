@@ -14,7 +14,7 @@ import SimpleITK as sitk
 
 from dicomselect.dicom import DEFAULT_DICOM_TAGS, DICOMTag, InvalidTagError
 
-PathLike = os.PathLike
+PathLike = Union[Path, str]
 
 
 class UnreadableDICOMError(BaseException):
@@ -121,10 +121,8 @@ class DICOMImageReader:
     """
 
     def __init__(self, path: PathLike, verify_dicom_filenames: bool = False, allow_raw_tags: bool = True, additional_tags: list[str] = None):
-        self._dcm_tags: List[DICOMTag] = DEFAULT_DICOM_TAGS
-        if additional_tags:
-            for tag in additional_tags:
-                self._dcm_tags.append(DICOMTag(tag))
+        self._dcm_tags_str = additional_tags if additional_tags else []
+        self._dcm_tags: List[DICOMTag] = []
 
         self._path: Path = Path(path)
         self._allow_raw_tags = allow_raw_tags
@@ -134,12 +132,21 @@ class DICOMImageReader:
         self._image = None
         self._metadata = {}
         self._dicom_slice_paths: Optional[List[str]] = None
-        self._series_reader = sitk.ImageSeriesReader()
+        self.__series_reader = None
         self._initialized = False
 
     def __len__(self) -> int:
         self._initialize()
         return len(self._dicom_slice_paths)
+
+    def __repr__(self) -> str:
+        return f'DICOMImageReader({self._path})'
+
+    @property
+    def _series_reader(self) -> sitk.ImageSeriesReader:
+        if not self.__series_reader:
+            self.__series_reader = sitk.ImageSeriesReader()
+        return self.__series_reader
 
     @property
     def is_zipfile(self) -> bool:
@@ -184,6 +191,7 @@ class DICOMImageReader:
 
     def _initialize(self):
         if not self._initialized:
+            self._dcm_tags = DEFAULT_DICOM_TAGS + [DICOMTag(tag) for tag in self._dcm_tags_str]
             if self.is_zipfile:
                 with zipfile.ZipFile(self._path, 'r') as zf:
                     self._dicom_slice_paths = [
@@ -440,6 +448,3 @@ class DICOMImageReader:
         metadata["spacing_in_plane"] = str(ds.PixelSpacing[0:2])
         metadata["image_direction"] = get_orientation([])
         return metadata
-
-    def __repr__(self) -> str:
-        return f'DICOMImageReader({self._path})'

@@ -1,6 +1,6 @@
 import binascii
-import os
 import math
+import os
 import re
 import shutil
 import sqlite3
@@ -9,6 +9,7 @@ import traceback
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from os import PathLike
 from pathlib import Path
+from datetime import datetime
 from typing import Dict, Callable, Union, Optional, List
 
 import pandas as pd
@@ -16,10 +17,10 @@ from tqdm import tqdm
 
 from dicomselect.__version__ import __version__
 from dicomselect.convert import Convert, Plan
+from dicomselect.logging import Logger
 from dicomselect.query import Query
 from dicomselect.queryfactory import QueryFactory
 from dicomselect.reader import DICOMImageReader
-from dicomselect.logging import Logger
 
 CustomHeaderFunction = Callable[[DICOMImageReader], Dict[str, Union[str, int, float]]]
 
@@ -156,7 +157,8 @@ class Database(Logger):
             self._conn.executemany('INSERT INTO convert_ids (id) VALUES (?)', [(i,) for i in ids])
             converts_fetched = self._conn.execute(
                 f'SELECT dicomselect_uid, path, {", ".join(requested_cols)} FROM data JOIN convert_ids ON data.id = convert_ids.id').fetchall()
-            converts = [Convert(fetched[0], fetched[1], filepath_template, requested_cols, fetched[2:]) for fetched in converts_fetched]
+            converts = [Convert(fetched[0], fetched[1], filepath_template, requested_cols, fetched[2:]) for fetched in
+                        converts_fetched]
 
         if len(converts) == 0:
             raise ValueError('query contains no items!')
@@ -193,23 +195,21 @@ class Database(Logger):
 
         try:
             db = self.path.with_suffix('.db')
-            part_db = self.path.with_suffix('.part.db')
-            part_atomic_db = self.path.with_suffix('.part.db.tmp')
 
-            data_dir_directories = [d for d in data_dir.iterdir() if d.is_dir()]
-            data_dir_zips = [f for f in data_dir.iterdir() if not f.is_dir() and f.suffix == '.zip']
-
-            print(f"Creating a DICOM database from {data_dir}.")
-
-            existing_rows = set()
+            existing_paths = set()
             if db.exists():
+                print(f"Updating DICOM database {db} from {data_dir}.")
                 with sqlite3.connect(db, timeout=10) as cursor:
-                    existing_rows = {row[0] for row in cursor.execute('SELECT path FROM data').fetchall()}
+                    existing_paths = {row[0] for row in cursor.execute('SELECT path FROM data').fetchall()}
+            else:
+                print(f"Creating a DICOM database from {data_dir}.")
 
             readers = []
-            reader_kwargs = {'verify_dicom_filenames': self.verify_dcm_filenames, 'additional_tags': self._additional_dicom_tags}
+            reader_kwargs = {'verify_dicom_filenames': self.verify_dcm_filenames,
+                             'additional_tags': self._additional_dicom_tags}
+            readers_processed, readers_added = 0, 0
 
-            def _collect_readers(root: Path, *filenames: str):
+            def _collect_readers(root: Path, *filenames: str) -> List[DICOMImageReader]:
                 files: Dict[str, list[str]] = {'.zip': [], '.dcm': []}
                 for file in filenames:
                     files[Path(file).suffix].append(file)
@@ -225,35 +225,58 @@ class Database(Logger):
                     for zipfile in files_zip:
                         yield DICOMImageReader(root / zipfile, **reader_kwargs)
 
-            for root, dirs, filenames in os.walk(data_dir, onerror=lambda err: self.log(traceback.format_exception(err))):
-                root = Path(root)
-                # if all files are .dcm, its one row
-                # if all files are .zip, its multiple rows
-                # if only one .zip, its one row
-                # if only one .zip, and other .dcm, its one row; use preference
-                # one thread collects readers, n - 1 threads perform action
+            def process_readers_as_futures(*readers: DICOMImageReader) -> dict:
+                if not self._headers:
+                    self._create_or_assert_db(db, *readers)
+                return {executor.submit(self._thread_execute, db, data_dir, readers): readers}
 
-                n = len({key for key in files.keys() if files[key]})
-                if n == 1 or self.prefer_mode & PreferMode.PreferZipFile:
-                    for zipfile in files['.zip']:
-                        readers.append(
-                            DICOMImageReader(parent / zipfile, verify_dicom_filenames=self.verify_dcm_filenames,
-                                             additional_tags=self._additional_dicom_tags))
+            with tqdm() as pbar, ThreadPoolExecutor(max_workers=10) as executor:
+                futures = {}
+                for root, dirs, filenames in os.walk(data_dir,
+                                                     onerror=lambda err: self.log(traceback.format_exception(err))):
+                    root = Path(root)
+                    for files in [filenames[i:i + 100] for i in range(0, len(filenames), 100)]:
+                        for reader in _collect_readers(root, *files):
+                            readers_processed += 1
+                            if str(reader.path.relative_to(data_dir)) not in existing_paths:
+                                readers.append(reader)
 
-                if files['.dcm'] and n == 1 or self.prefer_mode & PreferMode.PreferDcmFile:
-                    readers.append(DICOMImageReader(parent, verify_dicom_filenames=self.verify_dcm_filenames,
-                                                    additional_tags=self._additional_dicom_tags))
+                        if len(readers) > 0:
+                            futures |= process_readers_as_futures(*readers)
+                            for future in {future for future in futures.keys() if future.done()}:
+                                try:
+                                    readers_added += future.result()
+                                except Exception as e:
+                                    self.log(e, name='create', DICOMImageReaders=futures[future])
 
+                                futures.pop(future)
+                                pbar.update(readers_processed)
+                                readers_processed = 0
+                                pbar.set_description(f'({readers_added} added, {self.errors} errors)')
+                            readers.clear()
 
-                for files in [allfiles[i:i + 100] for i in range(0, len(allfiles), 100)]:
+            if len(readers) > 0:
+                futures |= process_readers_as_futures(*readers)
+                for future in as_completed(futures):
+                    try:
+                        readers_added += future.result()
+                    except Exception as e:
+                        self.log(e, name='create', DICOMImageReaders=futures[future])
 
-                    readers = self._collect_data(Path(root), *files)
+                    futures.pop(future)
+                    pbar.update(readers_processed)
+                    readers_processed = 0
+                    pbar.set_description(f'({readers_added} added, {self.errors} errors)')
 
+            with sqlite3.connect(db, timeout=10) as cursor:
+                df_meta = pd.DataFrame({'datadir': str(data_dir),
+                                        'version': __version__,
+                                        'latest': datetime.now().strftime("%Y%m%dT%H%M")}, index=[0])
+                df_meta.to_sql(name='meta', con=cursor, if_exists='replace')
 
+            raise Exception('halt')
 
             base_dir_tqdm = tqdm()
-
-
 
             with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as temp_dir:
                 temp_db = Path(temp_dir) / 'temp.db'
@@ -268,7 +291,8 @@ class Database(Logger):
                 with sqlite3.connect(temp_db, timeout=10) as cursor:
                     for i, reader in enumerate(readers, start=1):
                         try:
-                            cursor.execute(f'CREATE TABLE data (id INTEGER PRIMARY KEY AUTOINCREMENT, path TEXT, {self._create_columns(reader)});')
+                            cursor.execute(
+                                f'CREATE TABLE data (id INTEGER PRIMARY KEY AUTOINCREMENT, path TEXT, {self._create_columns(reader)});')
                         except Exception as e:
                             if i < readers_len:
                                 print(f'Error: {str(e)}. Retrying... ({i}/{readers_len})')
@@ -310,10 +334,12 @@ class Database(Logger):
         n = len({key for key in files.keys() if files[key]})
         if n == 1 or self.prefer_mode & PreferMode.PreferZipFile:
             for zipfile in files['.zip']:
-                readers.append(DICOMImageReader(parent / zipfile, verify_dicom_filenames=self.verify_dcm_filenames, additional_tags=self._additional_dicom_tags))
+                readers.append(DICOMImageReader(parent / zipfile, verify_dicom_filenames=self.verify_dcm_filenames,
+                                                additional_tags=self._additional_dicom_tags))
 
         if files['.dcm'] and n == 1 or self.prefer_mode & PreferMode.PreferDcmFile:
-            readers.append(DICOMImageReader(parent, verify_dicom_filenames=self.verify_dcm_filenames, additional_tags=self._additional_dicom_tags))
+            readers.append(DICOMImageReader(parent, verify_dicom_filenames=self.verify_dcm_filenames,
+                                            additional_tags=self._additional_dicom_tags))
 
         return readers
 
@@ -322,7 +348,8 @@ class Database(Logger):
             return []
 
         readers = []
-        for directory, _, filenames in os.walk(subdirectory, onerror=lambda err: self.log(traceback.format_exception(err))):
+        for directory, _, filenames in os.walk(subdirectory,
+                                               onerror=lambda err: self.log(traceback.format_exception(err))):
             readers.extend(self._collect_data(Path(directory), *filenames))
         return readers
 
@@ -376,31 +403,62 @@ class Database(Logger):
 
         return readers if max_rows < 0 else readers[:max_rows]
 
-    def _create_columns(self, reader: DICOMImageReader):
+    def _create_or_assert_db(self, db_path: Path, *readers: DICOMImageReader):
         """
-        Obtain columns from any (uninitialized) DICOMImageReader
+        Obtain columns given any (uninitialized) DICOMImageReader
         """
-        dicom_columns, custom_columns = [], []
 
-        # confirm these do not break
-        dicom_metadata = reader.metadata | {'path': ''}
-        custom_metadata = self._custom_header_func_runner(reader, dicom_metadata)
+        def create_columns(reader: DICOMImageReader):
+            dicom_columns, custom_columns = [], []
 
-        # populate SQL columns
-        self._custom_headers = {}
-        dicom_columns = [f'{name} {dtype}' for name, dtype in reader.column_info().items()]
-        for key, value in custom_metadata.items():  # split custom values into SQL datatypes
-            for T, dtype in [(str, 'TEXT'), (int, 'INTEGER'), (float, 'REAL')]:
-                if isinstance(value, T):
-                    self._custom_headers[key] = T  # apply contract that this key must be of type T
-                    custom_columns.append(f'{key} {dtype}')  # SQL column header
-                    break
+            # confirm these do not break
+            dicom_metadata = reader.metadata | {'path': ''}
+            custom_metadata = self._custom_header_func_runner(reader, dicom_metadata)
 
-        if dicom_metadata is None or len(dicom_columns) == 0:
-            raise sqlite3.DataError('No DICOM data found')
+            # populate SQL columns
+            self._custom_headers = {}
+            dicom_columns = [f'{name} {dtype}' for name, dtype in reader.column_info().items()]
+            for key, value in custom_metadata.items():  # split custom values into SQL datatypes
+                for T, dtype in [(str, 'TEXT'), (int, 'INTEGER'), (float, 'REAL')]:
+                    if isinstance(value, T):
+                        self._custom_headers[key] = T  # apply contract that this key must be of type T
+                        custom_columns.append(f'{key} {dtype}')  # SQL column header
+                        break
 
-        self._headers = set(dicom_metadata.keys()).union(set(custom_metadata.keys()))
-        return ', '.join(sorted(dicom_columns + custom_columns))
+            if dicom_metadata is None or len(dicom_columns) == 0:
+                raise sqlite3.DataError('No DICOM data found')
+
+            self._headers = set(dicom_metadata.keys()).union(set(custom_metadata.keys()))
+            return ', '.join(sorted(dicom_columns + custom_columns))
+
+        readers_len = len(readers)
+        sql, sql_columns = None, ''
+        for i, reader in enumerate(readers, start=1):
+            try:
+                # self._headers is defined within create_columns(...)
+                sql_columns = create_columns(reader)
+            except Exception as e:
+                if i < readers_len:
+                    print(f'Error: {str(e)}. Retrying... ({i}/{readers_len})')
+                else:
+                    raise e
+            else:
+                break
+
+        db_path_exists = db_path.exists()
+        with (sqlite3.connect(db_path, timeout=10) as cursor):
+            if db_path_exists:
+                columns = cursor.execute("PRAGMA table_info(data)").fetchall()
+                pk, path = columns[0], columns[1]
+                assert pk[1] == 'id' and pk[2] == 'INTEGER' and pk[-1] == 1, \
+                    f'{db_path} is corrupt, first column is not "id INTEGER PRIMARY KEY"'
+                assert path[1] == 'path' and path[2] == 'TEXT', \
+                    f'{db_path} is corrupt, second column is not "path TEXT"'
+                # assert ', '.join([f'{col[1]} {col[2]}' for col in columns[2:]]) == sql_columns, \
+                #     f'column mismatch between {db_path} and data'
+            else:
+                sql = f'CREATE TABLE data (id INTEGER PRIMARY KEY AUTOINCREMENT, path TEXT, {sql_columns});'
+                cursor.execute(sql)
 
     def _create_data_dir(self, data_dir: Path, readers: List[DICOMImageReader], temp_db: Path, max_workers: int):
         existing_errors_len = self.errors
@@ -426,7 +484,8 @@ class Database(Logger):
                 if self._custom_headers:
                     # during database creation, we check if the header maintains expected type as per the prior example
                     expected_type = self._custom_headers[key]
-                    assert isinstance(value, expected_type), ValueError(f"Value in custom header '{key}' must be of type '{expected_type.__name__}'")
+                    assert isinstance(value, expected_type), ValueError(
+                        f"Value in custom header '{key}' must be of type '{expected_type.__name__}'")
                 else:
                     assert isinstance(value, (str, int, float)), \
                         ValueError(f"Values in custom header '{key}' must be one of types 'str', 'int', 'float'")
@@ -446,10 +505,11 @@ class Database(Logger):
             return metadata
 
     def _thread_execute(self, db: Path, data_dir: Path, readers: List[DICOMImageReader]):
+        metadata = []
         with sqlite3.connect(db, timeout=10, check_same_thread=False) as conn:
-            metadata = []
             for reader in readers:
                 if md := self._extract_metadata(data_dir, reader):
                     metadata.append({key: value for key, value in md.items() if key in self._headers})
             df_rows = pd.DataFrame.from_dict(metadata, orient='columns')
             df_rows.to_sql(name='data', con=conn, if_exists='append', index=False)
+        return len(metadata)
