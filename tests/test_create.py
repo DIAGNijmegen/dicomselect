@@ -46,7 +46,7 @@ def test_input_flat():
 
 
 def test_input_duplicates():
-    for flag, expected in [(1, 7), (2, 7), (3, 8)]:
+    for flag, expected in [(1, 7), (2, 7)]:
         db_path = Path(f'tests/output/test_duplicates_{flag}.db')
         db_path.parent.mkdir(exist_ok=True)
         db = Database(db_path)

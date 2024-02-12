@@ -212,7 +212,10 @@ class Database(Logger):
             def _collect_readers(root: Path, *filenames: str) -> List[DICOMImageReader]:
                 files: Dict[str, list[str]] = {'.zip': [], '.dcm': []}
                 for file in filenames:
-                    files[Path(file).suffix].append(file)
+                    try:
+                        files[Path(file).suffix].append(file)
+                    except KeyError:
+                         pass
                 files_zip, files_dcm = files['.zip'], files['.dcm']
 
                 if len(files_dcm) >= 1 and len(files_zip) <= 1:
@@ -274,134 +277,10 @@ class Database(Logger):
                                         'latest': datetime.now().strftime("%Y%m%dT%H%M")}, index=[0])
                 df_meta.to_sql(name='meta', con=cursor, if_exists='replace')
 
-            raise Exception('halt')
-
-            base_dir_tqdm = tqdm()
-
-            with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as temp_dir:
-                temp_db = Path(temp_dir) / 'temp.db'
-                print(f'temp db is at {temp_db.as_posix()}')
-
-                readers = self._scan_data_dir(data_dir, max_workers, max_rows)
-                readers_len = len(readers)
-                if readers_len == 0:
-                    raise sqlite3.DataError(f'No DICOM data found in {data_dir} ({self.errors} errors occurred)')
-                print(f"Creating database of {readers_len} DICOMs from {data_dir}.")
-
-                with sqlite3.connect(temp_db, timeout=10) as cursor:
-                    for i, reader in enumerate(readers, start=1):
-                        try:
-                            cursor.execute(
-                                f'CREATE TABLE data (id INTEGER PRIMARY KEY AUTOINCREMENT, path TEXT, {self._create_columns(reader)});')
-                        except Exception as e:
-                            if i < readers_len:
-                                print(f'Error: {str(e)}. Retrying... ({i}/{readers_len})')
-                            else:
-                                raise e
-                        else:
-                            break
-
-                self._create_data_dir(data_dir, readers, temp_db, max_workers)
-
-                with sqlite3.connect(temp_db, timeout=10) as cursor:
-                    df_meta = pd.DataFrame({'datadir': str(data_dir), 'version': __version__}, index=[0])
-                    df_meta.to_sql(name='meta', con=cursor, if_exists='replace')
-
-                if self.path.exists():
-                    os.remove(self.path)
-                shutil.copy(temp_db, self.path)
-
-                print(f"Database created at {self.path} with {self.errors} errors.")
+            print(f"Database created at {self.path} with {self.errors} errors.")
         finally:
             if self.errors > 0:
                 print(f'{self.errors} errors during database create: See {self.path_log} for details')
-
-    def _collect_data(self, parent: Path, *filenames: str) -> List[DICOMImageReader]:
-        """
-        Prepare all data in data_dir as an uninitialized DICOMImageReader
-        """
-        if self._stop_scan:
-            return []
-
-        readers = []
-        files: Dict[str, list[str]] = {'.zip': [], '.dcm': None}
-        for file in filenames:
-            if file.endswith('.zip'):
-                files['.zip'].append(file)
-            if file.endswith('.dcm'):
-                files['.dcm'] = file
-
-        n = len({key for key in files.keys() if files[key]})
-        if n == 1 or self.prefer_mode & PreferMode.PreferZipFile:
-            for zipfile in files['.zip']:
-                readers.append(DICOMImageReader(parent / zipfile, verify_dicom_filenames=self.verify_dcm_filenames,
-                                                additional_tags=self._additional_dicom_tags))
-
-        if files['.dcm'] and n == 1 or self.prefer_mode & PreferMode.PreferDcmFile:
-            readers.append(DICOMImageReader(parent, verify_dicom_filenames=self.verify_dcm_filenames,
-                                            additional_tags=self._additional_dicom_tags))
-
-        return readers
-
-    def _collect_data_walk(self, subdirectory: Path):
-        if self._stop_scan:
-            return []
-
-        readers = []
-        for directory, _, filenames in os.walk(subdirectory,
-                                               onerror=lambda err: self.log(traceback.format_exception(err))):
-            readers.extend(self._collect_data(Path(directory), *filenames))
-        return readers
-
-    def _scan_data_dir(self, data_dir: Path, max_workers: int, max_rows: int):
-        print(f'Scanning {data_dir}... ' + ('' if max_rows < 0 else f'(capped to {max_rows} rows)'))
-        if max_rows < 0:
-            max_rows = math.inf
-
-        chunk_size = max_workers
-        readers = []
-        for directory, subdirectories, filenames in os.walk(data_dir):
-            directory = Path(directory)
-            filenames_zip = [file for file in filenames if file.endswith('.zip')]
-
-            if len(filenames_zip) > 0:  # zipfile multithreading mode
-                if len([file for file in filenames if file.endswith('.dcm')]):
-                    raise NotImplementedError('Found both .dcm and .zip in root directory')
-
-                chunks = [filenames_zip[i:i + chunk_size] for i in range(0, len(filenames_zip), chunk_size)]
-                with tqdm(total=len(filenames), desc='Scanning files') as pbar, ThreadPoolExecutor(
-                        max_workers=max_workers) as pool:
-                    futures = {pool.submit(self._collect_data, directory, *chunk): chunk for chunk in chunks}
-                    for future in as_completed(futures.keys()):
-                        try:
-                            readers.extend(future.result())
-                        except Exception as e:
-                            self.log(e, name='file scan', filenames=futures[future])
-                        pbar.update(chunk_size)
-                        pbar.set_description(f'({self._errors} errors)')
-                        if len(readers) > max_rows:
-                            self._stop_scan = True
-
-            if len(subdirectories) > 1:  # subdirectory multithreading mode
-                with tqdm(total=len(subdirectories), desc='Scanning directories') as pbar, ThreadPoolExecutor(
-                        max_workers=max_workers) as pool:
-                    futures = {pool.submit(self._collect_data_walk, directory / subdir): subdir for subdir in
-                               subdirectories}
-                    for future in as_completed(futures):
-                        try:
-                            readers.extend(future.result())
-                        except Exception as e:
-                            self.log(e, name='dir scan', subdir=futures[future])
-                        pbar.update()
-                        pbar.set_description(f'({self._errors} errors)')
-                        if len(readers) > max_rows:
-                            self._stop_scan = True
-                break
-
-            elif len(subdirectories) == 0:  # single file, simply collect singlethreaded
-                readers.extend(self._collect_data(directory, *filenames))
-
-        return readers if max_rows < 0 else readers[:max_rows]
 
     def _create_or_assert_db(self, db_path: Path, *readers: DICOMImageReader):
         """
@@ -459,20 +338,6 @@ class Database(Logger):
             else:
                 sql = f'CREATE TABLE data (id INTEGER PRIMARY KEY AUTOINCREMENT, path TEXT, {sql_columns});'
                 cursor.execute(sql)
-
-    def _create_data_dir(self, data_dir: Path, readers: List[DICOMImageReader], temp_db: Path, max_workers: int):
-        existing_errors_len = self.errors
-        chunk_size = max_workers
-        chunks = [readers[i:i + chunk_size] for i in range(0, len(readers), chunk_size)]
-        with tqdm(total=len(readers)) as pbar, ThreadPoolExecutor(max_workers=max_workers) as pool:
-            futures = {pool.submit(self._thread_execute, temp_db, data_dir, chunk): chunk for chunk in chunks}
-            for future in as_completed(futures):
-                try:
-                    future.result()
-                except Exception as e:
-                    self.log(e, name='create', DICOMImageReaders=futures[future])
-                pbar.update(chunk_size)
-                pbar.set_description(f'({self.errors - existing_errors_len} errors)')
 
     def _custom_header_func_runner(self, reader: DICOMImageReader, existing_metadata: dict):
         if self._custom_header_func:
