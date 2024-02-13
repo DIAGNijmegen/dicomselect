@@ -225,28 +225,34 @@ class Database(Logger):
                 readers_processed_incr = 0
                 pbar.set_description(f'({readers_added} added, {self.errors} errors)')
 
-            with tqdm() as pbar, ThreadPoolExecutor(max_workers=max_workers) as executor:
-                for root, dirs, filenames in os.walk(data_dir,
-                                                     onerror=lambda err: self.log(traceback.format_exception(err))):
-                    root = Path(root)
-                    for files in [filenames[i:i + reader_batch_size] for i in range(0, len(filenames), reader_batch_size)]:
-                        for reader in self._scan_for_readers(root, *files, **reader_kwargs):
-                            readers_processed_incr += 1
-                            if str(reader.path.relative_to(data_dir)) not in existing_paths:
-                                readers_scanned.append(reader)
-                        readers_processed += readers_processed_incr
+            try:
+                with tqdm() as pbar, ThreadPoolExecutor(max_workers=max_workers) as executor:
+                    for root, dirs, filenames in os.walk(data_dir,
+                                                         onerror=lambda err: self.log(traceback.format_exception(err))):
+                        root = Path(root)
+                        for files in [filenames[i:i + reader_batch_size] for i in range(0, len(filenames), reader_batch_size)]:
+                            for reader in self._scan_for_readers(root, *files, **reader_kwargs):
+                                readers_processed_incr += 1
+                                if str(reader.path.relative_to(data_dir)) not in existing_paths:
+                                    readers_scanned.append(reader)
+                            readers_processed += readers_processed_incr
 
-                        if len(readers_scanned) >= reader_batch_size:
-                            reader_futures |= submit_readers_as_futures(*readers_scanned)
-                            for future in {future for future in reader_futures.keys() if future.done()}:
-                                process_future(future)
-                            readers_scanned.clear()
+                            if len(readers_scanned) >= reader_batch_size:
+                                reader_futures |= submit_readers_as_futures(*readers_scanned)
+                                for future in {future for future in reader_futures.keys() if future.done()}:
+                                    process_future(future)
+                                readers_scanned.clear()
 
-                if len(readers_scanned) > 0:
-                    reader_futures |= submit_readers_as_futures(*readers_scanned)
+                            if max_rows >= 0 and readers_added >= max_rows:
+                                raise InterruptedError()
 
-                for future in as_completed(reader_futures):
-                    process_future(future)
+                    if len(readers_scanned) > 0:
+                        reader_futures |= submit_readers_as_futures(*readers_scanned)
+
+                    for future in as_completed(reader_futures):
+                        process_future(future)
+            except InterruptedError:
+                pass
 
             if readers_processed == 0:
                 raise sqlite3.DataError(f'No DICOM data added in {data_dir} '
