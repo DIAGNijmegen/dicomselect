@@ -7,14 +7,19 @@ import pytest
 from dicomselect import Database, DICOMImageReader
 
 
-def test_input():
-    db_path = Path('tests/output/test.db')
+def prepare(db_path: Path):
+    if db_path.exists():
+        os.remove(db_path)
     db_path.parent.mkdir(exist_ok=True)
-    db = Database(db_path)
+
+
+def test_input():
+    prepare(db_path := Path('tests/output/test.db'))
 
     def custom_header_func(reader: DICOMImageReader):
         return {'custom_header': 'text', 'custom_header_int': 23}
 
+    db = Database(db_path)
     db.create('tests/input/ProstateX', max_workers=2, custom_header_func=custom_header_func)
 
     with sqlite3.connect(db_path) as conn:
@@ -23,9 +28,31 @@ def test_input():
         assert count > 100, f'{db_path} contains an unexpectedly low amount of data ({count} <= 100)'
 
 
+def test_input_existing():
+    prepare(db_path := Path('tests/output/test_existing.db'))
+
+    db = Database(db_path)
+    db.create('tests/input/ProstateX', max_workers=2)
+
+    to_delete = 30
+    count = lambda: conn.execute('SELECT COUNT(*) FROM DATA;').fetchone()[0]
+
+    with sqlite3.connect(db_path) as conn:
+        count_before = count()
+        conn.execute(f'DELETE FROM data WHERE ROWID IN (SELECT ROWID FROM data ORDER BY ROWID LIMIT {to_delete})')
+        count_after = count()
+        assert count_after == count_before - to_delete
+
+    db.create('tests/input/ProstateX', max_workers=2)
+
+    with sqlite3.connect(db_path) as conn:
+        count_after = count()
+        assert count_after == count_before
+
+
 def test_input_empty():
-    db_path = Path('tests/output/test_empty.db')
-    db_path.parent.mkdir(exist_ok=True)
+    prepare(db_path := Path('tests/output/test_empty.db'))
+
     db = Database(db_path)
 
     with pytest.raises(sqlite3.DataError):
@@ -33,10 +60,9 @@ def test_input_empty():
 
 
 def test_input_flat():
-    db_path = Path('tests/output/test_flat.db')
-    db_path.parent.mkdir(exist_ok=True)
-    db = Database(db_path)
+    prepare(db_path := Path('tests/output/test_flat.db'))
 
+    db = Database(db_path)
     db.create('tests/input/ProstateX-flat', max_workers=1)
 
     with sqlite3.connect(db_path) as conn:
@@ -46,9 +72,9 @@ def test_input_flat():
 
 
 def test_input_duplicates():
-    for flag, expected in [(1, 7), (2, 7)]:
-        db_path = Path(f'tests/output/test_duplicates_{flag}.db')
-        db_path.parent.mkdir(exist_ok=True)
+    for flag, expected in [(1, 7), (2, 8)]:
+        prepare(db_path := Path(f'tests/output/test_duplicates_{flag}.db'))
+
         db = Database(db_path)
         db.prefer_mode = flag
         db.create('tests/input/ProstateX-duplicates', max_workers=1)
@@ -62,9 +88,8 @@ def test_input_duplicates():
 @pytest.mark.skipif(not os.path.exists('tests/input/temp') or len(os.listdir('tests/input/temp')) == 0,
                     reason='gitignored tests/input/temp directory is empty')
 def test_input_temp():
-    db_path = Path('tests/output/test_temp.db')
-    db_path.parent.mkdir(exist_ok=True)
+    prepare(db_path := Path('tests/output/test_temp.db'))
+
     db = Database(db_path)
     db.verify_dcm_filenames = False
-
     db.create('tests/input/temp', max_workers=1, max_rows=1)

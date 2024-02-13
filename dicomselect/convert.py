@@ -73,7 +73,10 @@ class Convert:
         for suffix, image in convert_dict.items():
             name = str(self.target) + suffix + extension
             target = target_dir / name
-            target.parent.mkdir(parents=True, exist_ok=exist_ok)
+            if target.exists() and not exist_ok:
+                continue
+
+            target.parent.mkdir(parents=True, exist_ok=True)
             target_tmp = target.parent / ('tmp_' + target.name)
             sitk.WriteImage(image, target_tmp.as_posix(), useCompression=True)
             os.replace(target_tmp, target)
@@ -216,7 +219,7 @@ class Plan(Logger):
             Note that multiple converted files from one image will not be cached and will be marked for deletion in future
             plans due to the anonymous nature of this function.
         exist_ok:
-            If exist_ok is true, FileExistsError exceptions will be ignored.
+            If exist_ok is true, conversion will overwrite existing files.
         """
         self._validate()
         self.init_logger(self.target_dir / LOG_FILENAME)

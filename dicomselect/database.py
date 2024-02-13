@@ -1,15 +1,12 @@
 import binascii
-import math
 import os
 import re
-import shutil
 import sqlite3
-import tempfile
 import traceback
-from concurrent.futures import ThreadPoolExecutor, as_completed
+from concurrent.futures import ThreadPoolExecutor, as_completed, Future
+from datetime import datetime
 from os import PathLike
 from pathlib import Path
-from datetime import datetime
 from typing import Dict, Callable, Union, Optional, List
 
 import pandas as pd
@@ -105,7 +102,7 @@ class Database(Logger):
 
         # official sqlite3 file header
         if not file_header.startswith("53514c69746520666f726d6174203300"):
-            raise sqlite3.DatabaseError(f'{self.path} does not appear to be a valid database')
+            raise sqlite3.DatabaseError(f'{self.path} does not appear to be a valid database (incorrect header)')
 
         db_version = __version__.split('.')
         this_db_version = self.version.split('.')
@@ -204,72 +201,56 @@ class Database(Logger):
             else:
                 print(f"Creating a DICOM database from {data_dir}.")
 
-            readers = []
+            readers_scanned = []
             reader_kwargs = {'verify_dicom_filenames': self.verify_dcm_filenames,
                              'additional_tags': self._additional_dicom_tags}
-            readers_processed, readers_added = 0, 0
+            readers_processed, readers_processed_incr, readers_added = 0, 0, 0
+            reader_futures = {}
+            reader_batch_size = 100
 
-            def _collect_readers(root: Path, *filenames: str) -> List[DICOMImageReader]:
-                files: Dict[str, list[str]] = {'.zip': [], '.dcm': []}
-                for file in filenames:
-                    try:
-                        files[Path(file).suffix].append(file)
-                    except KeyError:
-                         pass
-                files_zip, files_dcm = files['.zip'], files['.dcm']
-
-                if len(files_dcm) >= 1 and len(files_zip) <= 1:
-                    if len(files_zip) == 1 and self.prefer_mode & PreferMode.PreferZipFile:
-                        yield DICOMImageReader(root / files_zip.pop(), **reader_kwargs)
-                    else:
-                        yield DICOMImageReader(root, **reader_kwargs)
-
-                if len(files_zip) > 1:
-                    for zipfile in files_zip:
-                        yield DICOMImageReader(root / zipfile, **reader_kwargs)
-
-            def process_readers_as_futures(*readers: DICOMImageReader) -> dict:
+            def submit_readers_as_futures(*readers: DICOMImageReader) -> dict:
                 if not self._headers:
                     self._create_or_assert_db(db, *readers)
                 return {executor.submit(self._thread_execute, db, data_dir, readers): readers}
 
-            with tqdm() as pbar, ThreadPoolExecutor(max_workers=10) as executor:
-                futures = {}
+            def process_future(future: Future):
+                nonlocal readers_processed_incr, readers_added
+                try:
+                    readers_added += future.result()
+                except Exception as e:
+                    self.log(e, name='create', DICOMImageReaders=reader_futures[future])
+
+                reader_futures.pop(future)
+                pbar.update(readers_processed_incr)
+                readers_processed_incr = 0
+                pbar.set_description(f'({readers_added} added, {self.errors} errors)')
+
+            with tqdm() as pbar, ThreadPoolExecutor(max_workers=max_workers) as executor:
                 for root, dirs, filenames in os.walk(data_dir,
                                                      onerror=lambda err: self.log(traceback.format_exception(err))):
                     root = Path(root)
-                    for files in [filenames[i:i + 100] for i in range(0, len(filenames), 100)]:
-                        for reader in _collect_readers(root, *files):
-                            readers_processed += 1
+                    for files in [filenames[i:i + reader_batch_size] for i in range(0, len(filenames), reader_batch_size)]:
+                        for reader in self._scan_for_readers(root, *files, **reader_kwargs):
+                            readers_processed_incr += 1
                             if str(reader.path.relative_to(data_dir)) not in existing_paths:
-                                readers.append(reader)
+                                readers_scanned.append(reader)
+                        readers_processed += readers_processed_incr
 
-                        if len(readers) > 0:
-                            futures |= process_readers_as_futures(*readers)
-                            for future in {future for future in futures.keys() if future.done()}:
-                                try:
-                                    readers_added += future.result()
-                                except Exception as e:
-                                    self.log(e, name='create', DICOMImageReaders=futures[future])
+                        if len(readers_scanned) >= reader_batch_size:
+                            reader_futures |= submit_readers_as_futures(*readers_scanned)
+                            for future in {future for future in reader_futures.keys() if future.done()}:
+                                process_future(future)
+                            readers_scanned.clear()
 
-                                futures.pop(future)
-                                pbar.update(readers_processed)
-                                readers_processed = 0
-                                pbar.set_description(f'({readers_added} added, {self.errors} errors)')
-                            readers.clear()
+                if len(readers_scanned) > 0:
+                    reader_futures |= submit_readers_as_futures(*readers_scanned)
 
-            if len(readers) > 0:
-                futures |= process_readers_as_futures(*readers)
-                for future in as_completed(futures):
-                    try:
-                        readers_added += future.result()
-                    except Exception as e:
-                        self.log(e, name='create', DICOMImageReaders=futures[future])
+                for future in as_completed(reader_futures):
+                    process_future(future)
 
-                    futures.pop(future)
-                    pbar.update(readers_processed)
-                    readers_processed = 0
-                    pbar.set_description(f'({readers_added} added, {self.errors} errors)')
+            if readers_processed == 0:
+                raise sqlite3.DataError(f'No DICOM data added in {data_dir} '
+                                        f'(0 processed, {self.errors} errors occurred)')
 
             with sqlite3.connect(db, timeout=10) as cursor:
                 df_meta = pd.DataFrame({'datadir': str(data_dir),
@@ -277,16 +258,35 @@ class Database(Logger):
                                         'latest': datetime.now().strftime("%Y%m%dT%H%M")}, index=[0])
                 df_meta.to_sql(name='meta', con=cursor, if_exists='replace')
 
-            print(f"Database created at {self.path} with {self.errors} errors.")
+            print(f"Database created at {self.path} "
+                  f"({readers_processed} processed, {readers_added} added, {self.errors} errors occurred).")
         finally:
             if self.errors > 0:
                 print(f'{self.errors} errors during database create: See {self.path_log} for details')
+
+    def _scan_for_readers(self, root: Path, *filenames: str, **kwargs) -> List[DICOMImageReader]:
+        files: Dict[str, list[str]] = {'.zip': [], '.dcm': []}
+        for file in filenames:
+            try:
+                files[Path(file).suffix].append(file)
+            except KeyError:
+                 pass
+        files_zip, files_dcm = files['.zip'], files['.dcm']
+
+        if len(files_dcm) > 0 and len(files_zip) <= 1:
+            if len(files_zip) == 1 and self.prefer_mode & PreferMode.PreferZipFile:
+                yield DICOMImageReader(root / files_zip.pop(), **kwargs)
+            else:
+                yield DICOMImageReader(root, **kwargs)
+
+        if len(files_zip) > 0:
+            for zipfile in files_zip:
+                yield DICOMImageReader(root / zipfile, **kwargs)
 
     def _create_or_assert_db(self, db_path: Path, *readers: DICOMImageReader):
         """
         Obtain columns given any (uninitialized) DICOMImageReader
         """
-
         def create_columns(reader: DICOMImageReader):
             dicom_columns, custom_columns = [], []
 
@@ -357,24 +357,20 @@ class Database(Logger):
             return custom_metadata
         return {}
 
-    def _extract_metadata(self, data_dir: Path, reader: DICOMImageReader):
-        metadata = dict()
-        try:
-            metadata = reader.metadata.copy()
-            metadata["path"] = str(reader.path.relative_to(data_dir))
-            metadata |= self._custom_header_func_runner(reader, metadata)
-            reader.clear()
-        except BaseException as e:
-            self.log(e)
-        if metadata:
-            return metadata
-
     def _thread_execute(self, db: Path, data_dir: Path, readers: List[DICOMImageReader]):
         metadata = []
         with sqlite3.connect(db, timeout=10, check_same_thread=False) as conn:
             for reader in readers:
-                if md := self._extract_metadata(data_dir, reader):
-                    metadata.append({key: value for key, value in md.items() if key in self._headers})
+                meta = dict()
+                try:
+                    meta = reader.metadata.copy()
+                    meta["path"] = str(reader.path.relative_to(data_dir))
+                    meta |= self._custom_header_func_runner(reader, meta)
+                    reader.clear()
+                except BaseException as e:
+                    self.log(e)
+                if meta:
+                    metadata.append({key: value for key, value in meta.items() if key in self._headers})
             df_rows = pd.DataFrame.from_dict(metadata, orient='columns')
             df_rows.to_sql(name='data', con=conn, if_exists='append', index=False)
         return len(metadata)

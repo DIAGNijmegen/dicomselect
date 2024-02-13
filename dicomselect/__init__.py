@@ -4,5 +4,4 @@ from dicomselect.convert import CustomPostprocessFunction
 from dicomselect.__version__ import __version__
 
 
-def version() -> str:
-    return __version__
+version = __version__
