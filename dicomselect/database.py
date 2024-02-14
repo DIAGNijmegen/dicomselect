@@ -332,10 +332,8 @@ class Database(Logger):
         db_path_exists = db_path.exists()
         column_sets = []
         create_column_error: Exception | None = None
-        print('\nVerifying db ...' if db_path_exists else '\nInitializing db ...')
-        for reader in readers[:5]:
+        for reader in tqdm(readers[:10], desc='Verifying' if db_path_exists else 'Initializing'):
             try:
-
                 column_sets.append(create_columns(reader))
             except Exception as e:
                 create_column_error = e
