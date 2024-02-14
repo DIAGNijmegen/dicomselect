@@ -8,8 +8,9 @@ from dicomselect import Database, DICOMImageReader
 
 
 def prepare(db_path: Path):
-    if db_path.exists():
-        os.remove(db_path)
+    for path in [db_path, db_path.with_suffix('.pending.db')]:
+        if path.exists():
+            os.remove(path)
     db_path.parent.mkdir(exist_ok=True)
 
 
@@ -46,7 +47,7 @@ def test_input_existing():
     def custom_header_func(reader: DICOMImageReader):
         return {'custom_header': 'text', 'custom_header_int': 23}
 
-    db.create('tests/input/ProstateX', max_workers=2)
+    db.create('tests/input/ProstateX', max_workers=2, custom_header_func=custom_header_func, update=True)
 
     with sqlite3.connect(db_path) as conn:
         count_after = count()
@@ -95,4 +96,4 @@ def test_input_temp():
 
     db = Database(db_path)
     db.verify_dcm_filenames = False
-    db.create('tests/input/temp', max_workers=1, max_rows=1)
+    db.create('tests/input/temp', max_workers=1, max_rows=1000)

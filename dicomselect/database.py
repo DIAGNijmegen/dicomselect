@@ -1,6 +1,7 @@
 import binascii
 import os
 import re
+import shutil
 import sqlite3
 import traceback
 from concurrent.futures import ThreadPoolExecutor, as_completed, Future
@@ -187,25 +188,31 @@ class Database(Logger):
             Each tag should be formatted as shown in the DICOM tag library, eg. '(0002,0000)'.
         """
         data_dir = Path(data_dir).absolute()
+        db = self.path.with_suffix('.db')
+        db_pending = db.with_suffix('.pending.db')
 
         self.init_logger(self.path.with_suffix('.log'))
+        self._headers = None
         self._custom_header_func = custom_header_func
         self._additional_dicom_tags = additional_dicom_tags
 
-        db = self.path.with_suffix('.db')
-
-        existing_paths = set()
         if db.exists():
-            with sqlite3.connect(db, timeout=10) as cursor:
-                existing_paths = {row[0] for row in cursor.execute('SELECT path FROM data').fetchall()}
+            with sqlite3.connect(db) as cursor:
                 try:
                     cursor.execute("SELECT version FROM meta;")
                 except sqlite3.OperationalError:
                     if not update:
                         return  # db exists and we do not wish to update
+            if not db_pending.exists():
+                shutil.copy(db, db_pending)
             print(f"Updating DICOM database {db} from {data_dir}.")
         else:
             print(f"Creating DICOM database from {data_dir}.")
+
+        existing_paths = set()
+        if db_pending.exists():
+            with sqlite3.connect(db_pending) as cursor:
+                existing_paths = {row[0] for row in cursor.execute('SELECT path FROM data').fetchall()}
 
         try:
             readers_scanned = []
@@ -217,8 +224,8 @@ class Database(Logger):
 
             def submit_readers_as_futures(*readers: DICOMImageReader) -> dict:
                 if not self._headers:
-                    self._create_or_assert_db(db, *readers)
-                return {executor.submit(self._thread_execute, db, data_dir, readers): readers}
+                    self._create_or_assert_db(db_pending, *readers)
+                return {executor.submit(self._thread_execute, db_pending, data_dir, readers): readers}
 
             def process_future(future: Future):
                 nonlocal readers_processed_incr, readers_added
@@ -238,10 +245,10 @@ class Database(Logger):
                                                          onerror=lambda err: self.log(traceback.format_exception(err))):
                         root = Path(root)
                         for files in [filenames[i:i + reader_batch_size] for i in range(0, len(filenames), reader_batch_size)]:
-                            for r, reader in enumerate(self._scan_for_readers(root, *files, **reader_kwargs)):
+                            for reader in self._scan_for_readers(root, *files, **reader_kwargs):
+                                readers_processed_incr += 1
                                 if str(reader.path.relative_to(data_dir)) not in existing_paths:
                                     readers_scanned.append(reader)
-                            readers_processed_incr += r
                             readers_processed += readers_processed_incr
 
                             if len(readers_scanned) >= reader_batch_size:
@@ -262,15 +269,18 @@ class Database(Logger):
                 pass
 
             if readers_processed == 0:
-                raise sqlite3.DataError(f'No DICOM data added in {data_dir} '
+                raise sqlite3.DataError(f'No DICOM data added using {data_dir} '
                                         f'(0 processed, {self.errors} errors occurred)')
 
-            with sqlite3.connect(db, timeout=10) as cursor:
+            with sqlite3.connect(db_pending) as cursor:
                 df_meta = pd.DataFrame({'datadir': str(data_dir),
                                         'version': __version__,
                                         'latest': datetime.now().strftime("%Y%m%dT%H%M")}, index=[0])
                 df_meta.to_sql(name='meta', con=cursor, if_exists='replace')
+            cursor.close()
 
+            shutil.copy(db_pending, db)
+            os.remove(db_pending)
             print(f"Database created at {self.path} "
                   f"({readers_processed} processed, {readers_added} added, {self.errors} errors occurred).")
         finally:
@@ -320,38 +330,38 @@ class Database(Logger):
             if dicom_metadata is None or len(dicom_columns) == 0:
                 raise sqlite3.DataError('No DICOM data found')
 
-            self._headers = set(dicom_metadata.keys()).union(set(custom_metadata.keys()))
-            return ', '.join(sorted(dicom_columns + custom_columns))
+            return set(sorted(dicom_columns + custom_columns))
 
-        readers_len = len(readers)
-        sql, sql_columns = None, ''
-        for i, reader in enumerate(readers, start=1):
+        column_sets = []
+        create_column_error: Exception | None = None
+        for reader in readers:
             try:
                 # self._headers is defined within create_columns(...)
-                sql_columns = create_columns(reader)
+                column_sets.append(create_columns(reader))
             except Exception as e:
-                if i < readers_len:
-                    print(f'Error: {str(e)}. Retrying... ({i}/{readers_len})')
-                else:
-                    raise e
-            else:
-                break
+                create_column_error = e
+                continue
+        if create_column_error:
+            raise create_column_error
+
+        columns = {column for column_set in column_sets for column in column_set}
+        self._headers = {c.split(' ')[0] for c in columns} | {'path'}
 
         db_path_exists = db_path.exists()
-        with sqlite3.connect(db_path, timeout=10) as cursor:
+        with sqlite3.connect(db_path) as cursor:
             if db_path_exists:
-                columns = cursor.execute("PRAGMA table_info(data)").fetchall()
-                pk, path = columns[0], columns[1]
+                columns_existing = cursor.execute("PRAGMA table_info(data)").fetchall()
+                pk, path = columns_existing[0], columns_existing[1]
                 assert pk[1] == 'id' and pk[2] == 'INTEGER' and pk[-1] == 1, \
                     f'{db_path} is corrupt, first column is not "id INTEGER PRIMARY KEY"'
                 assert path[1] == 'path' and path[2] == 'TEXT', \
                     f'{db_path} is corrupt, second column is not "path TEXT"'
-
-                # assert ', '.join([f'{col[1]} {col[2]}' for col in columns[2:]]) == sql_columns, \
-                #     f'column mismatch between {db_path} and data'
+                missing_columns = columns.difference({f'{c[1]} {c[2]}' for c in columns_existing[2:]})
+                for sql in [f'ALTER TABLE data ADD COLUMN {c}' for c in missing_columns]:
+                    cursor.execute(sql)
             else:
-                sql = f'CREATE TABLE data (id INTEGER PRIMARY KEY AUTOINCREMENT, path TEXT, {sql_columns});'
-                cursor.execute(sql)
+                sql_columns = ', '.join(columns)
+                cursor.execute(f'CREATE TABLE data (id INTEGER PRIMARY KEY AUTOINCREMENT, path TEXT, {sql_columns});')
 
     def _custom_header_func_runner(self, reader: DICOMImageReader, existing_metadata: dict):
         if self._custom_header_func:
