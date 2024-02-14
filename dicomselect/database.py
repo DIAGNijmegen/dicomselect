@@ -218,7 +218,7 @@ class Database(Logger):
             readers_scanned = []
             reader_kwargs = {'verify_dicom_filenames': self.verify_dcm_filenames,
                              'additional_tags': self._additional_dicom_tags}
-            readers_processed, readers_processed_incr, readers_added = 0, 0, 0
+            readers_added = 0
             reader_futures = {}
             reader_batch_size = 100
 
@@ -228,28 +228,25 @@ class Database(Logger):
                 return {executor.submit(self._thread_execute, db_pending, data_dir, readers): readers}
 
             def process_future(future: Future):
-                nonlocal readers_processed_incr, readers_added
+                nonlocal readers_added
                 try:
                     readers_added += future.result()
                 except Exception as e:
                     self.log(e, name='create', DICOMImageReaders=reader_futures[future])
 
                 reader_futures.pop(future)
-                pbar.update(readers_processed_incr)
-                readers_processed_incr = 0
-                pbar.set_description(f'({readers_added} added, {self.errors} errors)')
+                progress.set_postfix_str(f'{readers_added} added, {self.errors} errors')
 
             try:
-                with tqdm() as pbar, ThreadPoolExecutor(max_workers=max_workers) as executor:
+                with tqdm() as progress, ThreadPoolExecutor(max_workers=max_workers) as executor:
                     for root, dirs, filenames in os.walk(data_dir,
                                                          onerror=lambda err: self.log(traceback.format_exception(err))):
                         root = Path(root)
                         for files in [filenames[i:i + reader_batch_size] for i in range(0, len(filenames), reader_batch_size)]:
                             for reader in self._scan_for_readers(root, *files, **reader_kwargs):
-                                readers_processed_incr += 1
+                                progress.update()
                                 if str(reader.path.relative_to(data_dir)) not in existing_paths:
                                     readers_scanned.append(reader)
-                            readers_processed += readers_processed_incr
 
                             if len(readers_scanned) >= reader_batch_size:
                                 reader_futures |= submit_readers_as_futures(*readers_scanned)
@@ -268,7 +265,7 @@ class Database(Logger):
             except InterruptedError:
                 pass
 
-            if readers_processed == 0:
+            if progress.n == 0:
                 raise sqlite3.DataError(f'No DICOM data added using {data_dir} '
                                         f'(0 processed, {self.errors} errors occurred)')
 
@@ -282,7 +279,7 @@ class Database(Logger):
             shutil.copy(db_pending, db)
             os.remove(db_pending)
             print(f"Database created at {self.path} "
-                  f"({readers_processed} processed, {readers_added} added, {self.errors} errors occurred).")
+                  f"({progress.n} processed, {readers_added} added, {self.errors} errors occurred).")
         finally:
             if self.errors > 0:
                 print(f'{self.errors} errors during database create: See {self.path_log} for details')
