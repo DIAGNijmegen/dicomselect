@@ -163,7 +163,8 @@ class Database(Logger):
 
         return Plan(self.data_dir, converts)
 
-    def create(self, data_dir: PathLike, update: bool = False, max_workers: int = 4, max_rows: int = -1,
+    def create(self, data_dir: PathLike, update: bool = False, batch_size: int = 100,
+               max_workers: int = 4, max_rows: int = -1, max_init: int = 10,
                custom_header_func: Optional[CustomHeaderFunction] = None,
                additional_dicom_tags: list[str] = None):
         """
@@ -175,10 +176,14 @@ class Database(Logger):
             Directory containing .dcm data or dicom.zip data.
         update: bool
             If the db exists and is complete, will force the database to rescan the data_dir for any new data.
+        batch_size: int
+            Number of DICOMImageReader to process per worker.
         max_workers
             Max number of workers for parallel execution of database creation.
         max_rows
             Max rows sets the maximum number of rows in the database. Useful when doing a test run.
+        max_init
+            Max number of items to scout, in order to define the columns for the database. Minimum 1.
         custom_header_func
             Create custom headers by returning a dict of [str, str | int | float] using DICOMImageReader.
             Note that using DICOMImageReader.image is a heavy operation and will significantly slow down database
@@ -220,11 +225,12 @@ class Database(Logger):
                              'additional_tags': self._additional_dicom_tags}
             readers_added = 0
             reader_futures = {}
-            reader_batch_size = 100
+            reader_batch_size = max(0, batch_size)
+            max_init = max(1, max_init)
 
             def submit_readers_as_futures(*readers: DICOMImageReader) -> dict:
                 if not self._headers:
-                    self._create_or_assert_db(db_pending, *readers)
+                    self._create_or_assert_db(db_pending, max_init, *readers)
                 return {executor.submit(self._thread_execute, db_pending, data_dir, readers): readers}
 
             def process_future(future: Future):
@@ -303,7 +309,7 @@ class Database(Logger):
             for zipfile in files_zip:
                 yield DICOMImageReader(root / zipfile, **kwargs)
 
-    def _create_or_assert_db(self, db_path: Path, *readers: DICOMImageReader):
+    def _create_or_assert_db(self, db_path: Path, max_init: int, *readers: DICOMImageReader):
         """
         Obtain columns given any (uninitialized) DICOMImageReader
         """
@@ -332,7 +338,7 @@ class Database(Logger):
         db_path_exists = db_path.exists()
         column_sets = []
         create_column_error: Exception | None = None
-        for reader in tqdm(readers[:10], desc='Verifying' if db_path_exists else 'Initializing'):
+        for reader in tqdm(readers[:max_init], leave=None, desc='Verifying' if db_path_exists else 'Initializing'):
             try:
                 column_sets.append(create_columns(reader))
             except Exception as e:
