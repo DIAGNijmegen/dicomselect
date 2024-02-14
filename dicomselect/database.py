@@ -329,11 +329,13 @@ class Database(Logger):
 
             return set(sorted(dicom_columns + custom_columns))
 
+        db_path_exists = db_path.exists()
         column_sets = []
         create_column_error: Exception | None = None
-        for reader in readers:
+        print('\nVerifying db ...' if db_path_exists else '\nInitializing db ...')
+        for reader in readers[:5]:
             try:
-                # self._headers is defined within create_columns(...)
+
                 column_sets.append(create_columns(reader))
             except Exception as e:
                 create_column_error = e
@@ -344,7 +346,6 @@ class Database(Logger):
         columns = {column for column_set in column_sets for column in column_set}
         self._headers = {c.split(' ')[0] for c in columns} | {'path'}
 
-        db_path_exists = db_path.exists()
         with sqlite3.connect(db_path) as cursor:
             if db_path_exists:
                 columns_existing = cursor.execute("PRAGMA table_info(data)").fetchall()
