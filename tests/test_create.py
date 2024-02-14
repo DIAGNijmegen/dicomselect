@@ -43,6 +43,9 @@ def test_input_existing():
         count_after = count()
         assert count_after == count_before - to_delete
 
+    def custom_header_func(reader: DICOMImageReader):
+        return {'custom_header': 'text', 'custom_header_int': 23}
+
     db.create('tests/input/ProstateX', max_workers=2)
 
     with sqlite3.connect(db_path) as conn:

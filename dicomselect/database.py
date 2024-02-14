@@ -162,7 +162,7 @@ class Database(Logger):
 
         return Plan(self.data_dir, converts)
 
-    def create(self, data_dir: PathLike, max_workers: int = 4, max_rows: int = -1,
+    def create(self, data_dir: PathLike, update: bool = False, max_workers: int = 4, max_rows: int = -1,
                custom_header_func: Optional[CustomHeaderFunction] = None,
                additional_dicom_tags: list[str] = None):
         """
@@ -172,12 +172,14 @@ class Database(Logger):
         ----------
         data_dir: PathLike
             Directory containing .dcm data or dicom.zip data.
+        update: bool
+            If the db exists and is complete, will force the database to rescan the data_dir for any new data.
         max_workers
             Max number of workers for parallel execution of database creation.
         max_rows
             Max rows sets the maximum number of rows in the database. Useful when doing a test run.
         custom_header_func
-            Create custom headers by returning a dict of [str, str | int | float] using the dicom reader.
+            Create custom headers by returning a dict of [str, str | int | float] using DICOMImageReader.
             Note that using DICOMImageReader.image is a heavy operation and will significantly slow down database
             creation speed
         additional_dicom_tags
@@ -186,21 +188,26 @@ class Database(Logger):
         """
         data_dir = Path(data_dir).absolute()
 
-        self.init_logger(self.path.with_suffix('.part.log'))
+        self.init_logger(self.path.with_suffix('.log'))
         self._custom_header_func = custom_header_func
         self._additional_dicom_tags = additional_dicom_tags
 
+        db = self.path.with_suffix('.db')
+
+        existing_paths = set()
+        if db.exists():
+            with sqlite3.connect(db, timeout=10) as cursor:
+                existing_paths = {row[0] for row in cursor.execute('SELECT path FROM data').fetchall()}
+                try:
+                    cursor.execute("SELECT version FROM meta;")
+                except sqlite3.OperationalError:
+                    if not update:
+                        return  # db exists and we do not wish to update
+            print(f"Updating DICOM database {db} from {data_dir}.")
+        else:
+            print(f"Creating DICOM database from {data_dir}.")
+
         try:
-            db = self.path.with_suffix('.db')
-
-            existing_paths = set()
-            if db.exists():
-                print(f"Updating DICOM database {db} from {data_dir}.")
-                with sqlite3.connect(db, timeout=10) as cursor:
-                    existing_paths = {row[0] for row in cursor.execute('SELECT path FROM data').fetchall()}
-            else:
-                print(f"Creating a DICOM database from {data_dir}.")
-
             readers_scanned = []
             reader_kwargs = {'verify_dicom_filenames': self.verify_dcm_filenames,
                              'additional_tags': self._additional_dicom_tags}
@@ -231,10 +238,10 @@ class Database(Logger):
                                                          onerror=lambda err: self.log(traceback.format_exception(err))):
                         root = Path(root)
                         for files in [filenames[i:i + reader_batch_size] for i in range(0, len(filenames), reader_batch_size)]:
-                            for reader in self._scan_for_readers(root, *files, **reader_kwargs):
-                                readers_processed_incr += 1
+                            for r, reader in enumerate(self._scan_for_readers(root, *files, **reader_kwargs)):
                                 if str(reader.path.relative_to(data_dir)) not in existing_paths:
                                     readers_scanned.append(reader)
+                            readers_processed_incr += r
                             readers_processed += readers_processed_incr
 
                             if len(readers_scanned) >= reader_batch_size:
@@ -331,7 +338,7 @@ class Database(Logger):
                 break
 
         db_path_exists = db_path.exists()
-        with (sqlite3.connect(db_path, timeout=10) as cursor):
+        with sqlite3.connect(db_path, timeout=10) as cursor:
             if db_path_exists:
                 columns = cursor.execute("PRAGMA table_info(data)").fetchall()
                 pk, path = columns[0], columns[1]
@@ -339,6 +346,7 @@ class Database(Logger):
                     f'{db_path} is corrupt, first column is not "id INTEGER PRIMARY KEY"'
                 assert path[1] == 'path' and path[2] == 'TEXT', \
                     f'{db_path} is corrupt, second column is not "path TEXT"'
+
                 # assert ', '.join([f'{col[1]} {col[2]}' for col in columns[2:]]) == sql_columns, \
                 #     f'column mismatch between {db_path} and data'
             else:
