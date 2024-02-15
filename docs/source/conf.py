@@ -1,0 +1,58 @@
+# Configuration file for the Sphinx documentation builder.
+#
+# For the full list of built-in configuration values, see the documentation:
+# https://www.sphinx-doc.org/en/master/usage/configuration.html
+
+import os
+import sys
+
+from sphinx.application import Sphinx
+
+sys.path.insert(0, os.path.abspath('../dicomselect'))
+
+# -- Project information -----------------------------------------------------
+# https://www.sphinx-doc.org/en/master/usage/configuration.html#project-information
+
+project = 'dicomselect'
+copyright = '2024, C.R. Noordman'
+author = 'C.R. Noordman'
+release = '0.10.0'
+
+# -- General configuration ---------------------------------------------------
+# https://www.sphinx-doc.org/en/master/usage/configuration.html#general-configuration
+
+extensions = [
+    'sphinx.ext.autodoc',
+    'sphinx.ext.napoleon',
+    'sphinx.ext.autodoc.typehints'
+]
+
+templates_path = ['_templates']
+exclude_patterns = []
+autodoc_typehints = "both"
+
+# -- Options for HTML output -------------------------------------------------
+# https://www.sphinx-doc.org/en/master/usage/configuration.html#options-for-html-output
+
+html_theme = 'alabaster'
+html_static_path = ['_static']
+html_css_files = [
+    'custom.css',
+]
+
+
+def skip_undocumented_members(app: Sphinx, what: str, name: str, obj, skip: bool, options):
+    doc = obj.__doc__
+    has_docstring = doc is not None and len(doc.strip()) > 0
+
+    if name.startswith('_'):  # always skip private methods
+        return True
+
+    if not has_docstring and isinstance(obj, property):  # do not skip empty public properties
+        return False
+
+    return doc is None or doc.strip() == "" or 'sphinx-skip' in doc
+
+
+def setup(app: Sphinx):
+    app.connect("autodoc-skip-member", skip_undocumented_members)
