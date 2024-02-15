@@ -26,7 +26,7 @@ def test_input():
     with sqlite3.connect(db_path) as conn:
         count = conn.execute('SELECT COUNT(*) FROM DATA;').fetchone()[0]
         assert count > 0, f'{db_path} contains no data ({count} > 0)'
-        assert count > 100, f'{db_path} contains an unexpectedly low amount of data ({count} <= 100)'
+        assert count == 111
 
 
 def test_input_existing():
@@ -40,6 +40,7 @@ def test_input_existing():
 
     with sqlite3.connect(db_path) as conn:
         count_before = count()
+        assert count_before == 111
         conn.execute(f'DELETE FROM data WHERE ROWID IN (SELECT ROWID FROM data ORDER BY ROWID LIMIT {to_delete})')
         count_after = count()
         assert count_after == count_before - to_delete
