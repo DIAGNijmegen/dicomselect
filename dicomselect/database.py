@@ -29,6 +29,20 @@ class PreferMode:
 
 
 class Database(Logger):
+    """
+    A class for creating and interacting with a database of DICOM data header information.
+
+    This class allows for the creation of a database file (.db) which stores DICOM data header information.
+    It supports querying the database to filter and retrieve specific data rows, and can convert the results of
+    queries into more accessible file formats like mha or nii.gz.
+
+    The database supports context management (`with` statement) for querying, as well as explicit open and close
+    methods for database connections. Query objects returned can be manipulated similar to sets to filter down rows in the
+    database. These can be used to specify the parameters for a data conversion.
+
+    Args:
+        db_path: The file system path where the database file (.db) will be created or accessed.
+    """
     def __init__(self, db_path: PathLike):
         super().__init__()
 
