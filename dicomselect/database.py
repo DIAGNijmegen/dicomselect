@@ -384,19 +384,19 @@ class Database(Logger):
         return {}
 
     def _thread_execute(self, db: Path, data_dir: Path, readers: List[DICOMImageReader]):
-        metadata = []
+        metadata: dict | list = []
+        for reader in readers:
+            try:
+                meta = reader.metadata.copy()
+                meta["path"] = str(reader.path.relative_to(data_dir))
+                meta |= self._custom_header_func_runner(reader, meta)
+                reader.clear()
+            except BaseException as e:
+                self.log(e)
+                return 0
+            if meta:
+                metadata.append({key: value for key, value in meta.items() if key in self._headers})
+        df_rows = pd.DataFrame.from_dict(metadata, orient='columns')
         with sqlite3.connect(db, timeout=10, check_same_thread=False) as conn:
-            for reader in readers:
-                meta = dict()
-                try:
-                    meta = reader.metadata.copy()
-                    meta["path"] = str(reader.path.relative_to(data_dir))
-                    meta |= self._custom_header_func_runner(reader, meta)
-                    reader.clear()
-                except BaseException as e:
-                    self.log(e)
-                if meta:
-                    metadata.append({key: value for key, value in meta.items() if key in self._headers})
-            df_rows = pd.DataFrame.from_dict(metadata, orient='columns')
             df_rows.to_sql(name='data', con=conn, if_exists='append', index=False)
         return len(metadata)
