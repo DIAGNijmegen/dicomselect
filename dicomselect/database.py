@@ -227,11 +227,11 @@ class Database(Logger):
             reader_kwargs = {'verify_dicom_filenames': self.verify_dcm_filenames,
                              'additional_tags': self._additional_dicom_tags}
             readers_added, readers_scanned = 0, 0
-            reader_futures = {}
+            reader_futures: dict[Future, list[DICOMImageReader]] = {}
             reader_batch_size = max(0, batch_size)
             max_init = max(1, max_init)
 
-            def submit_readers_as_futures(*readers: DICOMImageReader) -> dict:
+            def submit_readers_as_future(*readers: DICOMImageReader) -> dict[Future, list[DICOMImageReader]]:
                 if not self._headers:
                     self._create_or_assert_db(db_pending, max_init, *readers)
                 return {executor.submit(self._thread_execute, db_pending, data_dir, readers): readers}
@@ -243,8 +243,6 @@ class Database(Logger):
                     added = future.result()
                 except Exception as e:
                     self.log(e, name='create', DICOMImageReaders=reader_futures[future])
-
-                reader_futures.pop(future)
                 readers_added += added
 
                 if progress.total is None:
@@ -261,26 +259,26 @@ class Database(Logger):
                         root = Path(root)
                         scanner_empty = object()
                         scanner = self._scan_for_readers(root, *filenames, **reader_kwargs)
-                        while reader := next(scanner, scanner_empty):
-                            if reader is scanner_empty:
-                                break
-
+                        while (reader := next(scanner, scanner_empty)) is not scanner_empty:
                             for reader in list(islice(scanner, reader_batch_size - len(readers_to_submit))) + [reader]:
                                 progress.update()
                                 if str(reader.path.relative_to(data_dir)) not in existing_paths:
                                     readers_to_submit.append(reader)
 
                             if len(readers_to_submit) >= reader_batch_size:
-                                reader_futures |= submit_readers_as_futures(*readers_to_submit)
-                                for f in {future for future in reader_futures.keys() if future.done()}:
-                                    process_future(f)
+                                reader_futures |= submit_readers_as_future(*readers_to_submit)
                                 readers_to_submit.clear()
+
+                            reader_futures_completed = {future for future in reader_futures.keys() if future.done()}
+                            for f in reader_futures_completed:
+                                process_future(f)
+                                reader_futures.pop(f)
 
                             if 0 <= max_rows <= readers_added:
                                 raise InterruptedError
 
                     if len(readers_to_submit) > 0:
-                        reader_futures |= submit_readers_as_futures(*readers_to_submit)
+                        reader_futures |= submit_readers_as_future(*readers_to_submit)
 
                 readers_scanned = progress.n
 
