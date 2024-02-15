@@ -69,6 +69,12 @@ class Database(Logger):
 
     @property
     def data_dir(self) -> Path:
+        """
+        Path to the dataset directory this database is linked to.
+        
+        Raises:
+            sqlite3.DataError, if no database exists or is corrupt.
+        """
         if not self._db_dir:
             try:
                 with self:
@@ -79,6 +85,9 @@ class Database(Logger):
 
     @property
     def version(self) -> str:
+        """
+        dicomselect version this database is created with.
+        """
         if self.path.exists():
             cursor = sqlite3.connect(self.path, timeout=10)
             return cursor.execute('SELECT version FROM meta').fetchone()[0]
