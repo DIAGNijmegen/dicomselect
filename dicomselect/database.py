@@ -165,7 +165,7 @@ class Database(Logger):
         return Plan(self.data_dir, converts)
 
     def create(self, data_dir: PathLike, update: bool = False, batch_size: int = 10,
-               max_workers: int = 4, max_rows: int = -1, max_init: int = 10,
+               max_workers: int = 4, max_rows: int = -1, max_init: int = 5,
                custom_header_func: Optional[CustomHeaderFunction] = None,
                additional_dicom_tags: list[str] = None):
         """
@@ -304,7 +304,10 @@ class Database(Logger):
             shutil.copy(db_pending, db)
             os.remove(db_pending)
 
-            print(f"Database {db_action['n']}d at {self.path} "
+            hours, remainder = divmod(int(progress.format_dict['elapsed']), 3600)
+            minutes, seconds = divmod(remainder, 60)
+
+            print(f"Database {db_action['n']}d at {self.path} in {hours}:{minutes:02d}:{seconds:02d} "
                   f"({readers_scanned} processed, {readers_added} added, {self.errors} errors occurred).")
         finally:
             if self.errors > 0:
