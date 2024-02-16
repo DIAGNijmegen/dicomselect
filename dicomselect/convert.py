@@ -232,11 +232,11 @@ class Plan(Logger):
                 "source_dir": self.source_dir,
                 "target_dir": self.target_dir,
                 "postprocess_func": postprocess_func,
-                "exist_ok": overwrite,
+                "overwrite": overwrite,
             }
 
             if not self.target_dir.exists():
-                self.target_dir.mkdir(parents=True, exist_ok=overwrite)
+                self.target_dir.mkdir(parents=True, exist_ok=True)
 
             def _execute(convert: Convert) -> Optional[str]:
                 return convert.convert(**convert_kwargs)
