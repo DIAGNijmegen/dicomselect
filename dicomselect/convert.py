@@ -46,7 +46,7 @@ class Convert:
 
     def convert(self, extension: str, source_dir: Path, target_dir: Path,
                 postprocess_func: Optional[CustomPostprocessFunction] = None,
-                exist_ok: bool = False) -> str:
+                overwrite: bool = False) -> str:
         reader = DICOMImageReader(source_dir / self.source)
 
         if postprocess_func:
@@ -73,7 +73,7 @@ class Convert:
         for suffix, image in convert_dict.items():
             name = str(self.target) + suffix + extension
             target = target_dir / name
-            if target.exists() and not exist_ok:
+            if target.exists() and not overwrite:
                 continue
 
             target.parent.mkdir(parents=True, exist_ok=True)
@@ -204,7 +204,7 @@ class Plan(Logger):
             text += '\n' + f'{param:<20}{getattr(self, param)}'
         return text + '\n\n' + tree.show(stdout=False)
 
-    def execute(self, max_workers: int = 4, postprocess_func: Optional[CustomPostprocessFunction] = None, exist_ok=False):
+    def execute(self, max_workers: int = 4, postprocess_func: Optional[CustomPostprocessFunction] = None, overwrite=False):
         """
         Execute the conversion plan.
 
@@ -218,8 +218,8 @@ class Plan(Logger):
             [str, SimpleITK.Image], it converts each entry, where key is attached to the end of the name template.
             Note that multiple converted files from one image will not be cached and will be marked for deletion in future
             plans due to the anonymous nature of this function.
-        exist_ok:
-            If exist_ok is true, conversion will overwrite existing files.
+        overwrite:
+            If overwrite is true, conversion will overwrite existing files.
         """
         self._validate()
         self.init_logger(self.target_dir / LOG_FILENAME)
@@ -232,11 +232,11 @@ class Plan(Logger):
                 "source_dir": self.source_dir,
                 "target_dir": self.target_dir,
                 "postprocess_func": postprocess_func,
-                "exist_ok": exist_ok,
+                "exist_ok": overwrite,
             }
 
             if not self.target_dir.exists():
-                self.target_dir.mkdir(parents=True, exist_ok=exist_ok)
+                self.target_dir.mkdir(parents=True, exist_ok=overwrite)
 
             def _execute(convert: Convert) -> Optional[str]:
                 return convert.convert(**convert_kwargs)

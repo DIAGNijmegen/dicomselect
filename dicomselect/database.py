@@ -8,7 +8,8 @@ from concurrent.futures import ThreadPoolExecutor, as_completed, Future
 from datetime import datetime
 from os import PathLike
 from pathlib import Path
-from typing import Dict, Callable, Union, Optional, List
+from itertools import islice
+from typing import Dict, Callable, Union, Optional, List, Iterator
 
 import pandas as pd
 from tqdm import tqdm
@@ -186,8 +187,8 @@ class Database(Logger):
 
         return Plan(self.data_dir, converts)
 
-    def create(self, data_dir: PathLike, update: bool = False, batch_size: int = 100,
-               max_workers: int = 4, max_rows: int = -1, max_init: int = 10,
+    def create(self, data_dir: PathLike, update: bool = False, batch_size: int = 10,
+               max_workers: int = 4, max_rows: int = -1, max_init: int = 5,
                custom_header_func: Optional[CustomHeaderFunction] = None,
                additional_dicom_tags: list[str] = None):
         """
@@ -218,6 +219,7 @@ class Database(Logger):
         data_dir = Path(data_dir).absolute()
         db = self.path.with_suffix('.db')
         db_pending = db.with_suffix('.pending.db')
+        db_action = {'n': 'create', 'ing': 'creating'}
 
         self.init_logger(self.path.with_suffix('.log'))
         self._headers = None
@@ -233,9 +235,9 @@ class Database(Logger):
                         return  # db exists and we do not wish to update
             if not db_pending.exists():
                 shutil.copy(db, db_pending)
-            print(f"Updating DICOM database {db} from {data_dir}.")
-        else:
-            print(f"Creating DICOM database from {data_dir}.")
+            db_action = {'n': 'update', 'ing': 'updating'}
+
+        print(f"{db_action['ing'].capitalize()} DICOM database from {data_dir}. (dicomselect v{__version__})")
 
         existing_paths = set()
         if db_pending.exists():
@@ -243,58 +245,75 @@ class Database(Logger):
                 existing_paths = {row[0] for row in cursor.execute('SELECT path FROM data').fetchall()}
 
         try:
-            readers_scanned = []
+            readers_to_submit = []
             reader_kwargs = {'verify_dicom_filenames': self.verify_dcm_filenames,
                              'additional_tags': self._additional_dicom_tags}
-            readers_added = 0
-            reader_futures = {}
+            readers_added, readers_scanned = 0, 0
+            reader_futures: dict[Future, list[DICOMImageReader]] = {}
             reader_batch_size = max(0, batch_size)
             max_init = max(1, max_init)
 
-            def submit_readers_as_futures(*readers: DICOMImageReader) -> dict:
+            def submit_readers_as_future(*readers: DICOMImageReader) -> dict[Future, list[DICOMImageReader]]:
                 if not self._headers:
                     self._create_or_assert_db(db_pending, max_init, *readers)
                 return {executor.submit(self._thread_execute, db_pending, data_dir, readers): readers}
 
             def process_future(future: Future):
                 nonlocal readers_added
+                added = 0
                 try:
-                    readers_added += future.result()
+                    added = future.result()
                 except Exception as e:
                     self.log(e, name='create', DICOMImageReaders=reader_futures[future])
+                readers_added += added
 
-                reader_futures.pop(future)
-                progress.set_postfix_str(f'{readers_added} added, {self.errors} errors')
+                if progress.total is None:
+                    progress.set_postfix_str(f'{readers_added} added, {self.errors} errors')
+                else:
+                    progress.update(added)
+                    progress.set_postfix_str(f'{self.errors} errors')
 
             try:
-                with tqdm() as progress, ThreadPoolExecutor(max_workers=max_workers) as executor:
-                    for root, dirs, filenames in os.walk(data_dir,
-                                                         onerror=lambda err: self.log(traceback.format_exception(err))):
+                with ThreadPoolExecutor(max_workers=max_workers) as executor, \
+                     tqdm(unit=' scanned', postfix=f'{self.errors} errors') as progress:
+
+                    for root, dirs, filenames in os.walk(data_dir, onerror=lambda err: self.log(traceback.format_exception(err))):
                         root = Path(root)
-                        for files in [filenames[i:i + reader_batch_size] for i in range(0, len(filenames), reader_batch_size)]:
-                            for reader in self._scan_for_readers(root, *files, **reader_kwargs):
+                        scanner_empty = object()
+                        scanner = self._scan_for_readers(root, *filenames, **reader_kwargs)
+                        while (reader := next(scanner, scanner_empty)) is not scanner_empty:
+                            for reader in list(islice(scanner, reader_batch_size - len(readers_to_submit))) + [reader]:
                                 progress.update()
                                 if str(reader.path.relative_to(data_dir)) not in existing_paths:
-                                    readers_scanned.append(reader)
+                                    readers_to_submit.append(reader)
 
-                            if len(readers_scanned) >= reader_batch_size:
-                                reader_futures |= submit_readers_as_futures(*readers_scanned)
-                                for future in {future for future in reader_futures.keys() if future.done()}:
-                                    process_future(future)
-                                readers_scanned.clear()
+                            if len(readers_to_submit) >= reader_batch_size:
+                                reader_futures |= submit_readers_as_future(*readers_to_submit)
+                                readers_to_submit.clear()
 
-                            if max_rows >= 0 and readers_added >= max_rows:
-                                raise InterruptedError()
+                            reader_futures_completed = {future for future in reader_futures.keys() if future.done()}
+                            for f in reader_futures_completed:
+                                process_future(f)
+                                reader_futures.pop(f)
 
-                    if len(readers_scanned) > 0:
-                        reader_futures |= submit_readers_as_futures(*readers_scanned)
+                            if 0 <= max_rows <= readers_added:
+                                raise InterruptedError
 
-                    for future in as_completed(reader_futures):
-                        process_future(future)
+                    if len(readers_to_submit) > 0:
+                        reader_futures |= submit_readers_as_future(*readers_to_submit)
+
+                    readers_scanned = progress.n
+                    progress.total = readers_scanned
+                    progress.n = readers_added
+                    progress.unit = ' added'
+                    progress.set_postfix_str(f'{self.errors} errors')
+
+                    for f in as_completed(reader_futures):
+                        process_future(f)
             except InterruptedError:
                 pass
 
-            if progress.n == 0:
+            if readers_scanned == 0:
                 raise sqlite3.DataError(f'No DICOM data added using {data_dir} '
                                         f'(0 processed, {self.errors} errors occurred)')
 
@@ -307,13 +326,17 @@ class Database(Logger):
 
             shutil.copy(db_pending, db)
             os.remove(db_pending)
-            print(f"Database created at {self.path} "
-                  f"({progress.n} processed, {readers_added} added, {self.errors} errors occurred).")
+
+            hours, remainder = divmod(int(progress.format_dict['elapsed']), 3600)
+            minutes, seconds = divmod(remainder, 60)
+
+            print(f"Database {db_action['n']}d at {self.path} in {hours}:{minutes:02d}:{seconds:02d} "
+                  f"({readers_scanned} processed, {readers_added} added, {self.errors} errors occurred).")
         finally:
             if self.errors > 0:
-                print(f'{self.errors} errors during database create: See {self.path_log} for details')
+                print(f"{self.errors} errors during database {db_action['n']}: See {self.path_log} for details")
 
-    def _scan_for_readers(self, root: Path, *filenames: str, **kwargs) -> List[DICOMImageReader]:
+    def _scan_for_readers(self, root: Path, *filenames: str, **kwargs) -> Iterator[DICOMImageReader]:
         files: Dict[str, list[str]] = {'.zip': [], '.dcm': []}
         for file in filenames:
             try:
@@ -407,19 +430,21 @@ class Database(Logger):
         return {}
 
     def _thread_execute(self, db: Path, data_dir: Path, readers: List[DICOMImageReader]):
-        metadata = []
+        metadata: dict | list = []
+        for reader in readers:
+            try:
+                meta = reader.metadata.copy()
+                meta["path"] = str(reader.path.relative_to(data_dir))
+                meta |= self._custom_header_func_runner(reader, meta)
+                reader.clear()
+            except BaseException as e:
+                self.log(e)
+                return 0
+            if meta:
+                metadata.append({key: value for key, value in meta.items() if key in self._headers})
+
+        df_rows = pd.DataFrame.from_dict(metadata, orient='columns')
         with sqlite3.connect(db, timeout=10, check_same_thread=False) as conn:
-            for reader in readers:
-                meta = dict()
-                try:
-                    meta = reader.metadata.copy()
-                    meta["path"] = str(reader.path.relative_to(data_dir))
-                    meta |= self._custom_header_func_runner(reader, meta)
-                    reader.clear()
-                except BaseException as e:
-                    self.log(e)
-                if meta:
-                    metadata.append({key: value for key, value in meta.items() if key in self._headers})
-            df_rows = pd.DataFrame.from_dict(metadata, orient='columns')
             df_rows.to_sql(name='data', con=conn, if_exists='append', index=False)
+
         return len(metadata)

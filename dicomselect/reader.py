@@ -134,8 +134,10 @@ class DICOMImageReader:
         self._initialized = False
 
     def __len__(self) -> int:
-        self._initialize()
-        return len(self._dicom_slice_paths)
+        if self._initialized:
+            return len(self._dicom_slice_paths)
+        else:
+            return 0
 
     def __repr__(self) -> str:
         return f'DICOMImageReader({self._path})'
@@ -193,6 +195,7 @@ class DICOMImageReader:
         self._image = None
         self._metadata = {}
         self._initialized = False
+        self._dcm_tags = []
 
     def column_info(self):
         columns = {tag.name: tag.column_type for tag in self._dcm_tags}

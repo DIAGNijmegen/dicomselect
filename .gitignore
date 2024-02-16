@@ -156,3 +156,4 @@ tests/output/
 tests/test_temp.py
 tests/output_expected/test.db
 tests/output_expected/test.log
+scripts/test.py
