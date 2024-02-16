@@ -252,7 +252,7 @@ class Database(Logger):
 
             try:
                 with ThreadPoolExecutor(max_workers=max_workers) as executor, \
-                     tqdm(unit=' scanned') as progress:
+                     tqdm(unit=' scanned', postfix=f'{self.errors} errors') as progress:
 
                     for root, dirs, filenames in os.walk(data_dir, onerror=lambda err: self.log(traceback.format_exception(err))):
                         root = Path(root)
@@ -279,15 +279,14 @@ class Database(Logger):
                     if len(readers_to_submit) > 0:
                         reader_futures |= submit_readers_as_future(*readers_to_submit)
 
-                readers_scanned = progress.n
-                progress.total = readers_scanned
-                progress.n = readers_added
-                progress.unit = ' added'
-                progress.set_postfix_str(f'{self.errors} errors')
-                progress.update()
+                    readers_scanned = progress.n
+                    progress.total = readers_scanned
+                    progress.n = readers_added
+                    progress.unit = ' added'
+                    progress.set_postfix_str(f'{self.errors} errors')
 
-                for f in as_completed(reader_futures):
-                    process_future(f)
+                    for f in as_completed(reader_futures):
+                        process_future(f)
             except InterruptedError:
                 pass
 
