@@ -196,7 +196,7 @@ class Database(Logger):
         data_dir = Path(data_dir).absolute()
         db = self.path.with_suffix('.db')
         db_pending = db.with_suffix('.pending.db')
-        db_action = 'create'
+        db_action = {'n': 'create', 'ing': 'creating'}
 
         self.init_logger(self.path.with_suffix('.log'))
         self._headers = None
@@ -212,10 +212,9 @@ class Database(Logger):
                         return  # db exists and we do not wish to update
             if not db_pending.exists():
                 shutil.copy(db, db_pending)
-            print(f"Updating DICOM database {db} from {data_dir}.")
-            db_action = 'update'
-        else:
-            print(f"Creating DICOM database from {data_dir}.")
+            db_action = {'n': 'update', 'ing': 'updating'}
+
+        print(f"{db_action['ing'].capitalize()} DICOM database from {data_dir}.")
 
         existing_paths = set()
         if db_pending.exists():
@@ -281,11 +280,11 @@ class Database(Logger):
                         reader_futures |= submit_readers_as_future(*readers_to_submit)
 
                 readers_scanned = progress.n
-
                 progress.total = readers_scanned
                 progress.n = readers_added
                 progress.unit = ' added'
                 progress.set_postfix_str(f'{self.errors} errors')
+                progress.update()
 
                 for f in as_completed(reader_futures):
                     process_future(f)
@@ -306,11 +305,11 @@ class Database(Logger):
             shutil.copy(db_pending, db)
             os.remove(db_pending)
 
-            print(f"Database {db_action}d at {self.path} "
+            print(f"Database {db_action['n']}d at {self.path} "
                   f"({readers_scanned} processed, {readers_added} added, {self.errors} errors occurred).")
         finally:
             if self.errors > 0:
-                print(f'{self.errors} errors during database {db_action}: See {self.path_log} for details')
+                print(f"{self.errors} errors during database {db_action['n']}: See {self.path_log} for details")
 
     def _scan_for_readers(self, root: Path, *filenames: str, **kwargs) -> Iterator[DICOMImageReader]:
         files: Dict[str, list[str]] = {'.zip': [], '.dcm': []}
