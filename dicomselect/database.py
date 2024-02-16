@@ -4,19 +4,19 @@ import re
 import shutil
 import sqlite3
 import traceback
-from concurrent.futures import ThreadPoolExecutor, as_completed, Future
+from concurrent.futures import Future, ThreadPoolExecutor, as_completed
 from datetime import datetime
+from itertools import islice
 from os import PathLike
 from pathlib import Path
-from itertools import islice
-from typing import Dict, Callable, Union, Optional, List, Iterator
+from typing import Callable, Dict, Iterator, List, Optional, Union
 
 import pandas as pd
 from tqdm import tqdm
 
 from dicomselect.__version__ import __version__
 from dicomselect.convert import Convert, Plan
-from dicomselect.logging import Logger
+from dicomselect.logger import Logger
 from dicomselect.query import Query
 from dicomselect.queryfactory import QueryFactory
 from dicomselect.reader import DICOMImageReader
@@ -217,8 +217,8 @@ class Database(Logger):
             Each tag should be formatted as shown in the DICOM tag library, eg. '(0002,0000)'.
         """
         data_dir = Path(data_dir).absolute()
-        db = self.path.with_suffix('.db')
-        db_pending = db.with_suffix('.pending.db')
+        db_path = self.path.with_suffix('.db')
+        db_pending_path = db_path.with_suffix('.pending.db')
         db_action = {'n': 'create', 'ing': 'creating'}
 
         self.init_logger(self.path.with_suffix('.log'))
@@ -226,37 +226,37 @@ class Database(Logger):
         self._custom_header_func = custom_header_func
         self._additional_dicom_tags = additional_dicom_tags
 
-        if db.exists():
-            with sqlite3.connect(db) as cursor:
+        if db_path.exists():
+            with sqlite3.connect(db_path) as cursor:
                 try:
                     cursor.execute("SELECT version FROM meta;")
                 except sqlite3.OperationalError:
                     if not update:
                         return  # db exists and we do not wish to update
-            if not db_pending.exists():
-                shutil.copy(db, db_pending)
+            if not db_pending_path.exists():
+                shutil.copy(db_path, db_pending_path)
             db_action = {'n': 'update', 'ing': 'updating'}
 
         print(f"{db_action['ing'].capitalize()} DICOM database from {data_dir}. (dicomselect v{__version__})")
 
         existing_paths = set()
-        if db_pending.exists():
-            with sqlite3.connect(db_pending) as cursor:
+        if db_pending_path.exists():
+            with sqlite3.connect(db_pending_path) as cursor:
                 existing_paths = {row[0] for row in cursor.execute('SELECT path FROM data').fetchall()}
 
         try:
             readers_to_submit = []
+            readers_added, readers_scanned = 0, 0
             reader_kwargs = {'verify_dicom_filenames': self.verify_dcm_filenames,
                              'additional_tags': self._additional_dicom_tags}
-            readers_added, readers_scanned = 0, 0
             reader_futures: dict[Future, list[DICOMImageReader]] = {}
             reader_batch_size = max(0, batch_size)
-            max_init = max(1, max_init)
+            reader_max_init = max(1, max_init)
 
             def submit_readers_as_future(*readers: DICOMImageReader) -> dict[Future, list[DICOMImageReader]]:
                 if not self._headers:
-                    self._create_or_assert_db(db_pending, max_init, *readers)
-                return {executor.submit(self._thread_execute, db_pending, data_dir, readers): readers}
+                    self._create_or_assert_db(db_pending_path, reader_max_init, *readers)
+                return {executor.submit(self._thread_execute, db_pending_path, data_dir, readers): readers}
 
             def process_future(future: Future):
                 nonlocal readers_added
@@ -282,7 +282,8 @@ class Database(Logger):
                         scanner_empty = object()
                         scanner = self._scan_for_readers(root, *filenames, **reader_kwargs)
                         while (reader := next(scanner, scanner_empty)) is not scanner_empty:
-                            for reader in list(islice(scanner, reader_batch_size - len(readers_to_submit))) + [reader]:
+                            readers = list(islice(scanner, reader_batch_size - len(readers_to_submit) - 1)) + [reader]
+                            for reader in readers:
                                 progress.update()
                                 if str(reader.path.relative_to(data_dir)) not in existing_paths:
                                     readers_to_submit.append(reader)
@@ -317,15 +318,15 @@ class Database(Logger):
                 raise sqlite3.DataError(f'No DICOM data added using {data_dir} '
                                         f'(0 processed, {self.errors} errors occurred)')
 
-            with sqlite3.connect(db_pending) as cursor:
+            with sqlite3.connect(db_pending_path) as cursor:
                 df_meta = pd.DataFrame({'datadir': str(data_dir),
                                         'version': __version__,
                                         'latest': datetime.now().strftime("%Y%m%dT%H%M")}, index=[0])
                 df_meta.to_sql(name='meta', con=cursor, if_exists='replace')
-            cursor.close()
+            cursor.close()  # fails to properly close sometimes
 
-            shutil.copy(db_pending, db)
-            os.remove(db_pending)
+            shutil.copy(db_pending_path, db_path)
+            os.remove(db_pending_path)
 
             hours, remainder = divmod(int(progress.format_dict['elapsed']), 3600)
             minutes, seconds = divmod(remainder, 60)
