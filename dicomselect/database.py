@@ -4,19 +4,19 @@ import re
 import shutil
 import sqlite3
 import traceback
-from concurrent.futures import ThreadPoolExecutor, as_completed, Future
+from concurrent.futures import Future, ThreadPoolExecutor, as_completed
 from datetime import datetime
+from itertools import islice
 from os import PathLike
 from pathlib import Path
-from itertools import islice
-from typing import Dict, Callable, Union, Optional, List, Iterator
+from typing import Callable, Dict, Iterator, List, Optional, Union
 
 import pandas as pd
 from tqdm import tqdm
 
 from dicomselect.__version__ import __version__
 from dicomselect.convert import Convert, Plan
-from dicomselect.logging import Logger
+from dicomselect.logger import Logger
 from dicomselect.query import Query
 from dicomselect.queryfactory import QueryFactory
 from dicomselect.reader import DICOMImageReader

@@ -8,7 +8,7 @@ import SimpleITK as sitk
 from tqdm import tqdm
 from treelib import Tree
 
-from dicomselect.logging import LOG_FILENAME, Logger
+from dicomselect.logger import LOG_FILENAME, Logger
 from dicomselect.reader import DICOMImageReader
 
 CustomPostprocessFunction = Callable[[DICOMImageReader], Union[sitk.Image, Dict[str, sitk.Image]]]
@@ -127,7 +127,7 @@ class Plan(Logger):
         if value.exists():
             files = [file.name for file in value.iterdir()]
             if len(files) > 0 and files != [LOG_FILENAME]:
-                print(f'Warning: {value} is not empty. Set exist_ok=True to overwrite existing files.')
+                print(f'Warning: {value} is not empty. Set overwrite=True to overwrite existing files.')
         self._invalidate('target_dir', value)
         self._target_dir = value
 
