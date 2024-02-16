@@ -44,26 +44,10 @@ dicomselect.info module
    :undoc-members:
    :show-inheritance:
 
-dicomselect.logging module
---------------------------
-
-.. automodule:: dicomselect.logging
-   :members:
-   :undoc-members:
-   :show-inheritance:
-
 dicomselect.query module
 ------------------------
 
 .. automodule:: dicomselect.query
-   :members:
-   :undoc-members:
-   :show-inheritance:
-
-dicomselect.queryfactory module
--------------------------------
-
-.. automodule:: dicomselect.queryfactory
    :members:
    :undoc-members:
    :show-inheritance:
