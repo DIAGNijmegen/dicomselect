@@ -214,7 +214,7 @@ class Database(Logger):
                 shutil.copy(db_path, db_pending_path)
             db_action = {'n': 'update', 'ing': 'updating'}
 
-        self.print(f"{db_action['ing'].capitalize()} DICOM database at {db_path} from {data_dir}. (dicomselect v{__version__})")
+        self.print(f"{db_action['ing'].capitalize()} DICOM database at {db_path} from {data_dir}.")
 
         existing_paths = set()
         if db_pending_path.exists():
