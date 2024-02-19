@@ -10,7 +10,6 @@ dicomselect.constants module
 .. automodule:: dicomselect.constants
    :members:
    :undoc-members:
-   :show-inheritance:
 
 dicomselect.convert module
 --------------------------
@@ -18,7 +17,6 @@ dicomselect.convert module
 .. automodule:: dicomselect.convert
    :members:
    :undoc-members:
-   :show-inheritance:
 
 dicomselect.database module
 ---------------------------
@@ -26,15 +24,6 @@ dicomselect.database module
 .. automodule:: dicomselect.database
    :members:
    :undoc-members:
-   :show-inheritance:
-
-dicomselect.dicom module
-------------------------
-
-.. automodule:: dicomselect.dicom
-   :members:
-   :undoc-members:
-   :show-inheritance:
 
 dicomselect.info module
 -----------------------
@@ -42,7 +31,6 @@ dicomselect.info module
 .. automodule:: dicomselect.info
    :members:
    :undoc-members:
-   :show-inheritance:
 
 dicomselect.query module
 ------------------------
@@ -50,7 +38,6 @@ dicomselect.query module
 .. automodule:: dicomselect.query
    :members:
    :undoc-members:
-   :show-inheritance:
 
 dicomselect.reader module
 -------------------------
@@ -58,7 +45,6 @@ dicomselect.reader module
 .. automodule:: dicomselect.reader
    :members:
    :undoc-members:
-   :show-inheritance:
 
 dicomselect.tags\_generated module
 ----------------------------------
@@ -66,7 +52,6 @@ dicomselect.tags\_generated module
 .. automodule:: dicomselect.tags_generated
    :members:
    :undoc-members:
-   :show-inheritance:
 
 Module contents
 ---------------
@@ -74,4 +59,3 @@ Module contents
 .. automodule:: dicomselect
    :members:
    :undoc-members:
-   :show-inheritance:

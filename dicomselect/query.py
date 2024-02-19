@@ -8,11 +8,16 @@ from dicomselect.info import Info
 
 class Query:
     """
-    x
+    Combine queries (a selection of rows from the database) with :func:`Database.plan` to plan out a conversion of your
+    selection.
+
+    Examples:
+        >>> WIP
     """
-    def __init__(self, factory: 'QueryFactory', name: str):
-        self._factory = factory
-        self._name = name or 'data'
+    def __init__(self, *args):
+        factory, name = args
+        self._factory: QueryFactory = factory
+        self._name: str = name or 'data'
         ids = factory.temp_tables[self._name]
         self._ids = ids[0]
         self._count = ids[1]

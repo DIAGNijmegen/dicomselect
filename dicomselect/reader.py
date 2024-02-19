@@ -97,7 +97,8 @@ def filter_localizer_slices(dicom_slice_paths: List[str]) -> List[str]:
 
 class DICOMImageReader:
     """
-    Read folder containing DICOM slices (possibly enclosed in a zip file).
+    Reads a folder containing DICOM slices (possibly enclosed in a zip file).
+    Will only read items which end with .dcm.
 
     Args:
         path:
@@ -159,7 +160,7 @@ class DICOMImageReader:
     @property
     def image(self) -> sitk.Image:
         """
-        This is a slow operation. More information on sitk.Image can be found in the documentation [1].
+        This is a slow operation. More information on :class:`sitk.Image` can be found in the documentation [1].
 
         Returns:
             A SimpleITK image
@@ -186,7 +187,7 @@ class DICOMImageReader:
         Native DICOM metadata.
 
         Returns:
-            A dictionary of str -> str, where keys and values are native DICOM headers and their values.
+            A dictionary of `str -> str`, where keys and values are native DICOM headers and their values.
         """
         self._initialize()
         return self._get_metadata()

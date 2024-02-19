@@ -30,6 +30,9 @@ extensions = [
 templates_path = ['_templates']
 exclude_patterns = []
 autodoc_typehints = "both"
+autodoc_default_options = {
+    'show-inheritance': False
+}
 
 # -- Options for HTML output -------------------------------------------------
 # https://www.sphinx-doc.org/en/master/usage/configuration.html#options-for-html-output
@@ -41,7 +44,7 @@ html_css_files = [
 ]
 
 
-def skip_undocumented_members(app: Sphinx, what: str, name: str, obj, skip: bool, options):
+def skip_members(app: Sphinx, what: str, name: str, obj, skip: bool, options):
     doc = obj.__doc__
     has_docstring = doc is not None and len(doc.strip()) > 0
 
@@ -55,4 +58,4 @@ def skip_undocumented_members(app: Sphinx, what: str, name: str, obj, skip: bool
 
 
 def setup(app: Sphinx):
-    app.connect("autodoc-skip-member", skip_undocumented_members)
+    app.connect("autodoc-skip-member", skip_members)
