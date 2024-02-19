@@ -214,7 +214,7 @@ class Database(Logger):
                 shutil.copy(db_path, db_pending_path)
             db_action = {'n': 'update', 'ing': 'updating'}
 
-        self.print(f"{db_action['ing'].capitalize()} DICOM database from {data_dir}. (dicomselect v{__version__})")
+        self.print(f"{db_action['ing'].capitalize()} DICOM database at {db_path} from {data_dir}. (dicomselect v{__version__})")
 
         existing_paths = set()
         if db_pending_path.exists():
@@ -312,7 +312,8 @@ class Database(Logger):
                   f"({readers_scanned} processed, {readers_added} added, {self.errors} errors occurred).")
         finally:
             if self.errors > 0:
-                self.print(f"{self.errors} errors during database {db_action['n']}: See {self.path_log} for details")
+                self.print(f"{self.errors} errors during database {db_action['n']}: "
+                           f"See {self.log_path} for details", level=self.WARN)
 
     def _scan_for_readers(self, root: Path, *filenames: str, **kwargs) -> Iterator[DICOMImageReader]:
         files: Dict[str, list[str]] = {'.zip': [], '.dcm': []}
