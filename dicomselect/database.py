@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import Callable, Dict, Iterator, List, Optional, Union
 
 import pandas as pd
-from tqdm.autonotebook import tqdm
+from tqdm.auto import tqdm
 
 from dicomselect.__version__ import __version__
 from dicomselect.convert import Convert, Plan
@@ -256,6 +256,7 @@ class Database(Logger):
 
                     for root, dirs, filenames in os.walk(data_dir, onerror=lambda err: self.log(traceback.format_exception(err))):
                         root = Path(root)
+                        progress.refresh()
                         scanner_empty = object()
                         scanner = self._scan_for_readers(root, *filenames, **reader_kwargs)
                         while (reader := next(scanner, scanner_empty)) is not scanner_empty:
