@@ -214,7 +214,7 @@ class Database(Logger):
                 shutil.copy(db_path, db_pending_path)
             db_action = {'n': 'update', 'ing': 'updating'}
 
-        print(f"{db_action['ing'].capitalize()} DICOM database from {data_dir}. (dicomselect v{__version__})")
+        self.print(f"{db_action['ing'].capitalize()} DICOM database from {data_dir}. (dicomselect v{__version__})")
 
         existing_paths = set()
         if db_pending_path.exists():
@@ -241,7 +241,7 @@ class Database(Logger):
                 try:
                     added = future.result()
                 except Exception as e:
-                    self.log(e, name='create', DICOMImageReaders=reader_futures[future])
+                    self.log(e, name='result', DICOMImageReaders=reader_futures[future])
                 readers_added += added
 
                 if progress.total is None:
@@ -308,11 +308,11 @@ class Database(Logger):
             hours, remainder = divmod(int(progress.format_dict['elapsed']), 3600)
             minutes, seconds = divmod(remainder, 60)
 
-            print(f"Database {db_action['n']}d at {self.path} in {hours}:{minutes:02d}:{seconds:02d} "
+            self.print(f"Database {db_action['n']}d at {self.path} in {hours}:{minutes:02d}:{seconds:02d} "
                   f"({readers_scanned} processed, {readers_added} added, {self.errors} errors occurred).")
         finally:
             if self.errors > 0:
-                print(f"{self.errors} errors during database {db_action['n']}: See {self.path_log} for details")
+                self.print(f"{self.errors} errors during database {db_action['n']}: See {self.path_log} for details")
 
     def _scan_for_readers(self, root: Path, *filenames: str, **kwargs) -> Iterator[DICOMImageReader]:
         files: Dict[str, list[str]] = {'.zip': [], '.dcm': []}
@@ -416,8 +416,8 @@ class Database(Logger):
                 meta |= self._custom_header_func_runner(reader, meta)
                 reader.clear()
             except BaseException as e:
-                self.log(e)
-                return 0
+                self.log(e, name='metadata', DICOMImageReaders=reader)
+                continue
             if meta:
                 metadata.append({key: value for key, value in meta.items() if key in self._headers})
 

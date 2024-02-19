@@ -45,6 +45,10 @@ class Logger:
         self._log.addHandler(handler)
         self._log.log(logging.INFO, 'dicomselect ' + __version__)
 
+    def print(self, text: str):
+        print(text)
+        self._log.log(Logger.INFO, text)
+
     def log(self, exc: BaseException | str | list[str], level: int = logging.ERROR, **kwargs):
         if self._errors == 0:
             with open(self.path_log, 'w'):
