@@ -454,11 +454,14 @@ class DICOMImageReader:
         if self._allow_raw_tags:
             for key in ds.keys():
                 # collect all available metadata (with DICOM tags, e.g. 0010|1010, as keys)
-                tag = DICOMTag('|'.join([str(x).zfill(4) for x in [key.group, key.elem]]))
-                if tag not in self._dcm_tags:
-                    value = get_pydicom_value(ds, tag.key)
-                    if value is not None:
-                        metadata[tag.name] = tag.convert(value)
+                try:
+                    tag = DICOMTag('|'.join([str(x).zfill(4) for x in [key.group, key.elem]]))
+                    if tag not in self._dcm_tags:
+                        value = get_pydicom_value(ds, tag.key)
+                        if value is not None:
+                            metadata[tag.name] = tag.convert(value)
+                except InvalidTagError:
+                    continue
 
         metadata["spacing_in_plane"] = str(ds.PixelSpacing[0:2])
         metadata["image_direction"] = get_orientation([])

@@ -169,7 +169,7 @@ class Plan(Logger):
                     self.log(f'Duplicate {txt} found: (source -> target)\n' + '\n'.join([' ' * 33 + str(c) for c in converts]))
 
         if self.errors > 0:
-            raise RuntimeError(f'{self.errors} errors during data validation: See {self.path_log} for details')
+            raise RuntimeError(f'{self.errors} errors during data validation: See {self.log_path} for details')
 
         self._invalidated = False
 
@@ -255,7 +255,7 @@ class Plan(Logger):
             print(f"Conversion complete with {self.errors} errors.")
         finally:
             if self.errors > 0:
-                print(f'{self.errors} errors during conversion: See {self.path_log} for details')
+                print(f'{self.errors} errors during conversion: See {self.log_path} for details')
 
     def __str__(self) -> str:
         return self.to_string()

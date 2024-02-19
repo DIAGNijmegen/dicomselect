@@ -60,9 +60,9 @@ def execute(output_expected_test_db: Database):
         assert filecmp.dircmp(output_expected / dirname, output / dirname, ignore=[LOG_FILENAME]).diff_files == []
 
         output_log = output_expected / dirname / LOG_FILENAME
-        assert not output_log.exists() ^ plan.path_log.exists()
+        assert not output_log.exists() ^ plan.log_path.exists()
         if output_log.exists():
-            with open(plan.path_log, encoding='utf-8', mode='r') as a:
+            with open(plan.log_path, encoding='utf-8', mode='r') as a:
                 with open(output_expected / dirname / LOG_FILENAME, encoding='utf-8', mode='r') as b:
                     assert len(a.read()) == len(b.read())  # asserting on content may fail due to random ordering
 
