@@ -22,6 +22,7 @@ from dicomselect.queryfactory import QueryFactory
 from dicomselect.reader import DICOMImageReader
 
 CustomHeaderFunction = Callable[[DICOMImageReader], Dict[str, Union[str, int, float]]]
+CustomSkipFunction = Callable[[Path], bool]
 
 
 class PreferMode:
@@ -190,6 +191,7 @@ class Database(Logger):
     def create(self, data_dir: PathLike, update: bool = False, batch_size: int = 10,
                max_workers: int = 4, max_rows: int = -1, max_init: int = 5,
                custom_header_func: Optional[CustomHeaderFunction] = None,
+               skip_func: Optional[CustomSkipFunction] = None,
                additional_dicom_tags: list[str] = None):
         """
         Build a database from DICOMs in data_dir.
@@ -217,12 +219,18 @@ class Database(Logger):
             Create custom headers by returning a dict of [str, str | int | float] using DICOMImageReader.
             Note that using DICOMImageReader.image is a heavy operation and will significantly slow down database
             creation speed
+        skip_func
+            Filter out certain directories. This function performs an os.walk, directories are skipped for which True is
+            returned in this function.
         additional_dicom_tags
             See https://www.dicomlibrary.com/dicom/dicom-tags/, input any additional tags that are not included by default
             Each tag should be formatted as shown in the DICOM tag library, eg. '(0002,0000)'.
             Non-existent tags will result in errors.
 
         Examples:
+            >>> def custom_skip_func(path: Path):
+            >>>     return '/incomplete_dicoms/' in path.as_posix()
+            >>>
             >>> def custom_header_func(reader: DICOMImageReader):
             >>>     return {'custom_header': 'text', 'custom_header_int': 23}
         """
@@ -294,6 +302,9 @@ class Database(Logger):
 
                     for root, dirs, filenames in os.walk(data_dir, onerror=lambda err: self.log(traceback.format_exception(err))):
                         root = Path(root)
+                        if skip_func and skip_func(root):
+                            continue
+
                         progress.refresh()
                         scanner_empty = object()
                         scanner = self._scan_for_readers(root, *filenames, **reader_kwargs)
