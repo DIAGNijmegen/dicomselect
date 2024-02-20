@@ -177,14 +177,19 @@ class Database(Logger):
             Directory containing .dcm data or dicom.zip data.
         update: bool
             If the db exists and is complete, will force the database to rescan the data_dir for any new data.
+            (default = False)
         batch_size: int
             Number of DICOMImageReader to process per worker.
+            (default = 10)
         max_workers
             Max number of workers for parallel execution of database creation.
+            (default = 4)
         max_rows
-            Max rows sets the maximum number of rows in the database. Useful when doing a test run.
+            Max rows sets the maximum number of rows in the database. Useful when doing a test run. -1 to disable.
+            (default = -1)
         max_init
             Max number of items to scout, in order to define the columns for the database. Minimum 1.
+            (default = 5)
         custom_header_func
             Create custom headers by returning a dict of [str, str | int | float] using DICOMImageReader.
             Note that using DICOMImageReader.image is a heavy operation and will significantly slow down database
@@ -192,6 +197,11 @@ class Database(Logger):
         additional_dicom_tags
             See https://www.dicomlibrary.com/dicom/dicom-tags/, input any additional tags that are not included by default
             Each tag should be formatted as shown in the DICOM tag library, eg. '(0002,0000)'.
+            Non-existent tags will result in errors.
+
+        Examples:
+            >>> def custom_header_func(reader: DICOMImageReader):
+            >>>     return {'custom_header': 'text', 'custom_header_int': 23}
         """
         data_dir = Path(data_dir).absolute()
         db_path = self.path.with_suffix('.db')
@@ -208,20 +218,25 @@ class Database(Logger):
                 try:
                     cursor.execute("SELECT version FROM meta;")
                 except sqlite3.OperationalError:
+                    # database is corrupt and we need to start anew
+                    self.print('Database has no meta table and is assumed to be corrupt.')
+                else:
                     if not update:
+                        self.print('Database exists, and parameter update=False.')
                         return  # db exists and we do not wish to update
-            if not db_pending_path.exists():
-                shutil.copy(db_path, db_pending_path)
-            db_action = {'n': 'update', 'ing': 'updating'}
+                    shutil.copy(db_path, db_pending_path)
+                    db_action = {'n': 'update', 'ing': 'updating'}
+        elif db_pending_path.exists():
+            db_action = {'n': 'resume', 'ing': 'resuming'}
 
         self.print(f"{db_action['ing'].capitalize()} DICOM database at {db_path} from {data_dir}.")
 
-        existing_paths = set()
-        if db_pending_path.exists():
-            with sqlite3.connect(db_pending_path) as cursor:
-                existing_paths = {row[0] for row in cursor.execute('SELECT path FROM data').fetchall()}
-
         try:
+            existing_paths = set()
+            if db_pending_path.exists():
+                with sqlite3.connect(db_pending_path) as cursor:
+                    existing_paths = {row[0] for row in cursor.execute('SELECT path FROM data').fetchall()}
+
             readers_to_submit = []
             readers_added, readers_scanned = 0, 0
             reader_kwargs = {'verify_dicom_filenames': self.verify_dcm_filenames,
