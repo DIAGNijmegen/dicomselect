@@ -441,8 +441,14 @@ class DICOMImageReader:
                 except InvalidTagError:
                     continue
 
-        metadata["spacing_in_plane"] = str(ref.GetSpacing()[0:2])
-        metadata["image_direction"] = get_orientation(ref.GetDirection())
+        for tag, func in [
+            ('spacing_in_plane', lambda: str(ref.GetSpacing()[0:2])),
+            ('image_direction', lambda: get_orientation([]))
+        ]:
+            try:
+                metadata[tag] = func()
+            except BaseException as e:
+                metadata[tag] = str(e.__class__)
 
         return metadata
 
@@ -464,6 +470,13 @@ class DICOMImageReader:
                 except InvalidTagError:
                     continue
 
-        metadata["spacing_in_plane"] = str(ds.PixelSpacing[0:2])
-        metadata["image_direction"] = get_orientation([])
+        for tag, func in [
+            ('spacing_in_plane', lambda: str(ds.PixelSpacing[0:2])),
+            ('image_direction', lambda: get_orientation([]))
+        ]:
+            try:
+                metadata[tag] = func()
+            except BaseException as e:
+                metadata[tag] = str(e.__class__)
+
         return metadata
