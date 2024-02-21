@@ -26,6 +26,9 @@ CustomSkipFunction = Callable[[Path], bool]
 
 
 class PreferMode:
+    """
+    See :func:`Database.prefer_mode`.
+    """
     PreferZipFile = 1
     PreferDcmFile = 2
 
@@ -97,6 +100,10 @@ class Database(Logger):
 
     @property
     def prefer_mode(self) -> int:
+        """
+        Sometimes, a directory may contain both .dcm files and a .zip file containing the same dicom files.
+        Set preference for which one to use during database creation using :class:`PreferMode`.
+        """
         return self._prefer_mode
 
     @prefer_mode.setter
@@ -106,14 +113,14 @@ class Database(Logger):
 
     @property
     def verify_dcm_filenames(self) -> bool:
+        """
+        Verify whether .dcm files in a directory are named logically (e.g. 01.dcm, 02.dcm, ..., 11.dcm with none missing)
+        Default is False.
+        """
         return self._verify_dcm_filenames
 
     @verify_dcm_filenames.setter
     def verify_dcm_filenames(self, value: bool):
-        """
-        Verify whether .dcm files in a directory are named logically (e.g. 01.dcm, 02.dcm, ..., 11.dcm with none missing)
-        Set to False when .dcm filenames have no clear meaning.
-        """
         self._verify_dcm_filenames = value
 
     def __enter__(self) -> Query:

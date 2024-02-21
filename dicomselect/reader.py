@@ -109,7 +109,7 @@ class DICOMImageReader:
             Common prefixes are removed from the filenames before checking the numbers,
             this allows to verify filenames like "1.2.86.1.dcm", ..., "1.2.86.12.dcm".
         allow_raw_tags:
-            Allow loading of any tags contained in DICOM, irrelevant of whether they are valid
+            Allow loading of any tags contained in the DICOM, irrelevant of whether they are valid
         additional_tags:
             Load more strings than is defined in dicomselect.constants.
             A full list of all DICOM tags is available in dicomselect.tags_generated
@@ -168,12 +168,10 @@ class DICOMImageReader:
     @property
     def image(self) -> sitk.Image:
         """
-        This is a slow operation. More information on :class:`sitk.Image` can be found in the documentation [1].
-
+        This is a slow operation. More information on :class:`sitk.Image` can be found in the
+        `documentation <https://simpleitk.readthedocs.io/en/master/fundamentalConcepts.html#images>`_.
         Returns:
             A SimpleITK image
-
-        .. [1] https://simpleitk.readthedocs.io/en/master/fundamentalConcepts.html#images
         """
         self._initialize()
         if self._image is None:

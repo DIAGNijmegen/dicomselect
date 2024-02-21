@@ -142,9 +142,9 @@ class Plan(Logger):
     @property
     def extension(self) -> str:
         """
-        The extension defines the converted filetype. See [1] for possible file formats to convert to.
-
-        .. [1] https://simpleitk.readthedocs.io/en/master/IO.html#images
+        The extension defines the converted filetype.
+        `See here <https://simpleitk.readthedocs.io/en/master/IO.html#images>`_
+        for possible file formats to convert to.
         """
         return self._extension
 
@@ -224,6 +224,8 @@ class Plan(Logger):
                 If overwrite is true, conversion will overwrite existing files.
 
         Examples:
+            >>> plan = Database(db_path).plan(template_str, query_000)
+            >>>
             >>> def my_postprocess_func(reader: DICOMImageReader) -> DICOMImageReader:
             >>>     dicom_slice_paths_per_bvalue = {}
             >>>     for path in reader.dicom_slice_paths:
@@ -250,6 +252,8 @@ class Plan(Logger):
             >>>             diffusion_images[str(bvalue)] = image
             >>>
             >>>     return diffusion_images
+            >>>
+            >>> plan.execute(postprocess_func=my_postprocess_func)
         """
         self._validate()
         self.init_logger(self.target_dir / LOG_FILENAME)

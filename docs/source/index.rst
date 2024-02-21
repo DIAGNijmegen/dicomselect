@@ -6,9 +6,16 @@
 Welcome to dicomselect's documentation!
 =======================================
 
+Write opening text here
+
 .. toctree::
-   :maxdepth: 2
+   :maxdepth: 3
    :caption: Contents:
+
+   database
+   query
+   convert
+   tags
 
 
 
