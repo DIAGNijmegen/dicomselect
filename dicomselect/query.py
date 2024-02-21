@@ -12,7 +12,10 @@ class Query:
     selection.
 
     Examples:
-        >>> WIP
+        >>> db = Database(db_path)
+        >>> with db as query:
+        >>>     query_0000 = query.where('patient_id', '=', 'ProstateX-0000').where('image_direction', '=', 'transverse')
+        >>> db.plan(template_str, query_0000)
     """
     def __init__(self, *args):
         factory, name = args

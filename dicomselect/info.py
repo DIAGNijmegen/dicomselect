@@ -7,15 +7,20 @@ if TYPE_CHECKING:
 
 
 class Info:
-    def __init__(self, parent: 'Query', rows: List[tuple], cols: Dict[str, Dict[str, int]]):
-        self._query_parent = parent
-        self._rows = rows
-        self._cols = cols
+    """
+    This helper object provides information of the parent Query.
+    """
+    def __init__(self, *args):
+        parent, rows, cols = args
+        self._query_parent: Query = parent
+        self._rows: list[tuple] = rows
+        self._cols: dict[str, dict[str, int]] = cols
 
     @property
     def count(self) -> int:
         return len(self._rows)
 
+    @property
     def query(self) -> 'Query':
         return self._query_parent
 
@@ -23,10 +28,9 @@ class Info:
         """
         The current results of a query as a str.
 
-        Parameters
-        ----------
-        sort_by_homogeneous: bool (default: True)
-            Sort by homogeneous columns.
+        Args:
+            sort_by_homogeneous:
+                Sort by homogeneous columns. (default = True)
         """
         sort_by_similarity = sorted(
             sorted(self._cols.keys()),
@@ -46,14 +50,16 @@ class Info:
 
         return '\n'.join(contents)
 
-    def to_df(self, sort_by_homogeneous: bool = True) -> pd.DataFrame:
-        # untested
+    def to_df(self) -> pd.DataFrame:
+        """
+        The current results of a query as a pandas DataFrame. This function is untested.
+        """
         df = pd.DataFrame(columns=self._cols)
-        sort_by_similarity = sorted(
-            sorted(self._cols.keys()),
-            key=lambda k: len(self._cols[k]),
-            reverse=not sort_by_homogeneous
-        )
+        # sort_by_similarity = sorted(
+        #     sorted(self._cols.keys()),
+        #     key=lambda k: len(self._cols[k]),
+        #     reverse=not sort_by_homogeneous
+        # )
 
         for c, row in enumerate(self._rows):
             df.loc[c] = row[1:]
@@ -61,12 +67,31 @@ class Info:
         return df
 
     def include(self, *columns) -> 'Info':
+        """
+        Recreate the Info object filtered down to the provided columns.
+
+        Args:
+            columns: Columns to filter down to.
+        """
         included_cols = {key: value for key, value in self._cols.items() if key in columns}
         return Info(self._query_parent, self._rows, included_cols)
 
     def exclude(self, *columns, recommended: bool = True, exclude_all_distinct: bool = False, exclude_none_distinct: bool = False) -> 'Info':
+        """
+        Recreate the Info object, excluding the provided columns.
+
+        Args:
+            columns:
+                Columns to filter down to.
+            recommended:
+                Exclude columns that the author considers not useful in most cases. (most UID values, physical positions)
+            exclude_all_distinct:
+                Exclude columns where every value is unique.
+            exclude_none_distinct:
+                Exclude columns where all values are the same.
+        """
         r = [k for k in self._cols.keys() if 'uid' in k] + \
-            ['path', 'dicomselect_uid', 'image_position_patient', 'patient_position']
+            ['dicomselect_uid', 'image_position_patient', 'patient_position']
 
         def included(key, value):
             key_not_in_columns = key not in columns
