@@ -139,7 +139,7 @@ class DICOMImageReader:
         if self._initialized:
             return len(self._dicom_slice_paths)
         else:
-            return 0
+            return -1
 
     def __repr__(self) -> str:
         return f'DICOMImageReader({self._path})'
