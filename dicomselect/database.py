@@ -149,24 +149,25 @@ class Database(Logger):
     def plan(self, filepath_template: str, *queries: Query) -> Plan:
         """
         Prepare a conversion plan, which can convert the results of queries to MHA files.
+        You can use {dicomselect_uid} in the filepath_template to guarantee a unique string of
 
-        Parameters
-        ----------
-        filepath_template: PathLike
-            Dictates the form of the directory and filename structure, omitting the suffix.
-            Use braces along with column names to replace with that column value.
-            Use forward slash to create a directory structure.
-            (see Query.columns for a full list of available columns).
-            A unique id will be appended at the end.
+        Args:
+            filepath_template:
+                Dictates the form of the directory and filename structure, omitting the suffix.
+                Use braces along with column names to replace with that column value.
+                Use forward slash to create a directory structure.
+                (see Query.columns for a full list of available columns).
 
-            Illegal characters will be replaced with '#'.
-            Blank column values will be replaced with '(column_name)=blank'
-        queries: Query
-            The combined results of the query object will be converted to MHA.
+                Illegal characters will be replaced with '#'.
+                Blank column values will be replaced with '(column_name)=blank'
+            queries:
+                The combined results of the query object will be converted to MHA.
 
-        Returns
-        -------
-        A conversion plan.
+        Examples:
+            >>> plan = db.plan('{patient_id}/prostateX_{series_description}_{instance_creation_time}', query_0000)
+            >>> plan.target_dir = 'tests/output/example'
+            >>> plan.extension = '.mha'
+            >>> plan.execute()
         """
         with self as query:
             cols = query.columns

@@ -150,6 +150,14 @@ class DICOMImageReader:
         return self.__series_reader
 
     @property
+    def dicom_slice_paths(self) -> list[str]:
+        """
+        Usually, a DICOM image is built from a multiple of smaller .dcm files. This returns a list of those .dcm files.
+        """
+        self._initialize()
+        return self._dicom_slice_paths
+
+    @property
     def is_zipfile(self) -> bool:
         return self._is_zip
 
@@ -293,16 +301,13 @@ class DICOMImageReader:
         """
         Read image using SimpleITK.
 
-        Parameters
-        ----------
-        path: PathLike
-            path to the folder containing the DICOM slices. The folder should contain the DICOM slices,
-            or a zip file containing the DICOM slices.
-            default: self.path
+        Args:
+            path
+                path to the folder containing the DICOM slices. The folder should contain the DICOM slices,
+                or a zip file containing the DICOM slices. (default = self.path)
 
-        Returns
-        -------
-        image: SimpleITK.Image
+        Returns:
+            image
         """
         if path is not None:
             self._path = path
