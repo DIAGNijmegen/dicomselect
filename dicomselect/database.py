@@ -203,19 +203,14 @@ class Database(Logger):
             Directory containing .dcm data or dicom.zip data.
         update: bool
             If the db exists and is complete, will force the database to rescan the data_dir for any new data.
-            (default = False)
         batch_size: int
             Number of DICOMImageReader to process per worker.
-            (default = 10)
         max_workers
             Max number of workers for parallel execution of database creation.
-            (default = 4)
         max_rows
             Max rows sets the maximum number of rows in the database. Useful when doing a test run. -1 to disable.
-            (default = -1)
         max_init
             Max number of items to scout, in order to define the columns for the database. Minimum 1.
-            (default = 5)
         custom_header_func
             Create custom headers by returning a dict of [str, str | int | float] using DICOMImageReader.
             Note that using DICOMImageReader.image is a heavy operation and will significantly slow down database

@@ -215,7 +215,7 @@ class Plan(Logger):
 
         Args:
             max_workers:
-                Max number of workers for parallel execution of this conversion. (Default = 4)
+                Max number of workers for parallel execution of this conversion.
             postprocess_func:
                 Postprocess function, providing a DICOMImageReader. If it returns False, the conversion is skipped. If it
                 returns a SimpleITK.Image, the conversion is executed using the returned image. If it returns a dict of
