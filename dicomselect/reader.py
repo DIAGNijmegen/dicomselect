@@ -430,7 +430,7 @@ class DICOMImageReader:
 
         for tag, func in [
             ('spacing_in_plane', lambda: str(ref.GetSpacing()[0:2])),
-            ('image_direction', lambda: get_orientation([]))
+            ('image_direction', lambda: get_orientation(ref.GetDirection()))
         ]:
             try:
                 metadata[tag] = func()
