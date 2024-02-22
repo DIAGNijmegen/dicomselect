@@ -86,10 +86,10 @@ table_values = '''
 '''.join([f'{table_ljust(name)} {tag} {"yes" if tag in DEFAULT_DICOM_TAGS else ""}' for tag, (name, _) in tags_generated.items()])
 
 __doc__ = f"""
-The following is an exhaustive list of DICOM tags that `dicomselect` recognizes. Rows marked 'Default' are included
+The following is an exhaustive list of DICOM tags that **dicomselect** recognizes. Rows marked 'Default' are included
 during database creation by default.
 
-**version {version} {table_values_len}**
+**version {version}**
 
 {table_borders}
 {table_headers} 

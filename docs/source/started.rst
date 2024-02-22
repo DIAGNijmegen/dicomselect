@@ -48,7 +48,7 @@ Clone `this repo`_, install **dicomselect**, then run this example in the repo.
     # check out the result in 'tests/output/example'!
 
 More samples
-------------
+############
 
 **Create a new database**
 

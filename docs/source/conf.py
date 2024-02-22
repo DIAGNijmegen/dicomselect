@@ -8,7 +8,8 @@ import sys
 
 from sphinx.application import Sphinx
 
-sys.path.insert(0, os.path.abspath('../dicomselect'))
+sys.path.insert(0, os.path.abspath('../../'))
+print(sys.path[0])
 
 # -- Project information -----------------------------------------------------
 # https://www.sphinx-doc.org/en/master/usage/configuration.html#project-information
@@ -35,10 +36,15 @@ autodoc_default_options = {
     'show-inheritance': False
 }
 
+
 # -- Options for HTML output -------------------------------------------------
 # https://www.sphinx-doc.org/en/master/usage/configuration.html#options-for-html-output
 
 html_theme = 'alabaster'
+html_theme_options = {
+    'globaltoc_maxdepth': -1,
+    'globaltoc_collapse': False,
+}
 html_static_path = ['_static']
 html_css_files = [
     'custom.css',
