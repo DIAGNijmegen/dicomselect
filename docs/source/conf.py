@@ -27,6 +27,7 @@ extensions = [
     'sphinx.ext.autodoc.typehints'
 ]
 
+pygments_style = 'sphinx'
 templates_path = ['_templates']
 exclude_patterns = []
 autodoc_typehints = "both"

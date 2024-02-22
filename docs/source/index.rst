@@ -6,12 +6,25 @@
 Welcome to dicomselect's documentation!
 =======================================
 
-Write opening text here
+**dicomselect** is a Python tool that simplifies the process of creating `SQLite`_ databases from directories containing `.dcm` files or from `.zip` archives containing `.dcm` files at the root of the zip file. Once the database is created, you can easily perform SQL-like queries on the data directly within Python. Additionally, **dicomselect** allows you to convert query results into various file formats supported by `SimpleITK`_, providing flexibility in working with your DICOM data.
+
+Installation
+------------
+
+**Python 3.10 or higher.** You can install this project using `pip`. If you haven't already, it's recommended to create a virtual environment to isolate project dependencies.
+
+.. code-block:: console
+
+    pip install dicomselect
+
+.. _SQLite: https://www.sqlite.org/
+.. _SimpleITK: https://simpleitk.org/
 
 .. toctree::
    :maxdepth: 3
    :caption: Contents:
 
+   started
    database
    query
    convert

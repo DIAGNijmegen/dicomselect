@@ -32,6 +32,7 @@ if __name__ == '__main__':
             'dev': [
                 'pytest',
                 'flake8',
+                'sphinx'
             ]
         },
     )
