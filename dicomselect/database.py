@@ -240,6 +240,7 @@ class Database(Logger):
         data_dir = Path(data_dir).absolute()
         db_path = self.path.with_suffix('.db')
         db_pending_path = db_path.with_suffix('.pending.db')
+        db_progress_path = db_path.with_suffix('.progress')
         db_action = {'n': 'create', 'ing': 'creating'}
 
         self.init_logger(self.path.with_suffix('.log'))
@@ -299,6 +300,14 @@ class Database(Logger):
                     progress.update(added)
                     progress.set_postfix_str(f'{self.errors} errors')
 
+            def update_progress():
+                try:
+                    with open(db_progress_path, 'w') as f:
+                        f.write(str(progress))
+                except:
+                    pass
+                progress.refresh()
+
             try:
                 with ThreadPoolExecutor(max_workers=max_workers) as executor, \
                      tqdm(unit=' scanned', postfix=f'{self.errors} errors') as progress:
@@ -308,7 +317,6 @@ class Database(Logger):
                         if skip_func and skip_func(root):
                             continue
 
-                        progress.refresh()
                         scanner_empty = object()
                         scanner = self._scan_for_readers(root, *filenames, **reader_kwargs)
                         while (reader := next(scanner, scanner_empty)) is not scanner_empty:
@@ -329,6 +337,7 @@ class Database(Logger):
 
                             if 0 <= max_rows <= readers_added:
                                 raise InterruptedError
+                            update_progress()
 
                     if len(readers_to_submit) > 0:
                         reader_futures |= submit_readers_as_future(*readers_to_submit)
@@ -341,6 +350,7 @@ class Database(Logger):
 
                     for f in as_completed(reader_futures):
                         process_future(f)
+                        update_progress()
             except InterruptedError:
                 pass
 
@@ -357,6 +367,7 @@ class Database(Logger):
 
             shutil.copy(db_pending_path, db_path)
             os.remove(db_pending_path)
+            os.remove(db_progress_path)
 
             hours, remainder = divmod(int(progress.format_dict['elapsed']), 3600)
             minutes, seconds = divmod(remainder, 60)

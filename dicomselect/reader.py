@@ -138,7 +138,7 @@ class DICOMImageReader:
         if self._initialized:
             return len(self._dicom_slice_paths)
         else:
-            return 0
+            return -1
 
     def __repr__(self) -> str:
         return f'DICOMImageReader({self._path})'
@@ -446,7 +446,7 @@ class DICOMImageReader:
 
         for tag, func in [
             ('spacing_in_plane', lambda: str(ref.GetSpacing()[0:2])),
-            ('image_direction', lambda: get_orientation([]))
+            ('image_direction', lambda: get_orientation(ref.GetDirection()))
         ]:
             try:
                 metadata[tag] = func()
