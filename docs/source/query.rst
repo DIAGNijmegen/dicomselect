@@ -1,6 +1,8 @@
 Querying your database
 ------------------------
 
+See :doc:`database` on how to create a database that can be queried.
+
 Combine queries to select specific rows from the database and utilize them in the conversion planning process.
 
 Queries support chaining, allowing users to refine selections by applying multiple filter criteria sequentially.
@@ -14,7 +16,7 @@ This chaining mechanism enables precise and flexible data selection.
         query_0000 = query.where('patient_id', '=', 'ProstateX-0000').where('image_direction', '=', 'transverse')
         print(query_0000.info().include('image_direction', 'rows', 'columns', 'flip_angle'))
 
-The `print` gives
+The `print` gives:
 
 .. code-block:: console
 

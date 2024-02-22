@@ -3,7 +3,7 @@
    You can adapt this file completely to your liking, but it should at least
    contain the root `toctree` directive.
 
-Welcome to dicomselect's documentation!
+Welcome to **dicomselect**'s documentation!
 =======================================
 
 **dicomselect** is a Python tool that simplifies the process of creating `SQLite`_ databases from directories containing `.dcm` files or from `.zip` archives containing `.dcm` files at the root of the zip file. Once the database is created, you can easily perform SQL-like queries on the data directly within Python.
@@ -19,12 +19,14 @@ Installation
 
     pip install dicomselect
 
+Contents
+--------
+
 .. _SQLite: https://www.sqlite.org/
 .. _SimpleITK: https://simpleitk.org/
 
 .. toctree::
    :maxdepth: 0
-   :caption: Contents:
 
    started
    database

@@ -1,6 +1,8 @@
 Converting your data
 --------------------------
 
+See :doc:`query` on how to create a query used to plan out a conversion.
+
 .. code-block:: python
 
     plan = db.plan('{patient_id}/prostateX_{series_description}_{instance_creation_time}', query_0000)
@@ -15,7 +17,7 @@ Converting your data
 
     plan.execute()
 
-The `print` gives
+The `print` gives:
 
 .. code-block:: console
 
