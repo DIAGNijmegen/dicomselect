@@ -35,6 +35,9 @@ The `print` gives:
         ├── prostateX_t2_tse_tra_115754.609.mha
         └── prostateX_tfl_3d PD ref_tra_1.5x1.5_t3_120615.109.mha
 
+Conversion API
+--------------
+
 .. automodule:: dicomselect.convert
    :members:
    :undoc-members:

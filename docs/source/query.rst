@@ -36,6 +36,8 @@ The `print` gives:
         (1) 160.0
         (1) 14.0
 
+Query API
+----------------
 
 .. automodule:: dicomselect.query
    :members:

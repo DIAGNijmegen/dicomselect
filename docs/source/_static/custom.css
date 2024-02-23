@@ -1,5 +1,23 @@
 @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&display=swap');
 
-/*p {*/
-/*    font-family: 'JetBrains Mono', monospace;*/
-/*}*/
+@media (min-width: 1440px) {
+    div.document {
+        width: 1080px;
+    }
+
+    div.document .documentwrapper .bodywrapper {
+        margin-left: 280px;
+    }
+
+    div.sphinxsidebar {
+        width: 300px;
+    }
+}
+
+dl.field-list.simple > dt.field-odd:first-of-type {
+    word-break: unset;
+}
+
+div.sidebar-extras a {
+    font-size: 120%;
+}

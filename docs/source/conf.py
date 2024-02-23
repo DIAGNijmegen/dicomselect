@@ -49,6 +49,7 @@ html_static_path = ['_static']
 html_css_files = [
     'custom.css',
 ]
+html_sidebars = {'**': ['globaltoc.html', 'searchbox.html', 'sidebar-extras.html']}
 
 
 def skip_members(app: Sphinx, what: str, name: str, obj, skip: bool, options):

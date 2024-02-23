@@ -17,6 +17,9 @@ The create function initializes the database using DICOM data from a specified d
     # Create the .db file using DICOM data from the provided dataset directory
     db.create('path/to/dataset/')
 
+Database API
+------------
+
 .. automodule:: dicomselect.database
    :members:
    :undoc-members:
