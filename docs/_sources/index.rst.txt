@@ -19,14 +19,18 @@ Installation
 
     pip install dicomselect
 
+`GitHub ↗`_
+--------------------
+
 Contents
 --------
 
+.. _GitHub ↗: https://github.com/DIAGNijmegen/dicomselect
 .. _SQLite: https://www.sqlite.org/
 .. _SimpleITK: https://simpleitk.org/
 
 .. toctree::
-   :maxdepth: 0
+   :maxdepth: 2
 
    started
    database

@@ -10,6 +10,8 @@ This chaining mechanism enables precise and flexible data selection.
 
 .. code-block:: python
 
+    from dicomselect import Database
+
     # Initialize an existing .db
     db = Database(existing_db_path)
     with db as query:

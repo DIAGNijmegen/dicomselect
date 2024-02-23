@@ -6,6 +6,7 @@ The create function initializes the database using DICOM data from a specified d
 
 .. code-block:: python
 
+    from dicomselect import Database
     from pathlib import Path
 
     # Specify the path for the database file
