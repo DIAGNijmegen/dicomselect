@@ -10,7 +10,7 @@
 pip install dicomselect
 ```
 
-## [Documentation](https://www.sqlite.org/)
+## [Documentation](https://diagnijmegen.github.io/dicomselect/)
 
 ## Example
 
@@ -29,7 +29,7 @@ db = Database(db_path)
 # create the .db file, using test data as the input directory.
 db.create('tests/input/ProstateX', max_workers=4)
 
-with (db as query):
+with db as query:
     # we only want to convert images with patient_id "ProstateX-0000" and image_direction "transverse"
     query_0000 = query.where('patient_id', '=', 'ProstateX-0000'
                              ).where('image_direction', '=', 'transverse')
