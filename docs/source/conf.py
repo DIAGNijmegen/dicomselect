@@ -18,7 +18,6 @@ project = 'dicomselect'
 copyright = '2024, C.R. Noordman'
 author = 'C.R. Noordman'
 release = '0.10.0'
-html_baseurl = 'https://diagnijmegen.github.io/dicomselect/'
 
 # -- General configuration ---------------------------------------------------
 # https://www.sphinx-doc.org/en/master/usage/configuration.html#general-configuration
