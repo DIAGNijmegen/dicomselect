@@ -365,9 +365,9 @@ class Database(Logger):
                 df_meta.to_sql(name='meta', con=cursor, if_exists='replace')
             cursor.close()  # fails to properly close sometimes
 
+            os.remove(db_progress_path)
             shutil.copy(db_pending_path, db_path)
             os.remove(db_pending_path)
-            os.remove(db_progress_path)
 
             hours, remainder = divmod(int(progress.format_dict['elapsed']), 3600)
             minutes, seconds = divmod(remainder, 60)
@@ -487,7 +487,7 @@ class Database(Logger):
                 metadata.append({key: value for key, value in meta.items() if key in self._headers})
 
         df_rows = pd.DataFrame.from_dict(metadata, orient='columns')
-        with sqlite3.connect(db, timeout=10, check_same_thread=False) as conn:
+        with sqlite3.connect(db, check_same_thread=False) as conn:
             df_rows.to_sql(name='data', con=conn, if_exists='append', index=False)
 
         return len(metadata)
