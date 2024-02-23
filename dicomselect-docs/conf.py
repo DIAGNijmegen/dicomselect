@@ -8,7 +8,7 @@ import sys
 
 from sphinx.application import Sphinx
 
-sys.path.insert(0, os.path.abspath('../../'))
+sys.path.insert(0, os.path.abspath('../'))
 print(sys.path[0])
 
 # -- Project information -----------------------------------------------------
