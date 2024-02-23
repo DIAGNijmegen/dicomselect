@@ -54,17 +54,22 @@ def execute(output_expected_test_db: Database):
         plan_str = plan.to_string()
         with open(output_expected / f'{dirname}.to_string.txt', encoding='utf-8', mode='r') as f:
             expected_str = f.read()
-            assert len(expected_str[expected_str.find('├──'):]) == len(plan_str[plan_str.find('├──'):])
+            assert len(expected_str[expected_str.find('├──'):]) == len(plan_str[plan_str.find('├──'):]), 'to_string'
 
         plan.execute(postprocess_func=postprocessfunc)
-        assert filecmp.dircmp(output_expected / dirname, output / dirname, ignore=[LOG_FILENAME]).diff_files == []
+        assert filecmp.dircmp(output_expected / dirname, output / dirname, ignore=[LOG_FILENAME]).diff_files == [], 'dircmp'
 
         output_log = output_expected / dirname / LOG_FILENAME
-        assert not output_log.exists() ^ plan.log_path.exists()
+        assert not output_log.exists() ^ plan.log_path.exists(), 'exists'
         if output_log.exists():
-            with open(plan.log_path, encoding='utf-8', mode='r') as a:
-                with open(output_expected / dirname / LOG_FILENAME, encoding='utf-8', mode='r') as b:
-                    assert len(a.read()) == len(b.read())  # asserting on content may fail due to random ordering
+            with open(plan.log_path, encoding='utf-8', mode='r') as test:
+                with open(output_expected / dirname / LOG_FILENAME, encoding='utf-8', mode='r') as expected:
+                    test, expected = test.read().split('\n'), expected.read().split('\n')
+                    assert len(test) == len(expected), 'len'
+                    for i in range(0, len(test), 2):
+                        if 'INFO' in test[i] or i + 1 >= len(test):
+                            continue
+                        assert test[i + 1] == expected[i + 1], 'i+1'
 
     return plan, execute
 

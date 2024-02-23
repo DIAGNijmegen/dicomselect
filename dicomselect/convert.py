@@ -8,7 +8,7 @@ import SimpleITK as sitk
 from tqdm import tqdm
 from treelib import Tree
 
-from dicomselect.logger import LOG_FILENAME, Logger
+from dicomselect.logger import LOG_FILENAME, Logger, progress_duration
 from dicomselect.reader import DICOMImageReader
 
 CustomPostprocessFunction = Callable[[DICOMImageReader], Union[sitk.Image, Dict[str, sitk.Image]]]
@@ -275,21 +275,21 @@ class Plan(Logger):
             def _execute(convert: Convert) -> Optional[str]:
                 return convert.convert(**convert_kwargs)
 
-            print(f"Converting {converts_len} DICOM series from {self.source_dir} to {self.target_dir}")
-            with tqdm(total=converts_len, desc=f"Converting to {self.extension}") as pbar, ThreadPoolExecutor(max_workers=max_workers) as pool:
+            self.print(f"Converting {converts_len} DICOM series from {self.source_dir} to {self.target_dir}")
+            with tqdm(total=converts_len, desc=f"Converting to {self.extension}") as progress, ThreadPoolExecutor(max_workers=max_workers) as pool:
                 chunk_size = 5000
                 for i in range(0, converts_len, chunk_size):
                     futures = {pool.submit(_execute, convert): convert for convert in self._converts[i:i+chunk_size]}
                     for future in as_completed(futures):
                         if exc := future.exception():
                             self.log(exc, Convert=futures[future])
-                        pbar.update()
-                        pbar.set_description(f'({self.errors} errors)')
+                        progress.set_description(f'({self.errors} errors)')
+                        progress.update()
 
-            print(f"Conversion complete with {self.errors} errors.")
+            self.print(f"Conversion complete with {self.errors} errors in {progress_duration(progress)}.")
         finally:
             if self.errors > 0:
-                print(f'{self.errors} errors during conversion: See {self.log_path} for details')
+                self.print(f'{self.errors} errors during conversion: See {self.log_path} for details')
 
     def __str__(self) -> str:
         return self.to_string()

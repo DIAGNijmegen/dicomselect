@@ -16,7 +16,7 @@ from tqdm.auto import tqdm
 
 from dicomselect.__version__ import __version__
 from dicomselect.convert import Convert, Plan
-from dicomselect.logger import Logger
+from dicomselect.logger import Logger, progress_duration
 from dicomselect.query import Query
 from dicomselect.queryfactory import QueryFactory
 from dicomselect.reader import DICOMImageReader
@@ -372,7 +372,7 @@ class Database(Logger):
             hours, remainder = divmod(int(progress.format_dict['elapsed']), 3600)
             minutes, seconds = divmod(remainder, 60)
 
-            self.print(f"Database {db_action['n']}d at {self.path} in {hours}:{minutes:02d}:{seconds:02d} "
+            self.print(f"Database {db_action['n']}d at {self.path} in {progress_duration(progress)} "
                   f"({readers_scanned} processed, {readers_added} added, {self.errors} errors occurred).")
         finally:
             if self.errors > 0:

@@ -2,9 +2,17 @@ import logging
 import traceback
 from pathlib import Path
 
+from tqdm import tqdm
+
 from dicomselect.__version__ import __version__
 
 LOG_FILENAME = 'dicomselect.log'
+
+
+def progress_duration(progress: tqdm) -> str:
+    hours, remainder = divmod(int(progress.format_dict['elapsed']), 3600)
+    minutes, seconds = divmod(remainder, 60)
+    return f'{hours}:{minutes:02d}:{seconds:02d}'
 
 
 class Logger:
