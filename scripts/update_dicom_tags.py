@@ -11,29 +11,28 @@ if __name__ == '__main__':
     # tags.csv is a unedited copy-paste of the entire table found in https://www.dicomlibrary.com/dicom/dicom-tags/
     with open('tags.csv') as f:
         tags = f.readlines()
+    tags[-1] += '\t\n'
 
     version = 'DICOM PS3 2023b'
     output = [f'# Generated on {datetime.now().isoformat()}', f'version = "{version}"', 'tags_generated = {']
     for i, line in enumerate(tags, 1):
         try:
-            if re.search('Retired', line):
-                continue
+            tag, vr, name, retired = re.search(r'(.*)\t(.*)\t(.*)\t(Retired)?', line).groups()
+            tag1, tag2 = re.search(r'\((.{4}),(.{4})\)', tag).groups()
 
-            # (0014,2222)	ST	Transform Description -> 0014, 2222, ST, Transform Description
-            r = re.search(r'\((.{4}),(.{4})\)\t([A-Z]{2})\t(.+)\t', line)
-            if r:
-                tag1, tag2, vr, name = r.groups()
+            vrs = vr.split(' or ')
+            if 'OW' in vrs:
+                vr = 'OW'
+            elif 'SS' in vrs:
+                vr = 'SS'
             else:
-                # (50xx,3000)	OB or OW	Curve Data	Retired -> 50xx, 3000, OW, Curve Data
-                r = re.search(r'\((.{4}),(.{4})\)\t([A-Z]{2}) or ([A-Z]{2})\t(.+)\t', line)
-                tag1, tag2, vr1, vr2, name = r.groups()
-                vr = vr_or[(vr1, vr2)]
+                vr = vrs[0]
 
             output.append(f'    "{tag1}|{tag2}": ("{name}", "{vr}"),')
         except (AttributeError, KeyError) as e:
             i = str(i).ljust(len(str(len(tags))))
             line = line.replace('\n', '')
-            print(f'line {i}: {line}')
+            print(f'{e}: line {i}: {line}')
     output.append('}\n')
 
     with open('../dicomselect/tags_generated.py', 'w') as f:

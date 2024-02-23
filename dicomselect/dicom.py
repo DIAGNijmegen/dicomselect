@@ -18,7 +18,7 @@ class DICOMTag:
 
         from_generated_tags = tags_generated.get(self.key.upper(), None)
         if from_generated_tags is None:
-            raise InvalidTagError(f'Invalid tag, does not exist in {version}')
+            raise InvalidTagError(f'Invalid tag {tag}, does not exist in {version}')
 
         self._name = from_generated_tags[0]
         vr = VR.get(from_generated_tags[1], "TEXT")

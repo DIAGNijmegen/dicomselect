@@ -60,9 +60,9 @@ def execute(output_expected_test_db: Database):
         assert filecmp.dircmp(output_expected / dirname, output / dirname, ignore=[LOG_FILENAME]).diff_files == []
 
         output_log = output_expected / dirname / LOG_FILENAME
-        assert not output_log.exists() ^ plan.path_log.exists()
+        assert not output_log.exists() ^ plan.log_path.exists()
         if output_log.exists():
-            with open(plan.path_log, encoding='utf-8', mode='r') as a:
+            with open(plan.log_path, encoding='utf-8', mode='r') as a:
                 with open(output_expected / dirname / LOG_FILENAME, encoding='utf-8', mode='r') as b:
                     assert len(a.read()) == len(b.read())  # asserting on content may fail due to random ordering
 
@@ -104,8 +104,7 @@ def test_convert_split(execute):
 def test_convert_existing(execute):
     plan, execute_func = execute
 
-    with pytest.raises(AssertionError):
-        execute_func('convert_existing')
+    execute_func('convert_existing')
 
 
 def test_convert_missing(execute):
@@ -121,11 +120,11 @@ def test_convert_missing(execute):
 def test_convert_temp():
     try:
         db_path = Path('tests/output/test_temp.db')
+        os.remove(db_path)
         db = Database(db_path)
-        if not db.path.exists():
-            db_path.parent.mkdir(exist_ok=True)
-            db.verify_dcm_filenames = False
-            db.create('tests/input/temp', max_workers=4)
+        db_path.parent.mkdir(exist_ok=True)
+        db.verify_dcm_filenames = False
+        db.create('tests/input/temp', max_workers=4)
     except Exception as e:
         pytest.skip(f'test failed, run test_create.test_input_temp for details ({str(e)})')
     else:

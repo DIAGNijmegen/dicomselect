@@ -8,7 +8,7 @@ import SimpleITK as sitk
 from tqdm import tqdm
 from treelib import Tree
 
-from dicomselect.logging import LOG_FILENAME, Logger
+from dicomselect.logger import LOG_FILENAME, Logger
 from dicomselect.reader import DICOMImageReader
 
 CustomPostprocessFunction = Callable[[DICOMImageReader], Union[sitk.Image, Dict[str, sitk.Image]]]
@@ -46,7 +46,7 @@ class Convert:
 
     def convert(self, extension: str, source_dir: Path, target_dir: Path,
                 postprocess_func: Optional[CustomPostprocessFunction] = None,
-                exist_ok: bool = False) -> str:
+                overwrite: bool = False) -> str:
         reader = DICOMImageReader(source_dir / self.source)
 
         if postprocess_func:
@@ -73,7 +73,10 @@ class Convert:
         for suffix, image in convert_dict.items():
             name = str(self.target) + suffix + extension
             target = target_dir / name
-            target.parent.mkdir(parents=True, exist_ok=exist_ok)
+            if target.exists() and not overwrite:
+                continue
+
+            target.parent.mkdir(parents=True, exist_ok=True)
             target_tmp = target.parent / ('tmp_' + target.name)
             sitk.WriteImage(image, target_tmp.as_posix(), useCompression=True)
             os.replace(target_tmp, target)
@@ -124,7 +127,7 @@ class Plan(Logger):
         if value.exists():
             files = [file.name for file in value.iterdir()]
             if len(files) > 0 and files != [LOG_FILENAME]:
-                print(f'Warning: {value} is not empty. Set exist_ok=True to overwrite existing files.')
+                print(f'Warning: {value} is not empty. Set overwrite=True to overwrite existing files.')
         self._invalidate('target_dir', value)
         self._target_dir = value
 
@@ -166,7 +169,7 @@ class Plan(Logger):
                     self.log(f'Duplicate {txt} found: (source -> target)\n' + '\n'.join([' ' * 33 + str(c) for c in converts]))
 
         if self.errors > 0:
-            raise RuntimeError(f'{self.errors} errors during data validation: See {self.path_log} for details')
+            raise RuntimeError(f'{self.errors} errors during data validation: See {self.log_path} for details')
 
         self._invalidated = False
 
@@ -201,7 +204,7 @@ class Plan(Logger):
             text += '\n' + f'{param:<20}{getattr(self, param)}'
         return text + '\n\n' + tree.show(stdout=False)
 
-    def execute(self, max_workers: int = 4, postprocess_func: Optional[CustomPostprocessFunction] = None, exist_ok=False):
+    def execute(self, max_workers: int = 4, postprocess_func: Optional[CustomPostprocessFunction] = None, overwrite=False):
         """
         Execute the conversion plan.
 
@@ -215,8 +218,8 @@ class Plan(Logger):
             [str, SimpleITK.Image], it converts each entry, where key is attached to the end of the name template.
             Note that multiple converted files from one image will not be cached and will be marked for deletion in future
             plans due to the anonymous nature of this function.
-        exist_ok:
-            If exist_ok is true, FileExistsError exceptions will be ignored.
+        overwrite:
+            If overwrite is true, conversion will overwrite existing files.
         """
         self._validate()
         self.init_logger(self.target_dir / LOG_FILENAME)
@@ -229,11 +232,11 @@ class Plan(Logger):
                 "source_dir": self.source_dir,
                 "target_dir": self.target_dir,
                 "postprocess_func": postprocess_func,
-                "exist_ok": exist_ok,
+                "overwrite": overwrite,
             }
 
             if not self.target_dir.exists():
-                self.target_dir.mkdir(parents=True, exist_ok=exist_ok)
+                self.target_dir.mkdir(parents=True, exist_ok=True)
 
             def _execute(convert: Convert) -> Optional[str]:
                 return convert.convert(**convert_kwargs)
@@ -252,7 +255,7 @@ class Plan(Logger):
             print(f"Conversion complete with {self.errors} errors.")
         finally:
             if self.errors > 0:
-                print(f'{self.errors} errors during conversion: See {self.path_log} for details')
+                print(f'{self.errors} errors during conversion: See {self.log_path} for details')
 
     def __str__(self) -> str:
         return self.to_string()
