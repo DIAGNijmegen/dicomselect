@@ -25,3 +25,4 @@ else
 fi
 
 git checkout "${CURRENT_BRANCH}"
+read -n 1 -s -r -p ""
