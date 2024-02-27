@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import Callable, Dict, Iterator, List, Optional, Union
 
 import pandas as pd
-from tqdm.auto import tqdm
+from tqdm import tqdm
 
 from dicomselect.__version__ import __version__
 from dicomselect.convert import Convert, Plan
