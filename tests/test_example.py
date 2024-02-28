@@ -1,5 +1,5 @@
 def test_example():
-    # it is awkward if the README.md example does not work
+    # it is awkward if the started.rst/readme.md example does not work
 
     from dicomselect import Database
     from pathlib import Path
@@ -19,7 +19,7 @@ def test_example():
                                  ).where('image_direction', '=', 'transverse')
 
         # print out a detailed extraction of our query
-        print(query_0000.info())
+        print(query_0000.info().include('image_direction', 'rows', 'columns', 'flip_angle'))
 
     # initialize the Plan object, with a template of DICOM headers for our conversion
     # (note: dcm to dcm conversion is possible, if you only need restructuring of your data)

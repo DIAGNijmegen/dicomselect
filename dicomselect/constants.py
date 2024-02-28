@@ -1,3 +1,5 @@
+from .tags_generated import version, tags_generated
+
 DEFAULT_DICOM_TAGS = [
     "0008|0005",
     "0008|0008",
@@ -74,3 +76,24 @@ DEFAULT_DICOM_TAGS = [
     "0040|0244",
     "0040|0254"
 ]
+
+
+table_values_len = max([len(name) for (name, _) in tags_generated.values()])
+table_ljust = lambda s: s.ljust(table_values_len, ' ')
+table_borders = '=' * table_values_len + ' ========= ========'
+table_headers = f"{table_ljust('Name')} Name      Default?"
+table_values = '''
+'''.join([f'{table_ljust(name)} {tag} {"yes" if tag in DEFAULT_DICOM_TAGS else ""}' for tag, (name, _) in tags_generated.items()])
+
+__doc__ = f"""
+The following is an exhaustive list of DICOM tags that **dicomselect** recognizes. Rows marked 'Default' are included
+during database creation by default.
+
+**version {version}**
+
+{table_borders}
+{table_headers} 
+{table_borders}
+{table_values}
+{table_borders}
+"""

@@ -7,15 +7,29 @@ from dicomselect.info import Info
 
 
 class Query:
-    def __init__(self, factory: 'QueryFactory', name: str):
-        self._factory = factory
-        self._name = name or 'data'
+    """
+    Combine queries (a selection of rows from the database) with :func:`Database.plan` to plan out a conversion of your
+    selection.
+
+    Examples:
+        >>> db = Database(db_path)
+        >>> with db as query:
+        >>>     query_0000 = query.where('patient_id', '=', 'ProstateX-0000').where('image_direction', '=', 'transverse')
+        >>> db.plan(template_str, query_0000)
+    """
+    def __init__(self, *args):
+        factory, name = args
+        self._factory: QueryFactory = factory
+        self._name: str = name or 'data'
         ids = factory.temp_tables[self._name]
         self._ids = ids[0]
         self._count = ids[1]
 
     @property
     def is_base(self) -> bool:
+        """
+        Whether this query is the base query obtained from the parent Database.
+        """
         return not bool(self._name)
 
     @property
@@ -27,16 +41,14 @@ class Query:
         """
         Return a tuple containing the names of all the columns in the database.
 
-        Returns
-        -------
-        Tuple
+        Returns:
             A tuple of column names.
         """
         return self._factory.columns
 
     def info(self):
         """
-        Returns an Info object which can print out the current query selection
+        Returns an Info object which can print out the current query selection.
         """
         rows: List[tuple] = self._factory.execute(
             f'SELECT DISTINCT * FROM data WHERE id IN (SELECT id FROM {self._name})').fetchall()
@@ -52,10 +64,9 @@ class Query:
         """
         Retrieve distinct values from a specified column.
 
-        Parameters
-        ----------
-        column : str
-            The name of the column to retrieve distinct values from.
+        Args:
+            column:
+                The name of the column to retrieve distinct values from.
         """
         if not self.is_base:
             distinct: List[Tuple[str]] = self._factory.execute(
@@ -67,17 +78,15 @@ class Query:
 
     def where_raw(self, sql: str) -> 'Query':
         """
-        Create a query based on a raw SQL query.
+        Create a query based on a raw SQL query. Not recommended.
 
-        Parameters
-        ----------
-        sql : str
-            SQL query. "... WHERE" is prefixed.
+        Args:
+            sql:
+                SQL query. "... WHERE" is prefixed.
 
-        Raises
-        ------
-        ValueError
-            Invalid SQL.
+        Raises:
+            ValueError:
+                Invalid SQL.
         """
         return self._factory.create_query_from_sql('WHERE ' + sql, self._name if not self.is_base else '')
 
@@ -86,20 +95,17 @@ class Query:
         Filter the dataset based on the given column, operator, and values. The result can be combined with other queries
         using the union(), difference(), and intersect() methods.
 
-        Parameters
-        ----------
-        name : str or list of str
-            Query identifier. Used to operate with union(), difference(), and intersect() methods.
-        column : str
-            Name of the column to query. The name is case-sensitive. The columns property can be used to obtain a list
-            of all available columns.
-        operator : str
-            Valid operators include '=', '<>', '!=', '>', '>=', '<', '<=', 'like', 'between', and 'in'.
-        *values : str
-            Values to query. Providing more values than expected will create OR chains, eg. (column='a') OR (column='b'),
-            where appropriate
-        invert: bool, optional
-            Invert the query, by prefixing the query with a NOT.
+        Args:
+            column:
+                Name of the column to query. The name is case-sensitive. The columns property can be used to obtain a list
+                of all available columns.
+            operator:
+                Valid operators include '=', '<>', '!=', '>', '>=', '<', '<=', 'like', 'between', and 'in'.
+            values:
+                Values to query. Providing more values than expected will create OR chains, eg. (column='a') OR (column='b'),
+                where appropriate.
+            invert:
+                Invert the query, by prefixing the query with a NOT.
         """
         loc = locals()
         self._factory.check_if_exists('column', self.columns, loc['column'])
@@ -132,15 +138,13 @@ class Query:
         """
         Create a new view by intersecting the results of the specified queries.
 
-        Parameters
-        ----------
-        where : Query
-            The query to intersect. Leave empty to intersect using the last two queries.
+        Args:
+            where:
+                The query to intersect. Leave empty to intersect using the last two queries.
 
         Raises
-        ------
-        ValueError
-            If any of the specified queries do not exist.
+            ValueError
+                If any of the specified queries do not exist.
         """
         return self._factory.create_query_from_set_operation(self._name, where._name, 'INTERSECT')
 
@@ -148,15 +152,13 @@ class Query:
         """
         Create a new query by taking the union of the results of the specified queries.
 
-        Parameters
-        ----------
-        where : Query
-            The query to union. Leave empty to union using the last two queries.
+        Args:
+            where:
+                The query to union. Leave empty to union using the last two queries.
 
-        Raises
-        ------
-        ValueError
-            If any of the specified queries do not exist.
+        Raises:
+            ValueError
+                If any of the specified queries do not exist.
         """
         return self._factory.create_query_from_set_operation(self._name, where._name, 'UNION')
 
@@ -164,15 +166,13 @@ class Query:
         """
         Create a new query by taking the difference of the results of the specified queries.
 
-        Parameters
-        ----------
-        where : Query
-            The query to subtract. Leave empty to subtract using the last two queries.
+        Args:
+            where:
+                The query to subtract. Leave empty to subtract using the last two queries.
 
-        Raises
-        ------
-        ValueError
-            If any of the specified queries do not exist.
+        Raises:
+            ValueError
+                If any of the specified queries do not exist.
         """
         return self._factory.create_query_from_set_operation(self._name, where._name, 'EXCEPT')
 

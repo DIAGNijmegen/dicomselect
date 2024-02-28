@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+
+<html lang="en" data-content_root="./">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+
+    <title>Welcome to dicomselect’s documentation! &#8212; dicomselect 0.10.0 documentation</title>
+    <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=fa44fd50" />
+    <link rel="stylesheet" type="text/css" href="_static/alabaster.css?v=12dfc556" />
+    <link rel="stylesheet" type="text/css" href="_static/custom.css?v=bb3ec0af" />
+    <script src="_static/documentation_options.js?v=82662543"></script>
+    <script src="_static/doctools.js?v=888ff710"></script>
+    <script src="_static/sphinx_highlight.js?v=dc90522c"></script>
+    <link rel="index" title="Index" href="genindex.html" />
+    <link rel="search" title="Search" href="search.html" />
+    <link rel="next" title="Getting started" href="started.html" />
+   
+  <link rel="stylesheet" href="_static/custom.css" type="text/css" />
+  
+
+  
+  
+
+  </head><body>
+  
+
+    <div class="document">
+      <div class="documentwrapper">
+        <div class="bodywrapper">
+          
+
+          <div class="body" role="main">
+            
+  <section id="welcome-to-dicomselect-s-documentation">
+<h1>Welcome to <strong>dicomselect</strong>’s documentation!<a class="headerlink" href="#welcome-to-dicomselect-s-documentation" title="Link to this heading">¶</a></h1>
+<p><strong>dicomselect</strong> is a Python tool that simplifies the process of creating <a class="reference external" href="https://www.sqlite.org/">SQLite</a> databases from directories containing <cite>.dcm</cite> files or from <cite>.zip</cite> archives containing <cite>.dcm</cite> files at the root of the zip file. Once the database is created, you can easily perform SQL-like queries on the data directly within Python.</p>
+<p>Additionally, <strong>dicomselect</strong> allows you to convert query results into various file formats supported by <a class="reference external" href="https://simpleitk.org/">SimpleITK</a>, providing flexibility in working with your DICOM data.</p>
+<section id="installation">
+<h2>Installation<a class="headerlink" href="#installation" title="Link to this heading">¶</a></h2>
+<p><strong>Python 3.10 or higher.</strong> You can install this project using <cite>pip</cite>. If you haven’t already, it’s recommended to create a virtual environment to isolate project dependencies.</p>
+<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="go">pip install dicomselect</span>
+</pre></div>
+</div>
+</section>
+<section id="github">
+<h2><a class="reference external" href="https://github.com/DIAGNijmegen/dicomselect">GitHub ↗</a><a class="headerlink" href="#github" title="Link to this heading">¶</a></h2>
+</section>
+<section id="contents">
+<h2>Contents<a class="headerlink" href="#contents" title="Link to this heading">¶</a></h2>
+<div class="toctree-wrapper compound">
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="started.html">Getting started</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="started.html#more-samples">More samples</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="database.html">Creating your database</a></li>
+<li class="toctree-l1"><a class="reference internal" href="database.html#module-dicomselect.database">Database API</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="database.html#dicomselect.database.Database"><code class="docutils literal notranslate"><span class="pre">Database</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="database.html#dicomselect.database.PreferMode"><code class="docutils literal notranslate"><span class="pre">PreferMode</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="database.html#dicomselect.reader.DICOMImageReader"><code class="docutils literal notranslate"><span class="pre">DICOMImageReader</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="database.html#dicomselect.reader.MissingDICOMFilesError"><code class="docutils literal notranslate"><span class="pre">MissingDICOMFilesError</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="database.html#dicomselect.reader.UnreadableDICOMError"><code class="docutils literal notranslate"><span class="pre">UnreadableDICOMError</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="query.html">Querying your database</a></li>
+<li class="toctree-l1"><a class="reference internal" href="query.html#module-dicomselect.query">Query API</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="query.html#dicomselect.query.Query"><code class="docutils literal notranslate"><span class="pre">Query</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="query.html#dicomselect.info.Info"><code class="docutils literal notranslate"><span class="pre">Info</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="convert.html">Converting your data</a></li>
+<li class="toctree-l1"><a class="reference internal" href="convert.html#module-dicomselect.convert">Conversion API</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="convert.html#dicomselect.convert.Plan"><code class="docutils literal notranslate"><span class="pre">Plan</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="tags.html">DICOM tags reference</a></li>
+</ul>
+</div>
+</section>
+</section>
+
+
+          </div>
+          
+        </div>
+      </div>
+      <div class="sphinxsidebar" role="navigation" aria-label="main navigation">
+        <div class="sphinxsidebarwrapper">
+<h3><a href="#">Table of Contents</a></h3>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="started.html">Getting started</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="started.html#more-samples">More samples</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="database.html">Creating your database</a></li>
+<li class="toctree-l1"><a class="reference internal" href="database.html#module-dicomselect.database">Database API</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="database.html#dicomselect.database.Database"><code class="docutils literal notranslate"><span class="pre">Database</span></code></a><ul>
+<li class="toctree-l3"><a class="reference internal" href="database.html#dicomselect.database.Database.create"><code class="docutils literal notranslate"><span class="pre">Database.create()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="database.html#dicomselect.database.Database.data_dir"><code class="docutils literal notranslate"><span class="pre">Database.data_dir</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="database.html#dicomselect.database.Database.path"><code class="docutils literal notranslate"><span class="pre">Database.path</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="database.html#dicomselect.database.Database.plan"><code class="docutils literal notranslate"><span class="pre">Database.plan()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="database.html#dicomselect.database.Database.prefer_mode"><code class="docutils literal notranslate"><span class="pre">Database.prefer_mode</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="database.html#dicomselect.database.Database.verify_dcm_filenames"><code class="docutils literal notranslate"><span class="pre">Database.verify_dcm_filenames</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="database.html#dicomselect.database.Database.version"><code class="docutils literal notranslate"><span class="pre">Database.version</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="database.html#dicomselect.database.PreferMode"><code class="docutils literal notranslate"><span class="pre">PreferMode</span></code></a><ul>
+<li class="toctree-l3"><a class="reference internal" href="database.html#dicomselect.database.PreferMode.PreferDcmFile"><code class="docutils literal notranslate"><span class="pre">PreferMode.PreferDcmFile</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="database.html#dicomselect.database.PreferMode.PreferZipFile"><code class="docutils literal notranslate"><span class="pre">PreferMode.PreferZipFile</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="database.html#dicomselect.reader.DICOMImageReader"><code class="docutils literal notranslate"><span class="pre">DICOMImageReader</span></code></a><ul>
+<li class="toctree-l3"><a class="reference internal" href="database.html#dicomselect.reader.DICOMImageReader.dicom_slice_paths"><code class="docutils literal notranslate"><span class="pre">DICOMImageReader.dicom_slice_paths</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="database.html#dicomselect.reader.DICOMImageReader.image"><code class="docutils literal notranslate"><span class="pre">DICOMImageReader.image</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="database.html#dicomselect.reader.DICOMImageReader.is_zipfile"><code class="docutils literal notranslate"><span class="pre">DICOMImageReader.is_zipfile</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="database.html#dicomselect.reader.DICOMImageReader.metadata"><code class="docutils literal notranslate"><span class="pre">DICOMImageReader.metadata</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="database.html#dicomselect.reader.DICOMImageReader.path"><code class="docutils literal notranslate"><span class="pre">DICOMImageReader.path</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="database.html#dicomselect.reader.MissingDICOMFilesError"><code class="docutils literal notranslate"><span class="pre">MissingDICOMFilesError</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="database.html#dicomselect.reader.UnreadableDICOMError"><code class="docutils literal notranslate"><span class="pre">UnreadableDICOMError</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="query.html">Querying your database</a></li>
+<li class="toctree-l1"><a class="reference internal" href="query.html#module-dicomselect.query">Query API</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="query.html#dicomselect.query.Query"><code class="docutils literal notranslate"><span class="pre">Query</span></code></a><ul>
+<li class="toctree-l3"><a class="reference internal" href="query.html#dicomselect.query.Query.columns"><code class="docutils literal notranslate"><span class="pre">Query.columns</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="query.html#dicomselect.query.Query.count"><code class="docutils literal notranslate"><span class="pre">Query.count</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="query.html#dicomselect.query.Query.difference"><code class="docutils literal notranslate"><span class="pre">Query.difference()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="query.html#dicomselect.query.Query.distinct_values"><code class="docutils literal notranslate"><span class="pre">Query.distinct_values()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="query.html#dicomselect.query.Query.info"><code class="docutils literal notranslate"><span class="pre">Query.info()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="query.html#dicomselect.query.Query.intersect"><code class="docutils literal notranslate"><span class="pre">Query.intersect()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="query.html#dicomselect.query.Query.is_base"><code class="docutils literal notranslate"><span class="pre">Query.is_base</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="query.html#dicomselect.query.Query.union"><code class="docutils literal notranslate"><span class="pre">Query.union()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="query.html#dicomselect.query.Query.where"><code class="docutils literal notranslate"><span class="pre">Query.where()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="query.html#dicomselect.query.Query.where_raw"><code class="docutils literal notranslate"><span class="pre">Query.where_raw()</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="query.html#dicomselect.info.Info"><code class="docutils literal notranslate"><span class="pre">Info</span></code></a><ul>
+<li class="toctree-l3"><a class="reference internal" href="query.html#dicomselect.info.Info.count"><code class="docutils literal notranslate"><span class="pre">Info.count</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="query.html#dicomselect.info.Info.exclude"><code class="docutils literal notranslate"><span class="pre">Info.exclude()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="query.html#dicomselect.info.Info.include"><code class="docutils literal notranslate"><span class="pre">Info.include()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="query.html#dicomselect.info.Info.query"><code class="docutils literal notranslate"><span class="pre">Info.query</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="query.html#dicomselect.info.Info.to_df"><code class="docutils literal notranslate"><span class="pre">Info.to_df()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="query.html#dicomselect.info.Info.to_string"><code class="docutils literal notranslate"><span class="pre">Info.to_string()</span></code></a></li>
+</ul>
+</li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="convert.html">Converting your data</a></li>
+<li class="toctree-l1"><a class="reference internal" href="convert.html#module-dicomselect.convert">Conversion API</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="convert.html#dicomselect.convert.Plan"><code class="docutils literal notranslate"><span class="pre">Plan</span></code></a><ul>
+<li class="toctree-l3"><a class="reference internal" href="convert.html#dicomselect.convert.Plan.execute"><code class="docutils literal notranslate"><span class="pre">Plan.execute()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="convert.html#dicomselect.convert.Plan.extension"><code class="docutils literal notranslate"><span class="pre">Plan.extension</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="convert.html#dicomselect.convert.Plan.source_dir"><code class="docutils literal notranslate"><span class="pre">Plan.source_dir</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="convert.html#dicomselect.convert.Plan.target_dir"><code class="docutils literal notranslate"><span class="pre">Plan.target_dir</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="convert.html#dicomselect.convert.Plan.to_string"><code class="docutils literal notranslate"><span class="pre">Plan.to_string()</span></code></a></li>
+</ul>
+</li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="tags.html">DICOM tags reference</a></li>
+</ul>
+
+<div id="searchbox" style="display: none" role="search">
+  <h3 id="searchlabel">Quick search</h3>
+    <div class="searchformwrapper">
+    <form class="search" action="search.html" method="get">
+      <input type="text" name="q" aria-labelledby="searchlabel" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"/>
+      <input type="submit" value="Go" />
+    </form>
+    </div>
+</div>
+<script>document.getElementById('searchbox').style.display = "block"</script><div class="sidebar-extras">
+    <h3>External Links</h3>
+    <ul>
+        <li><a href="https://github.com/DIAGNijmegen/dicomselect" target="_blank">GitHub ↗</a></li>
+        <li><a href="https://sqlitebrowser.org/" target="_blank">DB Browser for SQLite ↗</a></li>
+        <li><a href="https://dicom.innolitics.com/ciods" target="_blank">DICOM Standard ↗</a></li>
+    </ul>
+</div>
+        </div>
+      </div>
+      <div class="clearer"></div>
+    </div>
+    <div class="footer">
+      &#169;2024, C.R. Noordman.
+      
+      |
+      Powered by <a href="https://www.sphinx-doc.org/">Sphinx 7.2.6</a>
+      &amp; <a href="https://alabaster.readthedocs.io">Alabaster 0.7.16</a>
+      
+      |
+      <a href="_sources/index.rst.txt"
+          rel="nofollow">Page source</a>
+    </div>
+
+    
+
+    
+  </body>
+</html>

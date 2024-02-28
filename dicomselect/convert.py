@@ -8,7 +8,7 @@ import SimpleITK as sitk
 from tqdm import tqdm
 from treelib import Tree
 
-from dicomselect.logger import LOG_FILENAME, Logger
+from dicomselect.logger import LOG_FILENAME, Logger, progress_duration
 from dicomselect.reader import DICOMImageReader
 
 CustomPostprocessFunction = Callable[[DICOMImageReader], Union[sitk.Image, Dict[str, sitk.Image]]]
@@ -48,6 +48,7 @@ class Convert:
                 postprocess_func: Optional[CustomPostprocessFunction] = None,
                 overwrite: bool = False) -> str:
         reader = DICOMImageReader(source_dir / self.source)
+        _ = reader.dicom_slice_paths  # force initialize
 
         if postprocess_func:
             try:
@@ -83,11 +84,17 @@ class Convert:
 
 
 class Plan(Logger):
-    def __init__(self, default_source_dir: Path, converts: List[Convert]):
+    """
+    This object is created from Database.plan, ensure the target_dir property has a target prior to performing
+    Plan.execute().
+    """
+    def __init__(self, *args):
         super().__init__()
-        self._converts = converts
+        default_source_dir, converts = args
 
-        self._source_dir = default_source_dir
+        self._converts: list[Convert] = converts
+
+        self._source_dir: Path = default_source_dir
         self._extension = '.mha'
         self._target_dir: Path = None
 
@@ -101,7 +108,8 @@ class Plan(Logger):
     @property
     def source_dir(self) -> Path:
         """
-        Source directory, containing your data that is to be converted.
+        Source directory, containing your data that is to be converted. Defaults to the same directory used when the
+        database was created, and so it is not recommended to change this value.
         """
         return self._source_dir
 
@@ -134,7 +142,8 @@ class Plan(Logger):
     @property
     def extension(self) -> str:
         """
-        The extension defines the converted filetype. See https://simpleitk.readthedocs.io/en/master/IO.html#images
+        The extension defines the converted filetype.
+        `See here <https://simpleitk.readthedocs.io/en/master/IO.html#images>`_
         for possible file formats to convert to.
         """
         return self._extension
@@ -190,11 +199,7 @@ class Plan(Logger):
 
     def to_string(self) -> str:
         """
-        The conversion plan as a string, in a tree representation.
-
-        Returns
-        -------
-        The representation.
+        The conversion plan printed as a string, in a tree representation.
         """
         self._validate()
 
@@ -208,18 +213,47 @@ class Plan(Logger):
         """
         Execute the conversion plan.
 
-        Parameters
-        ----------
-        max_workers
-            Max number of workers for parallel execution of this conversion.
-        postprocess_func:
-            Postprocess function, providing a DICOMImageReader. If it returns False, the conversion is skipped. If it
-            returns a SimpleITK.Image, the conversion is executed using the returned image. If it returns a dict of
-            [str, SimpleITK.Image], it converts each entry, where key is attached to the end of the name template.
-            Note that multiple converted files from one image will not be cached and will be marked for deletion in future
-            plans due to the anonymous nature of this function.
-        overwrite:
-            If overwrite is true, conversion will overwrite existing files.
+        Args:
+            max_workers:
+                Max number of workers for parallel execution of this conversion.
+            postprocess_func:
+                Postprocess function, providing a DICOMImageReader. If it returns False, the conversion is skipped. If it
+                returns a SimpleITK.Image, the conversion is executed using the returned image. If it returns a dict of
+                [str, SimpleITK.Image], it converts each entry, where key is attached to the end of the name template.
+            overwrite:
+                If overwrite is true, conversion will overwrite existing files.
+
+        Examples:
+            >>> plan = Database(db_path).plan(template_str, query_000)
+            >>>
+            >>> def my_postprocess_func(reader: DICOMImageReader) -> DICOMImageReader:
+            >>>     dicom_slice_paths_per_bvalue = {}
+            >>>     for path in reader.dicom_slice_paths:
+            >>>         img = sitk.ReadImage(str(path))
+            >>>         bvalue = int(img.GetMetaData("0018|9087"))
+            >>>         (...)
+            >>>         dicom_slice_paths_per_bvalue[bvalue] = dicom_slice_paths_per_bvalue.get(bvalue, []) + [path]
+            >>>
+            >>>     # convert each b-value to a single image
+            >>>     diffusion_images = {}
+            >>>     for bvalue, dicom_slice_paths in dicom_slice_paths_per_bvalue.items():
+            >>>         with tempfile.TemporaryDirectory() as tmpdirname:
+            >>>             # copy DICOM slices to temporary directory
+            >>>              (...)
+            >>>
+            >>>             # read DICOM sequence
+            >>>             (...)
+            >>>
+            >>>             # read metadata from the last DICOM slice and set metadata
+            >>>             ifr = sitk.ImageFileReader()
+            >>>             (...)
+            >>>
+            >>>             # store image
+            >>>             diffusion_images[str(bvalue)] = image
+            >>>
+            >>>     return diffusion_images
+            >>>
+            >>> plan.execute(postprocess_func=my_postprocess_func)
         """
         self._validate()
         self.init_logger(self.target_dir / LOG_FILENAME)
@@ -241,21 +275,21 @@ class Plan(Logger):
             def _execute(convert: Convert) -> Optional[str]:
                 return convert.convert(**convert_kwargs)
 
-            print(f"Converting {converts_len} DICOM series from {self.source_dir} to {self.target_dir}")
-            with tqdm(total=converts_len, desc=f"Converting to {self.extension}") as pbar, ThreadPoolExecutor(max_workers=max_workers) as pool:
+            self.print(f"Converting {converts_len} DICOM series from {self.source_dir} to {self.target_dir}")
+            with tqdm(total=converts_len, desc=f"Converting to {self.extension}") as progress, ThreadPoolExecutor(max_workers=max_workers) as pool:
                 chunk_size = 5000
                 for i in range(0, converts_len, chunk_size):
                     futures = {pool.submit(_execute, convert): convert for convert in self._converts[i:i+chunk_size]}
                     for future in as_completed(futures):
                         if exc := future.exception():
                             self.log(exc, Convert=futures[future])
-                        pbar.update()
-                        pbar.set_description(f'({self.errors} errors)')
+                        progress.set_description(f'({self.errors} errors)')
+                        progress.update()
 
-            print(f"Conversion complete with {self.errors} errors.")
+            self.print(f"Conversion complete with {self.errors} errors in {progress_duration(progress)}.")
         finally:
             if self.errors > 0:
-                print(f'{self.errors} errors during conversion: See {self.log_path} for details')
+                self.print(f'{self.errors} errors during conversion: See {self.log_path} for details')
 
     def __str__(self) -> str:
         return self.to_string()

@@ -1,6 +1,6 @@
 import setuptools
 
-version = '0.10.0'
+version = '0.10.1'
 
 if __name__ == '__main__':
     with open("README.md", "r", encoding="utf-8") as fh:
@@ -12,9 +12,9 @@ if __name__ == '__main__':
         author_email='Stan.Noordman@radboudumc.nl',
         long_description=long_description,
         long_description_content_type="text/markdown",
-        url='https://github.com/DIAGNijmegen/dicomselect',
+        url='https://diagnijmegen.github.io/dicomselect/',
         project_urls={
-            "Bug Tracker": "https://github.com/DIAGNijmegen/dicomselect"
+            "GitHub": "https://github.com/DIAGNijmegen/dicomselect"
         },
         license='MIT License',
         install_requires=[
@@ -32,6 +32,7 @@ if __name__ == '__main__':
             'dev': [
                 'pytest',
                 'flake8',
+                'sphinx'
             ]
         },
     )

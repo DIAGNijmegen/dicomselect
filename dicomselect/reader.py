@@ -18,15 +18,17 @@ PathLike = Union[Path, str]
 
 
 class UnreadableDICOMError(BaseException):
-    """Exception raised when a DICOM series could not be loaded"""
-
+    """
+    Exception raised when a DICOM series could not be loaded.
+    """
     def __init__(self, path: PathLike):
         super().__init__(f'Could not read {path} using either SimpleITK or pydicom')
 
 
 class MissingDICOMFilesError(BaseException):
-    """Exception raised when a DICOM series has missing DICOM slices"""
-
+    """
+    Exception raised when a DICOM series has missing DICOM slices.
+    """
     def __init__(self, path: PathLike):
         super().__init__(f"Missing DICOM slices detected in {path}")
 
@@ -34,7 +36,7 @@ class MissingDICOMFilesError(BaseException):
 def get_orientation(
         image_direction: Iterable[float],
 ):
-    """
+    """sphinx-skip
     Deduce image orientation from DICOM Image Orientation (Patient) Attribute.
     Based on https://gist.github.com/agirault/60a72bdaea4a2126ecd08912137fe641
     and https://stackoverflow.com/questions/70645577/translate-image-orientation-into-axial-sagittal-or-coronal-plane
@@ -77,7 +79,7 @@ def get_orientation_matrix(ds: pydicom.FileDataset) -> np.ndarray:
 
 
 def filter_localizer_slices(dicom_slice_paths: List[str]) -> List[str]:
-    """
+    """sphinx-skip
     Filter out localizer slices (slices with ImageType == LOCALIZER).
     WARNING: this is slow and a heuristic that may not work for all datasets.
     """
@@ -95,31 +97,28 @@ def filter_localizer_slices(dicom_slice_paths: List[str]) -> List[str]:
 
 class DICOMImageReader:
     """
-    Read folder containing DICOM slices (possibly enclosed in a 'dicom.zip' file).
-    If both DICOM slices and a 'dicom.zip' file are present, the dicom.zip used.
+    Reads a folder containing DICOM slices (possibly enclosed in a zip file).
+    Will only read items which end with .dcm.
 
-    Parameters
-    ----------
-    path: PathLike
-        path to the folder containing the DICOM slices. The folder should contain the DICOM slices,
-        or a zip file named "dicom.zip" containing the DICOM slices.
-    allow_raw_tags: bool
-        Allow loading of any tags contained in DICOM, irrelevant of whether they are valid
-    additional_tags: *str
-        Load more strings than is defined in dicomselect.constants.
-        A full list of all DICOM tags is available in dicomselect.tags_generated
+    Args:
+        path:
+            Path to the folder containing the DICOM slices. The folder should contain the DICOM slices,
+            or a zip file named "dicom.zip" containing the DICOM slices.
+        verify_dicom_filenames:
+            Verify DICOM filenames have increasing numbers, with no gaps.
+            Common prefixes are removed from the filenames before checking the numbers,
+            this allows to verify filenames like "1.2.86.1.dcm", ..., "1.2.86.12.dcm".
+        allow_raw_tags:
+            Allow loading of any tags contained in the DICOM, irrelevant of whether they are valid
+        additional_tags:
+            Load more strings than is defined in dicomselect.constants.
+            A full list of all DICOM tags is available in dicomselect.tags_generated
 
-    Usage
-    -----
-    >>> image = DICOMImageReader('path/to/dicom/folder').image
-
-    or
-
-    >>> reader = DICOMImageReader('path/to/dicom/folder')
-    >>> image = reader.image
-    >>> metadata = reader.metadata
+    Examples:
+        >>> reader = DICOMImageReader('path/to/dicom/folder')
+        >>> image = reader.image
+        >>> metadata = reader.metadata
     """
-
     def __init__(self, path: PathLike, verify_dicom_filenames: bool = False, allow_raw_tags: bool = True, additional_tags: list[str] = None):
         self._dcm_tags_str = additional_tags if additional_tags else []
         self._dcm_tags: List[DICOMTag] = []
@@ -151,6 +150,14 @@ class DICOMImageReader:
         return self.__series_reader
 
     @property
+    def dicom_slice_paths(self) -> list[str]:
+        """
+        Usually, a DICOM image is built from a multiple of smaller .dcm files. This returns a list of those .dcm files.
+        """
+        self._initialize()
+        return self._dicom_slice_paths
+
+    @property
     def is_zipfile(self) -> bool:
         return self._is_zip
 
@@ -160,6 +167,12 @@ class DICOMImageReader:
 
     @property
     def image(self) -> sitk.Image:
+        """
+        This is a slow operation. More information on :class:`sitk.Image` can be found in the
+        `documentation <https://simpleitk.readthedocs.io/en/master/fundamentalConcepts.html#images>`_.
+        Returns:
+            A SimpleITK image
+        """
         self._initialize()
         if self._image is None:
             path = Path(self._path)
@@ -176,6 +189,12 @@ class DICOMImageReader:
 
     @property
     def metadata(self) -> Dict[str, str]:
+        """
+        Native DICOM metadata.
+
+        Returns:
+            A dictionary of `str -> str`, where keys and values are native DICOM headers and their values.
+        """
         self._initialize()
         return self._get_metadata()
 
@@ -209,7 +228,7 @@ class DICOMImageReader:
         self._initialized = True
 
     def _verify_dicom_filenames_func(self, filenames: Optional[List[PathLike]] = None) -> bool:
-        """
+        """sphinx-skip
         Verify DICOM filenames have increasing numbers, with no gaps
 
         Common prefixes are removed from the filenames before checking the numbers,
@@ -280,16 +299,13 @@ class DICOMImageReader:
         """
         Read image using SimpleITK.
 
-        Parameters
-        ----------
-        path: PathLike
-            path to the folder containing the DICOM slices. The folder should contain the DICOM slices,
-            or a zip file containing the DICOM slices.
-            default: self.path
+        Args:
+            path
+                path to the folder containing the DICOM slices. The folder should contain the DICOM slices,
+                or a zip file containing the DICOM slices. (default = self.path)
 
-        Returns
-        -------
-        image: SimpleITK.Image
+        Returns:
+            image
         """
         if path is not None:
             self._path = path

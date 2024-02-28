@@ -16,7 +16,7 @@ from tqdm import tqdm
 
 from dicomselect.__version__ import __version__
 from dicomselect.convert import Convert, Plan
-from dicomselect.logger import Logger
+from dicomselect.logger import Logger, progress_duration
 from dicomselect.query import Query
 from dicomselect.queryfactory import QueryFactory
 from dicomselect.reader import DICOMImageReader
@@ -26,11 +26,28 @@ CustomSkipFunction = Callable[[Path], bool]
 
 
 class PreferMode:
+    """
+    See :func:`Database.prefer_mode`.
+    """
     PreferZipFile = 1
     PreferDcmFile = 2
 
 
 class Database(Logger):
+    """
+    A class for creating and interacting with a database of DICOM data header information.
+
+    This class allows for the creation of a database file (.db) which stores DICOM data header information.
+    It supports querying the database to filter and retrieve specific data rows, and can convert the results of
+    queries into more accessible file formats like mha or nii.gz.
+
+    The database supports context management (`with` statement) for querying, as well as explicit open and close
+    methods for database connections. Query objects returned can be manipulated similar to sets to filter down rows in the
+    database. These can be used to specify the parameters for a data conversion.
+
+    Args:
+        db_path: The file system path where the database file (.db) will be created or accessed.
+    """
     def __init__(self, db_path: PathLike):
         super().__init__()
 
@@ -57,6 +74,12 @@ class Database(Logger):
 
     @property
     def data_dir(self) -> Path:
+        """
+        Path to the dataset directory this database is linked to.
+        
+        Raises:
+            sqlite3.DataError, if no database exists or is corrupt.
+        """
         if not self._db_dir:
             try:
                 with self:
@@ -67,6 +90,9 @@ class Database(Logger):
 
     @property
     def version(self) -> str:
+        """
+        dicomselect version this database is created with.
+        """
         if self.path.exists():
             cursor = sqlite3.connect(self.path, timeout=10)
             return cursor.execute('SELECT version FROM meta').fetchone()[0]
@@ -74,6 +100,10 @@ class Database(Logger):
 
     @property
     def prefer_mode(self) -> int:
+        """
+        Sometimes, a directory may contain both .dcm files and a .zip file containing the same dicom files.
+        Set preference for which one to use during database creation using :class:`PreferMode`.
+        """
         return self._prefer_mode
 
     @prefer_mode.setter
@@ -83,14 +113,14 @@ class Database(Logger):
 
     @property
     def verify_dcm_filenames(self) -> bool:
+        """
+        Verify whether .dcm files in a directory are named logically (e.g. 01.dcm, 02.dcm, ..., 11.dcm with none missing)
+        Default is False.
+        """
         return self._verify_dcm_filenames
 
     @verify_dcm_filenames.setter
     def verify_dcm_filenames(self, value: bool):
-        """
-        Verify whether .dcm files in a directory are named logically (e.g. 01.dcm, 02.dcm, ..., 11.dcm with none missing)
-        Set to False when .dcm filenames have no clear meaning.
-        """
         self._verify_dcm_filenames = value
 
     def __enter__(self) -> Query:
@@ -126,24 +156,25 @@ class Database(Logger):
     def plan(self, filepath_template: str, *queries: Query) -> Plan:
         """
         Prepare a conversion plan, which can convert the results of queries to MHA files.
+        You can use {dicomselect_uid} in the filepath_template to guarantee a unique string of
 
-        Parameters
-        ----------
-        filepath_template: PathLike
-            Dictates the form of the directory and filename structure, omitting the suffix.
-            Use braces along with column names to replace with that column value.
-            Use forward slash to create a directory structure.
-            (see Query.columns for a full list of available columns).
-            A unique id will be appended at the end.
+        Args:
+            filepath_template:
+                Dictates the form of the directory and filename structure, omitting the suffix.
+                Use braces along with column names to replace with that column value.
+                Use forward slash to create a directory structure.
+                (see Query.columns for a full list of available columns).
 
-            Illegal characters will be replaced with '#'.
-            Blank column values will be replaced with '(column_name)=blank'
-        queries: Query
-            The combined results of the query object will be converted to MHA.
+                Illegal characters will be replaced with '#'.
+                Blank column values will be replaced with '(column_name)=blank'
+            queries:
+                The combined results of the query object will be converted to MHA.
 
-        Returns
-        -------
-        A conversion plan.
+        Examples:
+            >>> plan = db.plan('{patient_id}/prostateX_{series_description}_{instance_creation_time}', query_0000)
+            >>> plan.target_dir = 'tests/output/example'
+            >>> plan.extension = '.mha'
+            >>> plan.execute()
         """
         with self as query:
             cols = query.columns
@@ -179,19 +210,14 @@ class Database(Logger):
             Directory containing .dcm data or dicom.zip data.
         update: bool
             If the db exists and is complete, will force the database to rescan the data_dir for any new data.
-            (default = False)
         batch_size: int
             Number of DICOMImageReader to process per worker.
-            (default = 10)
         max_workers
             Max number of workers for parallel execution of database creation.
-            (default = 4)
         max_rows
             Max rows sets the maximum number of rows in the database. Useful when doing a test run. -1 to disable.
-            (default = -1)
         max_init
             Max number of items to scout, in order to define the columns for the database. Minimum 1.
-            (default = 5)
         custom_header_func
             Create custom headers by returning a dict of [str, str | int | float] using DICOMImageReader.
             Note that using DICOMImageReader.image is a heavy operation and will significantly slow down database
@@ -339,14 +365,14 @@ class Database(Logger):
                 df_meta.to_sql(name='meta', con=cursor, if_exists='replace')
             cursor.close()  # fails to properly close sometimes
 
+            os.remove(db_progress_path)
             shutil.copy(db_pending_path, db_path)
             os.remove(db_pending_path)
-            os.remove(db_progress_path)
 
             hours, remainder = divmod(int(progress.format_dict['elapsed']), 3600)
             minutes, seconds = divmod(remainder, 60)
 
-            self.print(f"Database {db_action['n']}d at {self.path} in {hours}:{minutes:02d}:{seconds:02d} "
+            self.print(f"Database {db_action['n']}d at {self.path} in {progress_duration(progress)} "
                   f"({readers_scanned} processed, {readers_added} added, {self.errors} errors occurred).")
         finally:
             if self.errors > 0:
@@ -461,7 +487,7 @@ class Database(Logger):
                 metadata.append({key: value for key, value in meta.items() if key in self._headers})
 
         df_rows = pd.DataFrame.from_dict(metadata, orient='columns')
-        with sqlite3.connect(db, timeout=10, check_same_thread=False) as conn:
+        with sqlite3.connect(db, check_same_thread=False) as conn:
             df_rows.to_sql(name='data', con=conn, if_exists='append', index=False)
 
         return len(metadata)
