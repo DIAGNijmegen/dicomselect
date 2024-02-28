@@ -53,7 +53,7 @@ def test_select_complex():
         intersect = query.where('number_of_phase_encoding_steps', '=', '167').intersect(chained)
         assert intersect.count == 3
 
-        diff = query.where('number_of_phase_encoding_steps', '>=', '167').intersect(chained)
+        diff = chained.difference(query.where('number_of_phase_encoding_steps', '=', '167'))
         assert diff.count == 3
 
 

@@ -39,10 +39,8 @@ class QueryFactory:
 
     def create_query_from_set_operation(self, temp_table_a: str, temp_table_b: str, operation: str):
         self.check_if_exists('query', self.temp_tables.keys(), temp_table_b)
-        temp_tables = [key for key in self.temp_tables.keys() if key == temp_table_a or key == temp_table_b]
-
         new_temp_table = __package__ + str(len(self.temp_tables))
-        self.execute(f'CREATE TEMP TABLE {new_temp_table} AS SELECT id FROM {temp_tables[0]} {operation} SELECT id FROM {temp_tables[1]};')
+        self.execute(f'CREATE TEMP TABLE {new_temp_table} AS SELECT id FROM {temp_table_a} {operation} SELECT id FROM {temp_table_b};')
 
         self._update_temp_tables(new_temp_table)
         return self.create_query(new_temp_table)
