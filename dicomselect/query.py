@@ -219,7 +219,7 @@ class Query:
 
         Args:
             where:
-                The query to subtract. Leave empty to subtract using the last two queries.
+                The query to subtract.
 
         Raises:
             ValueError
