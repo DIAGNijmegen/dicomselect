@@ -1,6 +1,6 @@
 # dicomselect: DICOM database and conversion software
 
-**dicomselect** is a Python tool that simplifies the process of creating [SQLite](https://www.sqlite.org/) databases from directories containing `.dcm` files or from `.zip` archives containing `.dcm` files at the root of the zip file. Once the database is created, you can easily perform SQL-like queries on the data directly within Python. Additionally, **dicomselect** allows you to convert query results into various file formats supported by [SimpleITK](https://simpleitk.org/), providing flexibility in working with your DICOM data.
+**dicomselect** is a Python tool that simplifies the process of creating [SQLite](https://www.sqlite.org/) databases from directories containing `.dcm` files. Once the database is created, you can easily perform SQL-like queries on the data directly within Python. Additionally, **dicomselect** allows you to convert query results into various file formats supported by [SimpleITK](https://simpleitk.org/), providing flexibility in working with your DICOM data.
 
 ## Installation
 
@@ -10,7 +10,9 @@
 pip install dicomselect
 ```
 
-## [Documentation](https://diagnijmegen.github.io/dicomselect/)
+## Documentation
+
+Read the [documentation](https://diagnijmegen.github.io/dicomselect/).
 
 ## Example
 
