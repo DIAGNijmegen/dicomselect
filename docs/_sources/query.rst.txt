@@ -16,7 +16,7 @@ This chaining mechanism enables precise and flexible data selection.
     db = Database(existing_db_path)
     with db as query:
         query_0000 = query.where('patient_id', '=', 'ProstateX-0000').where('image_direction', '=', 'transverse')
-        print(query_0000.info().include('image_direction', 'rows', 'columns', 'flip_angle'))
+        print(query_0000.include('image_direction', 'rows', 'columns', 'flip_angle'))
 
 The `print` gives:
 
@@ -42,9 +42,5 @@ Query API
 ----------------
 
 .. automodule:: dicomselect.query
-   :members:
-   :undoc-members:
-
-.. automodule:: dicomselect.info
    :members:
    :undoc-members:

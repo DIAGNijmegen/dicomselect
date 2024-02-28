@@ -13,7 +13,7 @@ See :doc:`query` on how to create a query used to plan out a conversion.
     plan.max_workers = 4
 
     # print out a detailed structure of our intended conversion
-    print(plan.to_string())
+    print(plan)
 
     plan.execute()
 

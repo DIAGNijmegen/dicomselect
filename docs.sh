@@ -7,4 +7,6 @@ if [ $? -ne 0 ]; then
   exit 1
 fi
 
+echo "$PWD/docs/index.html"
+
 read -n 1 -s -r -p ""
