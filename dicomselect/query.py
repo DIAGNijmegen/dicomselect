@@ -109,7 +109,8 @@ class Query:
             exclude_none_distinct:
                 Exclude columns where all values are the same.
         """
-        return self.info.exclude(*columns, recommended, exclude_all_distinct, exclude_none_distinct)
+        return self.info.exclude(*columns, recommended=recommended, exclude_all_distinct=exclude_all_distinct,
+                                 exclude_none_distinct=exclude_none_distinct)
 
     def distinct_values(self, column: str) -> List[str]:
         """
