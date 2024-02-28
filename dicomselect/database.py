@@ -1,6 +1,7 @@
 import binascii
 import os
 import re
+import time
 import shutil
 import sqlite3
 import traceback
@@ -48,6 +49,7 @@ class Database(Logger):
     Args:
         db_path: The file system path where the database file (.db) will be created or accessed.
     """
+
     def __init__(self, db_path: PathLike):
         super().__init__()
 
@@ -282,7 +284,9 @@ class Database(Logger):
 
             def submit_readers_as_future(*readers: DICOMImageReader) -> dict[Future, list[DICOMImageReader]]:
                 if not self._headers:
+                    progress.set_description_str('(initializing)')
                     self._create_or_assert_db(db_pending_path, reader_max_init, *readers)
+                    progress.set_description_str()
                 return {executor.submit(self._thread_execute, db_pending_path, data_dir, readers): readers}
 
             def process_future(future: Future):
@@ -310,9 +314,10 @@ class Database(Logger):
 
             try:
                 with ThreadPoolExecutor(max_workers=max_workers) as executor, \
-                     tqdm(unit=' scanned', postfix=f'{self.errors} errors') as progress:
+                        tqdm(unit=' scanned', postfix=f'{self.errors} errors') as progress:
 
-                    for root, dirs, filenames in os.walk(data_dir, onerror=lambda err: self.log(traceback.format_exception(err))):
+                    for root, dirs, filenames in os.walk(data_dir,
+                                                         onerror=lambda err: self.log(traceback.format_exception(err))):
                         root = Path(root)
                         if skip_func and skip_func(root):
                             continue
@@ -367,10 +372,18 @@ class Database(Logger):
 
             os.remove(db_progress_path)
             shutil.copy(db_pending_path, db_path)
-            os.remove(db_pending_path)
 
-            self.print(f"Complated {db_action['n']} action at {self.path} in {progress_duration(progress)} "
-                  f"({readers_scanned} processed, {readers_added} added, {self.errors} errors occurred).")
+            self.print(f"Completed {db_action['n']} action at {self.path} in {progress_duration(progress)} "
+                       f"({readers_scanned} processed, {readers_added} added, {self.errors} errors occurred).")
+
+            a = 0
+            while db_pending_path.exists() and a < 5:
+                try:
+                    os.remove(db_pending_path)
+                except PermissionError:
+                    time.sleep(0.5)
+                    a += 1
+
         finally:
             if self.errors > 0:
                 self.print(f"{self.errors} errors during database {db_action['n']}: "
@@ -382,7 +395,7 @@ class Database(Logger):
             try:
                 files[Path(file).suffix].append(file)
             except KeyError:
-                 pass
+                pass
         files_zip, files_dcm = files['.zip'], files['.dcm']
 
         if len(files_dcm) > 0 and len(files_zip) <= 1:
@@ -396,37 +409,30 @@ class Database(Logger):
                 yield DICOMImageReader(root / zipfile, **kwargs)
 
     def _create_or_assert_db(self, db_path: Path, max_init: int, *readers: DICOMImageReader):
-        """
-        Obtain columns given any (uninitialized) DICOMImageReader
-        """
-        def create_columns(reader: DICOMImageReader):
-            dicom_columns, custom_columns = [], []
-
-            # confirm these do not break
-            dicom_metadata = reader.metadata | {'path': ''}
-            custom_metadata = self._custom_header_func_runner(reader, dicom_metadata)
-
-            # populate SQL columns
-            self._custom_headers = {}
-            dicom_columns = [f'{name} {dtype}' for name, dtype in reader.column_info().items()]
-            for key, value in custom_metadata.items():  # split custom values into SQL datatypes
-                for T, dtype in [(str, 'TEXT'), (int, 'INTEGER'), (float, 'REAL')]:
-                    if isinstance(value, T):
-                        self._custom_headers[key] = T  # apply contract that this key must be of type T
-                        custom_columns.append(f'{key} {dtype}')  # SQL column header
-                        break
-
-            if dicom_metadata is None or len(dicom_columns) == 0:
-                raise sqlite3.DataError('No DICOM data found')
-
-            return set(sorted(dicom_columns + custom_columns))
-
-        db_path_exists = db_path.exists()
         column_sets = []
         create_column_error: Exception | None = None
-        for reader in tqdm(readers[:max_init], leave=None, desc='Verifying' if db_path_exists else 'Initializing'):
+        for reader in readers[:max_init]:
             try:
-                column_sets.append(create_columns(reader))
+                dicom_columns, custom_columns = [], []
+
+                # confirm these do not break
+                dicom_metadata = reader.metadata | {'path': ''}
+                custom_metadata = self._custom_header_func_runner(reader, dicom_metadata)
+
+                # populate SQL columns
+                self._custom_headers = {}
+                dicom_columns = [f'{name} {dtype}' for name, dtype in reader.column_info().items()]
+                for key, value in custom_metadata.items():  # split custom values into SQL datatypes
+                    for T, dtype in [(str, 'TEXT'), (int, 'INTEGER'), (float, 'REAL')]:
+                        if isinstance(value, T):
+                            self._custom_headers[key] = T  # apply contract that this key must be of type T
+                            custom_columns.append(f'{key} {dtype}')  # SQL column header
+                            break
+
+                if dicom_metadata is None or len(dicom_columns) == 0:
+                    raise sqlite3.DataError('No DICOM data found')
+
+                column_sets.append(set(sorted(dicom_columns + custom_columns)))
             except Exception as e:
                 create_column_error = e
                 continue
@@ -436,8 +442,8 @@ class Database(Logger):
         columns = {column for column_set in column_sets for column in column_set}
         self._headers = {c.split(' ')[0] for c in columns} | {'path'}
 
-        with sqlite3.connect(db_path) as cursor:
-            if db_path_exists:
+        if db_path.exists():
+            with sqlite3.connect(db_path) as cursor:
                 columns_existing = cursor.execute("PRAGMA table_info(data)").fetchall()
                 pk, path = columns_existing[0], columns_existing[1]
                 assert pk[1] == 'id' and pk[2] == 'INTEGER' and pk[-1] == 1, \
@@ -447,7 +453,8 @@ class Database(Logger):
                 missing_columns = columns.difference({f'{c[1]} {c[2]}' for c in columns_existing[2:]})
                 for sql in [f'ALTER TABLE data ADD COLUMN {c}' for c in missing_columns]:
                     cursor.execute(sql)
-            else:
+        else:
+            with sqlite3.connect(db_path) as cursor:
                 sql_columns = ', '.join(columns)
                 cursor.execute(f'CREATE TABLE data (id INTEGER PRIMARY KEY AUTOINCREMENT, path TEXT, {sql_columns});')
 
