@@ -76,7 +76,7 @@ def test_select_speed():
 def test_select_info(capfd):
     db = Database('tests/output_expected/test.db')
     with db as query:
-        paths_info = query.where('patient_id', '=', 'ProstateX-0000').info()
+        paths_info = query.where('patient_id', '=', 'ProstateX-0000').info
 
         include = paths_info.include('rows', None).to_string()
         assert 'rows\n' in include

@@ -45,7 +45,7 @@ This chaining mechanism enables precise and flexible data selection.</p>
 <span class="n">db</span> <span class="o">=</span> <span class="n">Database</span><span class="p">(</span><span class="n">existing_db_path</span><span class="p">)</span>
 <span class="k">with</span> <span class="n">db</span> <span class="k">as</span> <span class="n">query</span><span class="p">:</span>
     <span class="n">query_0000</span> <span class="o">=</span> <span class="n">query</span><span class="o">.</span><span class="n">where</span><span class="p">(</span><span class="s1">&#39;patient_id&#39;</span><span class="p">,</span> <span class="s1">&#39;=&#39;</span><span class="p">,</span> <span class="s1">&#39;ProstateX-0000&#39;</span><span class="p">)</span><span class="o">.</span><span class="n">where</span><span class="p">(</span><span class="s1">&#39;image_direction&#39;</span><span class="p">,</span> <span class="s1">&#39;=&#39;</span><span class="p">,</span> <span class="s1">&#39;transverse&#39;</span><span class="p">)</span>
-    <span class="nb">print</span><span class="p">(</span><span class="n">query_0000</span><span class="o">.</span><span class="n">info</span><span class="p">()</span><span class="o">.</span><span class="n">include</span><span class="p">(</span><span class="s1">&#39;image_direction&#39;</span><span class="p">,</span> <span class="s1">&#39;rows&#39;</span><span class="p">,</span> <span class="s1">&#39;columns&#39;</span><span class="p">,</span> <span class="s1">&#39;flip_angle&#39;</span><span class="p">))</span>
+    <span class="nb">print</span><span class="p">(</span><span class="n">query_0000</span><span class="o">.</span><span class="n">include</span><span class="p">(</span><span class="s1">&#39;image_direction&#39;</span><span class="p">,</span> <span class="s1">&#39;rows&#39;</span><span class="p">,</span> <span class="s1">&#39;columns&#39;</span><span class="p">,</span> <span class="s1">&#39;flip_angle&#39;</span><span class="p">))</span>
 </pre></div>
 </div>
 <p>The <cite>print</cite> gives:</p>
@@ -130,9 +130,44 @@ selection.</p>
 </dd></dl>
 
 <dl class="py method">
+<dt class="sig sig-object py" id="dicomselect.query.Query.exclude">
+<span class="sig-name descname"><span class="pre">exclude</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="o"><span class="pre">*</span></span><span class="n"><span class="pre">columns</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">recommended</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">bool</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">True</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">exclude_all_distinct</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">bool</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">exclude_none_distinct</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">bool</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">False</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">Info</span></span></span><a class="headerlink" href="#dicomselect.query.Query.exclude" title="Link to this definition">¶</a></dt>
+<dd><p>Create an Info object, which excludes the provided columns for printouts.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>columns</strong> – Columns to filter down to.</p></li>
+<li><p><strong>recommended</strong> (<em>bool</em>) – Exclude columns that the author considers not useful in most cases. (most UID values, physical positions)</p></li>
+<li><p><strong>exclude_all_distinct</strong> (<em>bool</em>) – Exclude columns where every value is unique.</p></li>
+<li><p><strong>exclude_none_distinct</strong> (<em>bool</em>) – Exclude columns where all values are the same.</p></li>
+</ul>
+</dd>
+<dt class="field-even">Return type<span class="colon">:</span></dt>
+<dd class="field-even"><p><em>Info</em></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="dicomselect.query.Query.include">
+<span class="sig-name descname"><span class="pre">include</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="o"><span class="pre">*</span></span><span class="n"><span class="pre">columns</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">Info</span></span></span><a class="headerlink" href="#dicomselect.query.Query.include" title="Link to this definition">¶</a></dt>
+<dd><p>Create an Info object, which filters down to the provided columns for printouts.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>columns</strong> – Columns to filter down to.</p>
+</dd>
+<dt class="field-even">Return type<span class="colon">:</span></dt>
+<dd class="field-even"><p><em>Info</em></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py property">
 <dt class="sig sig-object py" id="dicomselect.query.Query.info">
-<span class="sig-name descname"><span class="pre">info</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#dicomselect.query.Query.info" title="Link to this definition">¶</a></dt>
+<em class="property"><span class="pre">property</span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">info</span></span><a class="headerlink" href="#dicomselect.query.Query.info" title="Link to this definition">¶</a></dt>
 <dd><p>Returns an Info object which can print out the current query selection.</p>
+<p>Info inherits the following functions: <a class="reference internal" href="#dicomselect.query.Query.count" title="dicomselect.query.Query.count"><code class="xref py py-func docutils literal notranslate"><span class="pre">count()</span></code></a>, <a class="reference internal" href="#dicomselect.query.Query.to_string" title="dicomselect.query.Query.to_string"><code class="xref py py-func docutils literal notranslate"><span class="pre">to_string()</span></code></a>, <a class="reference internal" href="#dicomselect.query.Query.to_df" title="dicomselect.query.Query.to_df"><code class="xref py py-func docutils literal notranslate"><span class="pre">to_df()</span></code></a>, <a class="reference internal" href="#dicomselect.query.Query.include" title="dicomselect.query.Query.include"><code class="xref py py-func docutils literal notranslate"><span class="pre">include()</span></code></a>
+and <a class="reference internal" href="#dicomselect.query.Query.exclude" title="dicomselect.query.Query.exclude"><code class="xref py py-func docutils literal notranslate"><span class="pre">exclude()</span></code></a>.</p>
 </dd></dl>
 
 <dl class="py method">
@@ -160,6 +195,31 @@ selection.</p>
 <dt class="sig sig-object py" id="dicomselect.query.Query.is_base">
 <em class="property"><span class="pre">property</span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">is_base</span></span><em class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">bool</span></em><a class="headerlink" href="#dicomselect.query.Query.is_base" title="Link to this definition">¶</a></dt>
 <dd><p>Whether this query is the base query obtained from the parent Database.</p>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="dicomselect.query.Query.to_df">
+<span class="sig-name descname"><span class="pre">to_df</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">DataFrame</span></span></span><a class="headerlink" href="#dicomselect.query.Query.to_df" title="Link to this definition">¶</a></dt>
+<dd><p>The current results of a query as a pandas DataFrame. This function is untested.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><em>DataFrame</em></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="dicomselect.query.Query.to_string">
+<span class="sig-name descname"><span class="pre">to_string</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">sort_by_homogeneous</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">bool</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">True</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">str</span></span></span><a class="headerlink" href="#dicomselect.query.Query.to_string" title="Link to this definition">¶</a></dt>
+<dd><p>The current results of a query as a str.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>sort_by_homogeneous</strong> (<em>bool</em>) – Sort by homogeneous columns. (default = True)</p>
+</dd>
+<dt class="field-even">Return type<span class="colon">:</span></dt>
+<dd class="field-even"><p>str</p>
+</dd>
+</dl>
 </dd></dl>
 
 <dl class="py method">
@@ -220,81 +280,6 @@ where appropriate.</p></li>
 
 </dd></dl>
 
-<dl class="py class" id="module-dicomselect.info">
-<dt class="sig sig-object py" id="dicomselect.info.Info">
-<em class="property"><span class="pre">class</span><span class="w"> </span></em><span class="sig-prename descclassname"><span class="pre">dicomselect.info.</span></span><span class="sig-name descname"><span class="pre">Info</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="o"><span class="pre">*</span></span><span class="n"><span class="pre">args</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#dicomselect.info.Info" title="Link to this definition">¶</a></dt>
-<dd><p>Bases: <code class="xref py py-class docutils literal notranslate"><span class="pre">object</span></code></p>
-<p>This helper object provides information of the parent Query.</p>
-<dl class="py property">
-<dt class="sig sig-object py" id="dicomselect.info.Info.count">
-<em class="property"><span class="pre">property</span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">count</span></span><em class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">int</span></em><a class="headerlink" href="#dicomselect.info.Info.count" title="Link to this definition">¶</a></dt>
-<dd></dd></dl>
-
-<dl class="py method">
-<dt class="sig sig-object py" id="dicomselect.info.Info.exclude">
-<span class="sig-name descname"><span class="pre">exclude</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="o"><span class="pre">*</span></span><span class="n"><span class="pre">columns</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">recommended</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">bool</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">True</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">exclude_all_distinct</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">bool</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">exclude_none_distinct</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">bool</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">False</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference internal" href="#dicomselect.info.Info" title="dicomselect.info.Info"><span class="pre">Info</span></a></span></span><a class="headerlink" href="#dicomselect.info.Info.exclude" title="Link to this definition">¶</a></dt>
-<dd><p>Recreate the Info object, excluding the provided columns.</p>
-<dl class="field-list simple">
-<dt class="field-odd">Parameters<span class="colon">:</span></dt>
-<dd class="field-odd"><ul class="simple">
-<li><p><strong>columns</strong> – Columns to filter down to.</p></li>
-<li><p><strong>recommended</strong> (<em>bool</em>) – Exclude columns that the author considers not useful in most cases. (most UID values, physical positions)</p></li>
-<li><p><strong>exclude_all_distinct</strong> (<em>bool</em>) – Exclude columns where every value is unique.</p></li>
-<li><p><strong>exclude_none_distinct</strong> (<em>bool</em>) – Exclude columns where all values are the same.</p></li>
-</ul>
-</dd>
-<dt class="field-even">Return type<span class="colon">:</span></dt>
-<dd class="field-even"><p><a class="reference internal" href="#dicomselect.info.Info" title="dicomselect.info.Info"><em>Info</em></a></p>
-</dd>
-</dl>
-</dd></dl>
-
-<dl class="py method">
-<dt class="sig sig-object py" id="dicomselect.info.Info.include">
-<span class="sig-name descname"><span class="pre">include</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="o"><span class="pre">*</span></span><span class="n"><span class="pre">columns</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference internal" href="#dicomselect.info.Info" title="dicomselect.info.Info"><span class="pre">Info</span></a></span></span><a class="headerlink" href="#dicomselect.info.Info.include" title="Link to this definition">¶</a></dt>
-<dd><p>Recreate the Info object filtered down to the provided columns.</p>
-<dl class="field-list simple">
-<dt class="field-odd">Parameters<span class="colon">:</span></dt>
-<dd class="field-odd"><p><strong>columns</strong> – Columns to filter down to.</p>
-</dd>
-<dt class="field-even">Return type<span class="colon">:</span></dt>
-<dd class="field-even"><p><a class="reference internal" href="#dicomselect.info.Info" title="dicomselect.info.Info"><em>Info</em></a></p>
-</dd>
-</dl>
-</dd></dl>
-
-<dl class="py property">
-<dt class="sig sig-object py" id="dicomselect.info.Info.query">
-<em class="property"><span class="pre">property</span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">query</span></span><em class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference internal" href="#dicomselect.query.Query" title="dicomselect.query.Query"><span class="pre">Query</span></a></em><a class="headerlink" href="#dicomselect.info.Info.query" title="Link to this definition">¶</a></dt>
-<dd></dd></dl>
-
-<dl class="py method">
-<dt class="sig sig-object py" id="dicomselect.info.Info.to_df">
-<span class="sig-name descname"><span class="pre">to_df</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">DataFrame</span></span></span><a class="headerlink" href="#dicomselect.info.Info.to_df" title="Link to this definition">¶</a></dt>
-<dd><p>The current results of a query as a pandas DataFrame. This function is untested.</p>
-<dl class="field-list simple">
-<dt class="field-odd">Return type<span class="colon">:</span></dt>
-<dd class="field-odd"><p><em>DataFrame</em></p>
-</dd>
-</dl>
-</dd></dl>
-
-<dl class="py method">
-<dt class="sig sig-object py" id="dicomselect.info.Info.to_string">
-<span class="sig-name descname"><span class="pre">to_string</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">sort_by_homogeneous</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">bool</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">True</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">str</span></span></span><a class="headerlink" href="#dicomselect.info.Info.to_string" title="Link to this definition">¶</a></dt>
-<dd><p>The current results of a query as a str.</p>
-<dl class="field-list simple">
-<dt class="field-odd">Parameters<span class="colon">:</span></dt>
-<dd class="field-odd"><p><strong>sort_by_homogeneous</strong> (<em>bool</em>) – Sort by homogeneous columns. (default = True)</p>
-</dd>
-<dt class="field-even">Return type<span class="colon">:</span></dt>
-<dd class="field-even"><p>str</p>
-</dd>
-</dl>
-</dd></dl>
-
-</dd></dl>
-
 </section>
 
 
@@ -346,21 +331,16 @@ where appropriate.</p></li>
 <li class="toctree-l3"><a class="reference internal" href="#dicomselect.query.Query.count"><code class="docutils literal notranslate"><span class="pre">Query.count</span></code></a></li>
 <li class="toctree-l3"><a class="reference internal" href="#dicomselect.query.Query.difference"><code class="docutils literal notranslate"><span class="pre">Query.difference()</span></code></a></li>
 <li class="toctree-l3"><a class="reference internal" href="#dicomselect.query.Query.distinct_values"><code class="docutils literal notranslate"><span class="pre">Query.distinct_values()</span></code></a></li>
-<li class="toctree-l3"><a class="reference internal" href="#dicomselect.query.Query.info"><code class="docutils literal notranslate"><span class="pre">Query.info()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="#dicomselect.query.Query.exclude"><code class="docutils literal notranslate"><span class="pre">Query.exclude()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="#dicomselect.query.Query.include"><code class="docutils literal notranslate"><span class="pre">Query.include()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="#dicomselect.query.Query.info"><code class="docutils literal notranslate"><span class="pre">Query.info</span></code></a></li>
 <li class="toctree-l3"><a class="reference internal" href="#dicomselect.query.Query.intersect"><code class="docutils literal notranslate"><span class="pre">Query.intersect()</span></code></a></li>
 <li class="toctree-l3"><a class="reference internal" href="#dicomselect.query.Query.is_base"><code class="docutils literal notranslate"><span class="pre">Query.is_base</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="#dicomselect.query.Query.to_df"><code class="docutils literal notranslate"><span class="pre">Query.to_df()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="#dicomselect.query.Query.to_string"><code class="docutils literal notranslate"><span class="pre">Query.to_string()</span></code></a></li>
 <li class="toctree-l3"><a class="reference internal" href="#dicomselect.query.Query.union"><code class="docutils literal notranslate"><span class="pre">Query.union()</span></code></a></li>
 <li class="toctree-l3"><a class="reference internal" href="#dicomselect.query.Query.where"><code class="docutils literal notranslate"><span class="pre">Query.where()</span></code></a></li>
 <li class="toctree-l3"><a class="reference internal" href="#dicomselect.query.Query.where_raw"><code class="docutils literal notranslate"><span class="pre">Query.where_raw()</span></code></a></li>
-</ul>
-</li>
-<li class="toctree-l2"><a class="reference internal" href="#dicomselect.info.Info"><code class="docutils literal notranslate"><span class="pre">Info</span></code></a><ul>
-<li class="toctree-l3"><a class="reference internal" href="#dicomselect.info.Info.count"><code class="docutils literal notranslate"><span class="pre">Info.count</span></code></a></li>
-<li class="toctree-l3"><a class="reference internal" href="#dicomselect.info.Info.exclude"><code class="docutils literal notranslate"><span class="pre">Info.exclude()</span></code></a></li>
-<li class="toctree-l3"><a class="reference internal" href="#dicomselect.info.Info.include"><code class="docutils literal notranslate"><span class="pre">Info.include()</span></code></a></li>
-<li class="toctree-l3"><a class="reference internal" href="#dicomselect.info.Info.query"><code class="docutils literal notranslate"><span class="pre">Info.query</span></code></a></li>
-<li class="toctree-l3"><a class="reference internal" href="#dicomselect.info.Info.to_df"><code class="docutils literal notranslate"><span class="pre">Info.to_df()</span></code></a></li>
-<li class="toctree-l3"><a class="reference internal" href="#dicomselect.info.Info.to_string"><code class="docutils literal notranslate"><span class="pre">Info.to_string()</span></code></a></li>
 </ul>
 </li>
 </ul>

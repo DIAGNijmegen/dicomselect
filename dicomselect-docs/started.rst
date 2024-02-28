@@ -25,7 +25,7 @@ Clone `this repo`_, install **dicomselect**, then run this example in the repo.
                                  ).where('image_direction', '=', 'transverse')
 
         # print out a detailed extraction of our query
-        print(query_0000.info().include('image_direction', 'rows', 'columns', 'flip_angle'))
+        print(query_0000.include('image_direction', 'rows', 'columns', 'flip_angle'))
 
     # initialize the Plan object, with a template of DICOM headers for our conversion
     # (note: dcm to dcm conversion is possible, if you only need restructuring of your data)
@@ -42,7 +42,7 @@ Clone `this repo`_, install **dicomselect**, then run this example in the repo.
     plan.max_workers = 4
 
     # print out a detailed structure of our intended conversion
-    print(plan.to_string())
+    print(plan)
 
     plan.execute()
     # check out the result in 'tests/output/example'!

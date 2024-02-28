@@ -1,5 +1,7 @@
 from typing import TYPE_CHECKING, Dict, List, Tuple, Union
 
+import pandas as pd
+
 if TYPE_CHECKING:
     from dicomselect.queryfactory import QueryFactory
 
@@ -24,6 +26,7 @@ class Query:
         ids = factory.temp_tables[self._name]
         self._ids = ids[0]
         self._count = ids[1]
+        self._info: Info | None = None
 
     @property
     def is_base(self) -> bool:
@@ -46,19 +49,68 @@ class Query:
         """
         return self._factory.columns
 
+    @property
     def info(self):
         """
         Returns an Info object which can print out the current query selection.
+
+        Info inherits the following functions: :func:`count`, :func:`to_string`, :func:`to_df`, :func:`include`
+        and :func:`exclude`.
         """
-        rows: List[tuple] = self._factory.execute(
-            f'SELECT DISTINCT * FROM data WHERE id IN (SELECT id FROM {self._name})').fetchall()
-        cols: Dict[Dict[str, int]] = dict()
-        for i, c in enumerate(self.columns, 1):
-            cols[c] = {}
-            for r in rows:
-                value = r[i]
-                cols[c][value] = cols[c].get(value, 0) + 1
-        return Info(self, rows, cols)
+        if not self._info:
+            rows: List[tuple] = self._factory.execute(
+                f'SELECT DISTINCT * FROM data WHERE id IN (SELECT id FROM {self._name})').fetchall()
+            cols: Dict[Dict[str, int]] = dict()
+            for i, c in enumerate(self.columns, 1):
+                cols[c] = {}
+                for r in rows:
+                    value = r[i]
+                    cols[c][value] = cols[c].get(value, 0) + 1
+            self._info = Info(self, rows, cols)
+        return self._info
+
+    def to_string(self, sort_by_homogeneous: bool = True) -> str:
+        """
+        The current results of a query as a str.
+
+        Args:
+            sort_by_homogeneous:
+                Sort by homogeneous columns. (default = True)
+        """
+        return self.info.to_string(sort_by_homogeneous)
+
+    def to_df(self) -> pd.DataFrame:
+        """
+        The current results of a query as a pandas DataFrame. This function is untested.
+        """
+        return self.info.to_df()
+
+    def include(self, *columns) -> Info:
+        """
+        Create an Info object, which filters down to the provided columns for printouts.
+
+        Args:
+            columns: Columns to filter down to.
+        """
+        return self.info.include(*columns)
+
+    def exclude(self, *columns, recommended: bool = True, exclude_all_distinct: bool = False,
+                exclude_none_distinct: bool = False) -> 'Info':
+        """
+        Create an Info object, which excludes the provided columns for printouts.
+
+        Args:
+            columns:
+                Columns to filter down to.
+            recommended:
+                Exclude columns that the author considers not useful in most cases. (most UID values, physical positions)
+            exclude_all_distinct:
+                Exclude columns where every value is unique.
+            exclude_none_distinct:
+                Exclude columns where all values are the same.
+        """
+        return self.info.exclude(*columns, recommended=recommended, exclude_all_distinct=exclude_all_distinct,
+                                 exclude_none_distinct=exclude_none_distinct)
 
     def distinct_values(self, column: str) -> List[str]:
         """
@@ -168,7 +220,7 @@ class Query:
 
         Args:
             where:
-                The query to subtract. Leave empty to subtract using the last two queries.
+                The query to subtract.
 
         Raises:
             ValueError
@@ -177,4 +229,4 @@ class Query:
         return self._factory.create_query_from_set_operation(self._name, where._name, 'EXCEPT')
 
     def __str__(self) -> str:
-        return str(self.info().exclude(recommended=True, exclude_none_distinct=True))
+        return str(self.info.exclude())
