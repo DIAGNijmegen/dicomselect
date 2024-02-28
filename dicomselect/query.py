@@ -228,4 +228,4 @@ class Query:
         return self._factory.create_query_from_set_operation(self._name, where._name, 'EXCEPT')
 
     def __str__(self) -> str:
-        return str(self.info.exclude(recommended=True, exclude_none_distinct=True))
+        return str(self.info.exclude())
