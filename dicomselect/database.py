@@ -369,10 +369,7 @@ class Database(Logger):
             shutil.copy(db_pending_path, db_path)
             os.remove(db_pending_path)
 
-            hours, remainder = divmod(int(progress.format_dict['elapsed']), 3600)
-            minutes, seconds = divmod(remainder, 60)
-
-            self.print(f"Database {db_action['n']}d at {self.path} in {progress_duration(progress)} "
+            self.print(f"Complated {db_action['n']} action at {self.path} in {progress_duration(progress)} "
                   f"({readers_scanned} processed, {readers_added} added, {self.errors} errors occurred).")
         finally:
             if self.errors > 0:
