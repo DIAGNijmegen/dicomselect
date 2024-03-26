@@ -97,6 +97,7 @@ class Plan(Logger):
         self._source_dir: Path = default_source_dir
         self._extension = '.mha'
         self._target_dir: Path = None
+        self._ignore_validation_errors: bool = False
 
         self._missing: List[Path] = []
         self._invalidated = True
@@ -154,6 +155,18 @@ class Plan(Logger):
         self._invalidate('extension', value)
         self._extension = value
 
+    @property
+    def ignore_validation_errors(self) -> bool:
+        """
+        Ignore validation errors. They will still be logged, but not raised. This is useful if you are handling all
+        errors in the postprocess_func of your Plan.execute function.
+        """
+        return self._ignore_validation_errors
+
+    @ignore_validation_errors.setter
+    def ignore_validation_errors(self, value: bool):
+        self._ignore_validation_errors = value
+
     def _validate(self):
         if not self._invalidated:
             return
@@ -167,17 +180,18 @@ class Plan(Logger):
         targets: Dict[str, List[Convert]] = dict()
         for convert in tqdm(self._converts, desc="Validating conversion plan"):
             source, target = convert.source.as_posix(), convert.target.as_posix()
-            sources[source] = sources.get(source, []) + [convert]
-            targets[target] = targets.get(target, []) + [convert]
             if not (self.source_dir / convert.source).exists():
                 self.log(f'Missing source file for {str(convert)}')
+            else:
+                sources[source] = sources.get(source, []) + [convert]
+                targets[target] = targets.get(target, []) + [convert]
 
         for sourgets, txt in [(sources, 'sources'), (targets, 'targets')]:
             for key, converts in sourgets.items():
                 if len(converts) > 1:
                     self.log(f'Duplicate {txt} found: (source -> target)\n' + '\n'.join([' ' * 33 + str(c) for c in converts]))
 
-        if self.errors > 0:
+        if self.errors > 0 and not self.ignore_validation_errors:
             raise RuntimeError(f'{self.errors} errors during data validation: See {self.log_path} for details')
 
         self._invalidated = False
