@@ -133,6 +133,13 @@ for possible file formats to convert to.</p>
 </dd></dl>
 
 <dl class="py property">
+<dt class="sig sig-object py" id="dicomselect.convert.Plan.ignore_validation_errors">
+<em class="property"><span class="pre">property</span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">ignore_validation_errors</span></span><em class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">bool</span></em><a class="headerlink" href="#dicomselect.convert.Plan.ignore_validation_errors" title="Link to this definition">¶</a></dt>
+<dd><p>Ignore validation errors. They will still be logged, but not raised. This is useful if you are handling all
+errors in the postprocess_func of your Plan.execute function.</p>
+</dd></dl>
+
+<dl class="py property">
 <dt class="sig sig-object py" id="dicomselect.convert.Plan.source_dir">
 <em class="property"><span class="pre">property</span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">source_dir</span></span><em class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">Path</span></em><a class="headerlink" href="#dicomselect.convert.Plan.source_dir" title="Link to this definition">¶</a></dt>
 <dd><p>Source directory, containing your data that is to be converted. Defaults to the same directory used when the
@@ -228,6 +235,7 @@ database was created, and so it is not recommended to change this value.</p>
 <li class="toctree-l2"><a class="reference internal" href="#dicomselect.convert.Plan"><code class="docutils literal notranslate"><span class="pre">Plan</span></code></a><ul>
 <li class="toctree-l3"><a class="reference internal" href="#dicomselect.convert.Plan.execute"><code class="docutils literal notranslate"><span class="pre">Plan.execute()</span></code></a></li>
 <li class="toctree-l3"><a class="reference internal" href="#dicomselect.convert.Plan.extension"><code class="docutils literal notranslate"><span class="pre">Plan.extension</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="#dicomselect.convert.Plan.ignore_validation_errors"><code class="docutils literal notranslate"><span class="pre">Plan.ignore_validation_errors</span></code></a></li>
 <li class="toctree-l3"><a class="reference internal" href="#dicomselect.convert.Plan.source_dir"><code class="docutils literal notranslate"><span class="pre">Plan.source_dir</span></code></a></li>
 <li class="toctree-l3"><a class="reference internal" href="#dicomselect.convert.Plan.target_dir"><code class="docutils literal notranslate"><span class="pre">Plan.target_dir</span></code></a></li>
 <li class="toctree-l3"><a class="reference internal" href="#dicomselect.convert.Plan.to_string"><code class="docutils literal notranslate"><span class="pre">Plan.to_string()</span></code></a></li>

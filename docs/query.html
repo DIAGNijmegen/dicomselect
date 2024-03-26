@@ -104,7 +104,7 @@ selection.</p>
 <dd><p>Create a new query by taking the difference of the results of the specified queries.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
-<dd class="field-odd"><p><strong>where</strong> (<a class="reference internal" href="#dicomselect.query.Query" title="dicomselect.query.Query"><em>Query</em></a>) – The query to subtract. Leave empty to subtract using the last two queries.</p>
+<dd class="field-odd"><p><strong>where</strong> (<a class="reference internal" href="#dicomselect.query.Query" title="dicomselect.query.Query"><em>Query</em></a>) – The query to subtract.</p>
 </dd>
 <dt class="field-even">Raises<span class="colon">:</span></dt>
 <dd class="field-even"><p><strong>ValueError</strong> – If any of the specified queries do not exist.</p>
@@ -350,6 +350,7 @@ where appropriate.</p></li>
 <li class="toctree-l2"><a class="reference internal" href="convert.html#dicomselect.convert.Plan"><code class="docutils literal notranslate"><span class="pre">Plan</span></code></a><ul>
 <li class="toctree-l3"><a class="reference internal" href="convert.html#dicomselect.convert.Plan.execute"><code class="docutils literal notranslate"><span class="pre">Plan.execute()</span></code></a></li>
 <li class="toctree-l3"><a class="reference internal" href="convert.html#dicomselect.convert.Plan.extension"><code class="docutils literal notranslate"><span class="pre">Plan.extension</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="convert.html#dicomselect.convert.Plan.ignore_validation_errors"><code class="docutils literal notranslate"><span class="pre">Plan.ignore_validation_errors</span></code></a></li>
 <li class="toctree-l3"><a class="reference internal" href="convert.html#dicomselect.convert.Plan.source_dir"><code class="docutils literal notranslate"><span class="pre">Plan.source_dir</span></code></a></li>
 <li class="toctree-l3"><a class="reference internal" href="convert.html#dicomselect.convert.Plan.target_dir"><code class="docutils literal notranslate"><span class="pre">Plan.target_dir</span></code></a></li>
 <li class="toctree-l3"><a class="reference internal" href="convert.html#dicomselect.convert.Plan.to_string"><code class="docutils literal notranslate"><span class="pre">Plan.to_string()</span></code></a></li>
