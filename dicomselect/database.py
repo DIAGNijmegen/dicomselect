@@ -173,9 +173,9 @@ class Database(Logger):
                 The combined results of the query object will be converted to MHA.
 
         Examples:
-            >>> plan = db.plan('{patient_id}/prostateX_{series_description}_{instance_creation_time}', query_0000)
+            >>> plan = db.plan('{patient_id}/prostateX_{series_description}_{instance_creation_time}.mha', query_0000)
             >>> plan.target_dir = 'tests/output/example'
-            >>> plan.extension = '.mha'
+            >>> plan.extension = '.mha'  # this is automatic if you provide a suffix to filepath_template as in this example
             >>> plan.execute()
         """
         with self as query:
@@ -196,7 +196,13 @@ class Database(Logger):
         if len(converts) == 0:
             raise ValueError('query contains no items!')
 
-        return Plan(self.data_dir, converts)
+        plan = Plan(self.data_dir, converts)
+
+        filepath_template_as_path = Path(filepath_template)
+        if filepath_template_as_path.suffix:
+            plan.extension = filepath_template_as_path.suffix
+
+        return plan
 
     def create(self, data_dir: PathLike, update: bool = False, batch_size: int = 10,
                max_workers: int = 4, max_rows: int = -1, max_init: int = 5,
