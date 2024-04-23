@@ -142,9 +142,9 @@ Blank column values will be replaced with ‘(column_name)=blank’</p>
 </dd>
 </dl>
 <p class="rubric">Examples</p>
-<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">plan</span> <span class="o">=</span> <span class="n">db</span><span class="o">.</span><span class="n">plan</span><span class="p">(</span><span class="s1">&#39;</span><span class="si">{patient_id}</span><span class="s1">/prostateX_</span><span class="si">{series_description}</span><span class="s1">_</span><span class="si">{instance_creation_time}</span><span class="s1">&#39;</span><span class="p">,</span> <span class="n">query_0000</span><span class="p">)</span>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">plan</span> <span class="o">=</span> <span class="n">db</span><span class="o">.</span><span class="n">plan</span><span class="p">(</span><span class="s1">&#39;</span><span class="si">{patient_id}</span><span class="s1">/prostateX_</span><span class="si">{series_description}</span><span class="s1">_</span><span class="si">{instance_creation_time}</span><span class="s1">.mha&#39;</span><span class="p">,</span> <span class="n">query_0000</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">plan</span><span class="o">.</span><span class="n">target_dir</span> <span class="o">=</span> <span class="s1">&#39;tests/output/example&#39;</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">plan</span><span class="o">.</span><span class="n">extension</span> <span class="o">=</span> <span class="s1">&#39;.mha&#39;</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">plan</span><span class="o">.</span><span class="n">extension</span> <span class="o">=</span> <span class="s1">&#39;.mha&#39;</span>  <span class="c1"># this is automatic if you provide a suffix to filepath_template as in this example</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">plan</span><span class="o">.</span><span class="n">execute</span><span class="p">()</span>
 </pre></div>
 </div>
