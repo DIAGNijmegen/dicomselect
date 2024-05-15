@@ -26,14 +26,6 @@ CustomHeaderFunction = Callable[[DICOMImageReader], Dict[str, Union[str, int, fl
 CustomSkipFunction = Callable[[Path], bool]
 
 
-class PreferMode:
-    """
-    See :func:`Database.prefer_mode`.
-    """
-    PreferZipFile = 1
-    PreferDcmFile = 2
-
-
 class Database(Logger):
     """
     A class for creating and interacting with a database of DICOM data header information.
@@ -49,7 +41,6 @@ class Database(Logger):
     Args:
         db_path: The file system path where the database file (.db) will be created or accessed.
     """
-
     def __init__(self, db_path: PathLike):
         super().__init__()
 
@@ -61,7 +52,7 @@ class Database(Logger):
         self._db_dir: Path = None
         self._is_warned_outdated_db = False
 
-        self._prefer_mode = PreferMode.PreferZipFile
+        self._prefer_mode: int = Database.PreferMode.PreferZipFile
         self._verify_dcm_filenames = False
 
         self._stop_scan = False
@@ -69,6 +60,13 @@ class Database(Logger):
         self._custom_header_func: CustomHeaderFunction = None
         self._custom_headers: Dict[str, type] = None
         self._additional_dicom_tags: List[str] = None
+
+    class PreferMode:
+        """
+        See :func:`Database.prefer_mode`.
+        """
+        PreferZipFile = 1
+        PreferDcmFile = 2
 
     @property
     def path(self) -> Path:
@@ -109,7 +107,7 @@ class Database(Logger):
         return self._prefer_mode
 
     @prefer_mode.setter
-    def prefer_mode(self, value: PreferMode):
+    def prefer_mode(self, value: int):
         self._prefer_mode = value
         assert self._prefer_mode > 0, ValueError('Must have a filetype preference')
 
@@ -206,6 +204,7 @@ class Database(Logger):
 
     def create(self, data_dir: PathLike, update: bool = False, batch_size: int = 10,
                max_workers: int = 4, max_rows: int = -1, max_init: int = 5,
+               reader_prefer_mode: Optional[int] = None,
                custom_header_func: Optional[CustomHeaderFunction] = None,
                skip_func: Optional[CustomSkipFunction] = None,
                additional_dicom_tags: list[str] = None):
@@ -226,6 +225,9 @@ class Database(Logger):
             Max rows sets the maximum number of rows in the database. Useful when doing a test run. -1 to disable.
         max_init
             Max number of items to scout, in order to define the columns for the database. Minimum 1.
+        reader_prefer_mode
+            By default, DICOM metadata and image data is read using SimpleITK.
+            Set preference for which one to use during database creation, see DICOMImageReader.PreferMode.
         custom_header_func
             Create custom headers by returning a dict of [str, str | int | float] using DICOMImageReader.
             Note that using DICOMImageReader.image is a heavy operation and will significantly slow down database
@@ -283,7 +285,8 @@ class Database(Logger):
             readers_to_submit = []
             readers_added, readers_scanned = 0, 0
             reader_kwargs = {'verify_dicom_filenames': self.verify_dcm_filenames,
-                             'additional_tags': self._additional_dicom_tags}
+                             'additional_tags': self._additional_dicom_tags,
+                             'prefer_mode': reader_prefer_mode}
             reader_futures: dict[Future, list[DICOMImageReader]] = {}
             reader_batch_size = max(0, batch_size)
             reader_max_init = max(1, max_init)
@@ -386,10 +389,13 @@ class Database(Logger):
             while db_pending_path.exists() and a < 5:
                 try:
                     os.remove(db_pending_path)
-                except PermissionError:
+                except PermissionError as e:
+                    if a == 0:
+                        self.print(str(e), level=self.WARN)
                     time.sleep(0.5)
                     a += 1
-
+            if db_pending_path.exists():
+                self.print(f'Could not delete {db_pending_path} due to permission errors.')
         finally:
             if self.errors > 0:
                 self.print(f"{self.errors} errors during database {db_action['n']}: "
@@ -405,7 +411,7 @@ class Database(Logger):
         files_zip, files_dcm = files['.zip'], files['.dcm']
 
         if len(files_dcm) > 0 and len(files_zip) <= 1:
-            if len(files_zip) == 1 and self.prefer_mode & PreferMode.PreferZipFile:
+            if len(files_zip) == 1 and self.prefer_mode & Database.PreferMode.PreferZipFile:
                 yield DICOMImageReader(root / files_zip.pop(), **kwargs)
             else:
                 yield DICOMImageReader(root, **kwargs)
@@ -438,14 +444,15 @@ class Database(Logger):
                 if dicom_metadata is None or len(dicom_columns) == 0:
                     raise sqlite3.DataError('No DICOM data found')
 
-                column_sets.append(set(sorted(dicom_columns + custom_columns)))
+                column_sets.append(set(dicom_columns + custom_columns))
             except Exception as e:
                 create_column_error = e
                 continue
         if create_column_error:
             raise create_column_error
 
-        columns = {column for column_set in column_sets for column in column_set}
+        columns_set = {column for column_set in column_sets for column in column_set}
+        columns = list(sorted(columns_set))
         self._headers = {c.split(' ')[0] for c in columns} | {'path'}
 
         if db_path.exists():
@@ -456,7 +463,7 @@ class Database(Logger):
                     f'{db_path} is corrupt, first column is not "id INTEGER PRIMARY KEY"'
                 assert path[1] == 'path' and path[2] == 'TEXT', \
                     f'{db_path} is corrupt, second column is not "path TEXT"'
-                missing_columns = columns.difference({f'{c[1]} {c[2]}' for c in columns_existing[2:]})
+                missing_columns = columns_set.difference({f'{c[1]} {c[2]}' for c in columns_existing[2:]})
                 for sql in [f'ALTER TABLE data ADD COLUMN {c}' for c in missing_columns]:
                     cursor.execute(sql)
         else:

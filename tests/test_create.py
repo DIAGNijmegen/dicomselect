@@ -4,6 +4,7 @@ from pathlib import Path
 
 import pytest
 
+import dicomselect
 from dicomselect import Database, DICOMImageReader
 
 
@@ -97,4 +98,26 @@ def test_input_temp():
 
     db = Database(db_path)
     db.verify_dcm_filenames = False
-    db.create('tests/input/temp', max_workers=1, max_rows=1000)
+    additional_dicom_tags = [
+        "(0018,0031)",  # Radiopharmaceutical
+        "(0018,1072)",  # Radiopharmaceutical Start Time
+        "(0018,1073)",  # Radiopharmaceutical Stop Time
+        "(0018,1074)",  # Radionuclide Total Dose
+        "(0018,1075)",  # Radionuclide Half Life
+        "(0018,1076)",  # Radionuclide Positron Fraction
+        "(0018,1077)",  # Radiopharmaceutical Specific Activity
+        "(0018,1078)",  # Radiopharmaceutical Start DateTime
+        "(0018,1079)",  # Radiopharmaceutical Stop DateTime
+        "(0054,0016)"  # Radiopharmaceutical Information Sequence
+    ]
+
+    def header_func(reader: DICOMImageReader):
+        nest = reader.metadata['radiopharmaceutical_information_sequence']
+        with reader as dcms:
+            print(dcms)
+        print(nest)
+        return {'lol': 1}
+
+    db.create('tests/input/temp', max_workers=1, max_rows=1000, additional_dicom_tags=additional_dicom_tags,
+              custom_header_func=header_func,
+              reader_prefer_mode=dicomselect.ReaderPreferMode.PreferPydicomImage | dicomselect.ReaderPreferMode.PreferPydicomMetadata)
