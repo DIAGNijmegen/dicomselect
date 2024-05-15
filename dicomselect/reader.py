@@ -1,6 +1,7 @@
 import hashlib
 import os
 import tempfile
+import shutil
 import zipfile
 from pathlib import Path
 from typing import Dict, Iterable, List, Optional, Union
@@ -119,9 +120,10 @@ class DICOMImageReader:
         >>> image = reader.image
         >>> metadata = reader.metadata
     """
-    def __init__(self, path: PathLike, verify_dicom_filenames: bool = False, allow_raw_tags: bool = True, additional_tags: list[str] = None):
+    def __init__(self, path: PathLike, prefer_mode: int = None, verify_dicom_filenames: bool = False, allow_raw_tags: bool = True, additional_tags: list[str] = None):
         self._dcm_tags_str = additional_tags if additional_tags else []
         self._dcm_tags: List[DICOMTag] = []
+        self._prefer_mode = prefer_mode if prefer_mode else self.PreferMode.PreferITKImage | self.PreferMode.PreferITKMetadata
 
         self._path: Path = Path(path)
         self._allow_raw_tags = allow_raw_tags
@@ -133,6 +135,16 @@ class DICOMImageReader:
         self._dicom_slice_paths: Optional[List[str]] = None
         self.__series_reader = None
         self._initialized = False
+        self._enter_exit = None
+
+    class PreferMode:
+        """
+        See :func:`DICOMImageReader.prefer_mode`.
+        """
+        PreferITKMetadata = 1
+        PreferPydicomMetadata = 2
+        PreferITKImage = 4
+        PreferPydicomImage = 8
 
     def __len__(self) -> int:
         if self._initialized:
@@ -142,6 +154,23 @@ class DICOMImageReader:
 
     def __repr__(self) -> str:
         return f'DICOMImageReader({self._path})'
+
+    def __enter__(self) -> list[Path]:
+        self._initialize()
+        self._enter_exit = None
+        if self._is_zip:
+            zf = zipfile.ZipFile(self._path)
+            td = tempfile.mkdtemp()
+            zf.extractall(td)
+            self._enter_exit = (zf, td)
+            return list(Path(td).iterdir())
+        return [Path(p) for p in self.dicom_slice_paths]
+
+    def __exit__(self, exc_type, exc_val, exc_tb):
+        if self._is_zip:
+            zf, td = self._enter_exit
+            zf.close()
+            shutil.rmtree(td)
 
     @property
     def _series_reader(self) -> sitk.ImageSeriesReader:
@@ -164,6 +193,18 @@ class DICOMImageReader:
     @property
     def path(self) -> Path:
         return self._path
+
+    @property
+    def prefer_mode(self) -> int:
+        """
+        By default, DICOM metadata and image data is read using SimpleITK.
+        Set preference for which one to use during database creation using :class:`PreferMode`.
+        """
+        return self._prefer_mode
+
+    @prefer_mode.setter
+    def prefer_mode(self, value: int):
+        self._prefer_mode = value
 
     @property
     def image(self) -> sitk.Image:
@@ -287,13 +328,16 @@ class DICOMImageReader:
     def _read_image(self, index: int = 0, path: Optional[PathLike] = None) -> sitk.Image:
         if path is None:
             path = self._path
-        path = Path(path)
+        pref_pydicom = self.prefer_mode & self.PreferMode.PreferPydicomImage
+        kwargs = {'index': index, 'path': path}
+
+        primary_reader = self._read_image_pydicom if pref_pydicom else self._read_image_sitk
+        fallback_reader = self._read_image_sitk if pref_pydicom else self._read_image_pydicom
 
         try:
-            return self._read_image_sitk(index=index, path=path)
+            return primary_reader(**kwargs)
         except RuntimeError:
-            # try again with pydicom
-            return self._read_image_pydicom(index=index, path=path)
+            return fallback_reader(**kwargs)
 
     def _read_image_sitk(self, index: int = 0, path: Optional[PathLike] = None) -> sitk.Image:
         """
@@ -398,7 +442,9 @@ class DICOMImageReader:
         return metadata
 
     def _read_metadata(self, index: int = 0) -> Dict[str, str]:
+        pref_pydicom = (self.prefer_mode & self.PreferMode.PreferPydicomMetadata) == self.PreferMode.PreferPydicomMetadata
         if self._image is not None and index == 0:
+            # TODO: does not respect preference
             return self._collect_metadata_sitk(self._image)
 
         if self.is_zipfile:
@@ -409,25 +455,34 @@ class DICOMImageReader:
 
                 with tempfile.TemporaryDirectory() as tempdir:
                     targetpath = zf.extract(member=zf.namelist()[-1-index], path=tempdir)
-                    return self._read_metadata_from_file(targetpath)
+                    return self._read_metadata_from_file(targetpath, pref_pydicom)
 
         # extract metadata from specified DICOM slice
         dicom_slice_path = self._dicom_slice_paths[index]
-        return self._read_metadata_from_file(dicom_slice_path)
+        return self._read_metadata_from_file(dicom_slice_path, pref_pydicom)
 
-    def _read_metadata_from_file(self, path: PathLike) -> Dict[str, str]:
-        try:
+    def _read_metadata_from_file(self, path: PathLike, pref_pydicom: bool) -> Dict[str, str]:
+        def collect_pydicom():
+            with pydicom.dcmread(path, stop_before_pixels=True) as ds:
+                return self._collect_metadata_pydicom(ds)
+
+        def collect_sitk():
             reader = sitk.ImageFileReader()
             reader.SetFileName(str(path))
             reader.LoadPrivateTagsOn()
             reader.ReadImageInformation()
             return self._collect_metadata_sitk(reader)
-        except Exception:
+
+        primary = collect_pydicom if pref_pydicom else collect_sitk
+        fallback = collect_sitk if pref_pydicom else collect_pydicom
+
+        try:
             try:
-                with pydicom.dcmread(path, stop_before_pixels=True) as ds:
-                    return self._collect_metadata_pydicom(ds)
-            except pydicom.errors.InvalidDicomError:
-                raise UnreadableDICOMError(path)
+                return primary()
+            except:
+                return fallback()
+        except:
+            raise UnreadableDICOMError(path)
 
     def _collect_metadata_sitk(self, ref: Union[sitk.Image, sitk.ImageFileReader]) -> Dict[str, str]:
         metadata = {}

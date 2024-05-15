@@ -45,9 +45,10 @@ class Convert:
         return f'{self.source} -> {self.target}'
 
     def convert(self, extension: str, source_dir: Path, target_dir: Path,
+                prefer_mode: int = None,
                 postprocess_func: Optional[CustomPostprocessFunction] = None,
                 overwrite: bool = False) -> str:
-        reader = DICOMImageReader(source_dir / self.source)
+        reader = DICOMImageReader(source_dir / self.source, prefer_mode=prefer_mode)
         _ = reader.dicom_slice_paths  # force initialize
 
         if postprocess_func:
@@ -223,13 +224,16 @@ class Plan(Logger):
             text += '\n' + f'{param:<20}{getattr(self, param)}'
         return text + '\n\n' + tree.show(stdout=False)
 
-    def execute(self, max_workers: int = 4, postprocess_func: Optional[CustomPostprocessFunction] = None, overwrite=False):
+    def execute(self, max_workers: int = 4, reader_prefer_mode: int = None, postprocess_func: Optional[CustomPostprocessFunction] = None, overwrite=False):
         """
         Execute the conversion plan.
 
         Args:
             max_workers:
                 Max number of workers for parallel execution of this conversion.
+            reader_prefer_mode:
+                By default, DICOM metadata and image data is read using SimpleITK.
+                Set preference for which one to use during database creation, see DICOMImageReader.PreferMode.
             postprocess_func:
                 Postprocess function, providing a DICOMImageReader. If it returns False, the conversion is skipped. If it
                 returns a SimpleITK.Image, the conversion is executed using the returned image. If it returns a dict of
@@ -280,6 +284,7 @@ class Plan(Logger):
                 "source_dir": self.source_dir,
                 "target_dir": self.target_dir,
                 "postprocess_func": postprocess_func,
+                "prefer_mode": reader_prefer_mode,
                 "overwrite": overwrite,
             }
 
