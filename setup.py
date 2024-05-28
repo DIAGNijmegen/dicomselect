@@ -1,6 +1,6 @@
 import setuptools
 
-version = '0.10.5'
+version = '0.10.6'
 
 if __name__ == '__main__':
     with open("README.md", "r", encoding="utf-8") as fh:
@@ -18,15 +18,15 @@ if __name__ == '__main__':
         },
         license='MIT License',
         install_requires=[
-            'pydicom~=2.3.1',
-            'SimpleITK~=2.2.1',
-            'tqdm~=4.65.0',
-            'pandas~=2.0.0',
-            'pylibjpeg~=1.4.0',
-            'pylibjpeg-libjpeg~=1.3.4',
-            'rapidfuzz~=3.0.0',
-            'python-Levenshtein~=0.21.0',
-            'treelib~=1.6.4'
+            'pydicom~=2.3',
+            'SimpleITK~=2.3',
+            'tqdm~=4.65',
+            'pandas~=2.0',
+            'pylibjpeg~=1.4',
+            'pylibjpeg-libjpeg~=1.3',
+            'rapidfuzz~=3.0',
+            'python-Levenshtein~=0.21',
+            'treelib~=1.6'
         ],
         extras_require={
             'dev': [
