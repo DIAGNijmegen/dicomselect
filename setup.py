@@ -1,6 +1,6 @@
 import setuptools
 
-version = '0.10.7'
+version = '0.10.8'
 
 if __name__ == '__main__':
     with open("README.md", "r", encoding="utf-8") as fh:
@@ -23,7 +23,7 @@ if __name__ == '__main__':
             'tqdm~=4.65',
             'pandas~=2.0',
             'pylibjpeg~=2.0',
-            'pylibjpeg-libjpeg~=1.3',
+            'pylibjpeg-libjpeg~=2.2',
             'rapidfuzz~=3.0',
             'python-Levenshtein~=0.21',
             'treelib~=1.6'
