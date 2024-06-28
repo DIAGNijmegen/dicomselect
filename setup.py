@@ -22,7 +22,7 @@ if __name__ == '__main__':
             'SimpleITK~=2.3',
             'tqdm~=4.65',
             'pandas~=2.0',
-            'pylibjpeg~=1.4',
+            'pylibjpeg~=2.0',
             'pylibjpeg-libjpeg~=1.3',
             'rapidfuzz~=3.0',
             'python-Levenshtein~=0.21',
