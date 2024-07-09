@@ -246,7 +246,7 @@ class DICOMImageReader:
         self._dcm_tags = []
 
     def column_info(self):
-        columns = {tag.name: tag.column_type for tag in self._dcm_tags}
+        columns = {tag.name: tag.column_type for tag in self._dcm_tags} | {'series_length': 'INTEGER'}
         for key in self.metadata.keys():
             if key not in columns:
                 columns[key] = "TEXT"
