@@ -144,12 +144,21 @@ def test_input_temp():
 
         return {"lol": 1}
 
+    # db.create(
+    #     "tests/input/temp",
+    #     max_workers=1,
+    #     max_rows=1000,
+    #     additional_dicom_tags=additional_dicom_tags,
+    #     custom_header_func=header_func,
+    #     reader_prefer_mode=dicomselect.ReaderPreferMode.PreferPydicomImage
+    #     | dicomselect.ReaderPreferMode.PreferPydicomMetadata,
+    # )
     db.create(
         "tests/input/temp",
         max_workers=1,
         max_rows=1000,
         additional_dicom_tags=additional_dicom_tags,
         custom_header_func=header_func,
-        reader_prefer_mode=dicomselect.ReaderPreferMode.PreferPydicomImage
-        | dicomselect.ReaderPreferMode.PreferPydicomMetadata,
+        reader_prefer_mode=dicomselect.ReaderPreferMode.PreferITKImage
+        | dicomselect.ReaderPreferMode.PreferITKMetadata,
     )
