@@ -54,7 +54,6 @@ class Reader(ABC):
 
     @data.setter
     def data(self, value):
-        assert isinstance(value, type(self._data))
         self._data = value
 
     @abstractmethod
