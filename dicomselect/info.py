@@ -54,17 +54,7 @@ class Info:
         """
         The current results of a query as a pandas DataFrame. This function is untested.
         """
-        df = pd.DataFrame(columns=self._cols)
-        # sort_by_similarity = sorted(
-        #     sorted(self._cols.keys()),
-        #     key=lambda k: len(self._cols[k]),
-        #     reverse=not sort_by_homogeneous
-        # )
-
-        for c, row in enumerate(self._rows):
-            df.loc[c] = row[1:]
-            
-        return df
+        return pd.DataFrame(data=self._rows, columns=["idx"] + list(self._cols.keys()))
 
     def include(self, *columns) -> 'Info':
         """
