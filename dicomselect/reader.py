@@ -1,7 +1,7 @@
 import hashlib
 import os
-import tempfile
 import shutil
+import tempfile
 import zipfile
 from pathlib import Path
 from typing import Dict, Iterable, List, Optional, Union
@@ -378,6 +378,7 @@ class DICOMImageReader:
         metadata = {key: reader.GetMetaData(key).strip() for key in reader.GetMetaDataKeys()}
         for key, value in metadata.items():
             if len(value) > 0:
+                value = value.encode("utf-8", "ignore").decode("utf-8")
                 image.SetMetaData(key, value)
 
         return image
@@ -423,6 +424,7 @@ class DICOMImageReader:
             # collect all available metadata (with DICOM tags, e.g. 0010|1010, as keys)
             value = get_pydicom_value(ref, key)
             if value is not None:
+                value = value.encode("utf-8", "ignore").decode("utf-8")
                 key = str(key).replace(", ", "|").replace("(", "").replace(")", "")
                 image.SetMetaData(key, value)
 
