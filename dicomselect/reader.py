@@ -36,9 +36,7 @@ class MissingDICOMFilesError(BaseException):
         super().__init__(f"Missing DICOM slices detected in {path}")
 
 
-def get_orientation(
-        image_direction: Iterable[float],
-):
+def get_orientation(image_direction: Iterable[float]):
     """sphinx-skip
     Deduce image orientation from DICOM Image Orientation (Patient) Attribute.
     Based on https://gist.github.com/agirault/60a72bdaea4a2126ecd08912137fe641
