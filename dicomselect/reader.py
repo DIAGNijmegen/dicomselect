@@ -421,6 +421,7 @@ class DICOMImageReader:
             # collect all available metadata (with DICOM tags, e.g. 0010|1010, as keys)
             value = get_pydicom_value(ref, key)
             if value is not None:
+                value = value.encode("utf-8", "ignore").decode("utf-8")
                 key = str(key).replace(", ", "|").replace("(", "").replace(")", "")
                 image.SetMetaData(key, value)
 
