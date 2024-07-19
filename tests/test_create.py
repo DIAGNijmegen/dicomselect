@@ -91,6 +91,7 @@ def test_input_duplicates():
             assert count == expected, f'{db_path} contains an unexpected amount of data ({count} != {expected})'
 
 
+
 @pytest.mark.skipif(not os.path.exists('tests/input/temp') or len(os.listdir('tests/input/temp')) == 0,
                     reason='gitignored tests/input/temp directory is empty')
 def test_input_temp():
@@ -98,26 +99,27 @@ def test_input_temp():
 
     db = Database(db_path)
     db.verify_dcm_filenames = False
-    additional_dicom_tags = [
-        "(0018,0031)",  # Radiopharmaceutical
-        "(0018,1072)",  # Radiopharmaceutical Start Time
-        "(0018,1073)",  # Radiopharmaceutical Stop Time
-        "(0018,1074)",  # Radionuclide Total Dose
-        "(0018,1075)",  # Radionuclide Half Life
-        "(0018,1076)",  # Radionuclide Positron Fraction
-        "(0018,1077)",  # Radiopharmaceutical Specific Activity
-        "(0018,1078)",  # Radiopharmaceutical Start DateTime
-        "(0018,1079)",  # Radiopharmaceutical Stop DateTime
-        "(0054,0016)"  # Radiopharmaceutical Information Sequence
-    ]
+    additional_dicom_tags = {
+        '(0018,0031)': 'radiopharmaceutical',
+        '(0018,1072)': 'radiopharmaceutical_start_time',
+        '(0018,1074)': 'radionuclide_total_dose',
+        '(0018,1075)': 'radionuclide_half_life',
+        '(0018,1076)': 'radionuclide_positron_fraction',
+    }
 
     def header_func(reader: DICOMImageReader):
-        nest = reader.metadata['radiopharmaceutical_information_sequence']
-        with reader as dcms:
-            print(dcms)
-        print(nest)
-        return {'lol': 1}
+        for key in additional_dicom_tags.values():
+            assert reader.metadata[key] is not None
+            assert reader.metadata[key] != ""
 
-    db.create('tests/input/temp', max_workers=1, max_rows=1000, additional_dicom_tags=additional_dicom_tags,
-              custom_header_func=header_func,
-              reader_prefer_mode=dicomselect.ReaderPreferMode.PreferPydicomImage | dicomselect.ReaderPreferMode.PreferPydicomMetadata)
+        return {"lol": 1}
+
+    db.create(
+        "tests/input/temp",
+        max_workers=1,
+        max_rows=1000,
+        additional_dicom_tags=list(additional_dicom_tags.keys()),
+        custom_header_func=header_func,
+        reader_prefer_mode=dicomselect.ReaderPreferMode.PreferPydicomImage
+        | dicomselect.ReaderPreferMode.PreferPydicomMetadata,
+    )

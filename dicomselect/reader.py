@@ -22,6 +22,7 @@ class UnreadableDICOMError(BaseException):
     """
     Exception raised when a DICOM series could not be loaded.
     """
+
     def __init__(self, path: PathLike):
         super().__init__(f'Could not read {path} using either SimpleITK or pydicom')
 
@@ -30,6 +31,7 @@ class MissingDICOMFilesError(BaseException):
     """
     Exception raised when a DICOM series has missing DICOM slices.
     """
+
     def __init__(self, path: PathLike):
         super().__init__(f"Missing DICOM slices detected in {path}")
 
@@ -120,6 +122,7 @@ class DICOMImageReader:
         >>> image = reader.image
         >>> metadata = reader.metadata
     """
+
     def __init__(self, path: PathLike, prefer_mode: int = None, verify_dicom_filenames: bool = False, allow_raw_tags: bool = True, additional_tags: list[str] = None):
         self._dcm_tags_str = additional_tags if additional_tags else []
         self._dcm_tags: List[DICOMTag] = []
@@ -513,6 +516,19 @@ class DICOMImageReader:
 
     def _collect_metadata_pydicom(self, ds: "pydicom.dataset.Dataset") -> Dict[str, str]:
         metadata = {}
+
+        fds = pydicom.Dataset()
+        stack = [ds]
+        while stack:
+            sds = stack.pop()
+            for elem in sds:
+                if elem.VR == 'SQ':
+                    fds.add_new(elem.tag, elem.VR, '')
+                    stack.extend(elem.value)
+                else:
+                    fds.add_new(elem.tag, elem.VR, elem.value)
+        ds = fds
+
         for tag in self._dcm_tags:
             # collect metadata with DICOM names, e.g. patients_age, as keys)
             value = get_pydicom_value(ds, tag.key)
@@ -539,3 +555,4 @@ class DICOMImageReader:
                 metadata[tag] = str(e.__class__)
 
         return metadata
+    
