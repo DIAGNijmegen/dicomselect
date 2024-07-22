@@ -2,15 +2,14 @@ import os
 import re
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
-from typing import Callable, Dict, List, Optional, Union, Type
+from typing import Dict, List, Type
 
 import SimpleITK as sitk
 from tqdm import tqdm
 from treelib import Tree
 
-from dicomselect.logger import LOG_FILENAME, Logger, progress_duration
-from dicomselect.reader import Reader
-from dicomselect.readers import DICOMImageReader
+from .logger import LOG_FILENAME, Logger, progress_duration
+from .readers import Reader, DICOMImageReader
 
 
 class Convert:

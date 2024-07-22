@@ -14,7 +14,7 @@ import pydicom.tag
 
 from .tags import DEFAULT_DICOM_TAGS, DICOMTag, InvalidTagError
 from .utils import UnreadableDICOMError, MissingDICOMFilesError, get_pydicom_value, filter_localizer_slices, get_orientation, get_orientation_matrix, verify_dicom_filenames
-from dicomselect.reader import Reader
+from ..reader import Reader
 
 
 class DICOMImageReader(Reader[sitk.Image]):

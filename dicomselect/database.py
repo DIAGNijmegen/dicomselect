@@ -15,13 +15,12 @@ from typing import Callable, Iterator, List, Optional, Type
 import pandas as pd
 from tqdm import tqdm
 
-from dicomselect.__version__ import __version__
-from dicomselect.reader import Reader
-from dicomselect.convert import Convert, Plan
-from dicomselect.logger import Logger, progress_duration
-from dicomselect.query import Query
-from dicomselect.queryfactory import QueryFactory
-from dicomselect.readers import DICOMImageReader
+from .__version__ import __version__
+from .readers import Reader, DICOMImageReader
+from .convert import Convert, Plan
+from .logger import Logger, progress_duration
+from .query import Query
+from .queryfactory import QueryFactory
 
 CustomHeaderFunction = Callable[[Reader], None]
 CustomSkipFunction = Callable[[Path], bool]

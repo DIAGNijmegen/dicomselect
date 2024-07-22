@@ -4,7 +4,7 @@ from pathlib import Path
 
 from tqdm import tqdm
 
-from dicomselect.__version__ import __version__
+from .__version__ import __version__
 
 LOG_FILENAME = 'dicomselect.log'
 
