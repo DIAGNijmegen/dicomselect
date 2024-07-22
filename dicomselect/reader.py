@@ -5,13 +5,13 @@ from typing import Dict, List
 
 
 class Reader(ABC):
-    def __init__(self, file: os.PathLike, **kwargs):
+    def __init__(self, file: os.PathLike, is_zip: bool, **kwargs):
         self._path: Path = Path(file)
+        self._is_zip = is_zip
         self._data = None
         self._index = 0
         self._metadata: dict[str, str] | None = None
         self._subpaths: List[Path] | None = None
-        self._columns: dict[str, str] = None
 
     def __repr__(self):
         return f'{self.__class__.__name__}({self._path})'
@@ -20,21 +20,28 @@ class Reader(ABC):
     def path(self) -> Path:
         return self._path
 
+    @property
+    def is_zip(self) -> bool:
+        return self._is_zip
+
     @staticmethod
     @abstractmethod
     def suffixes() -> List[str]:
         pass
 
+    @staticmethod
+    @abstractmethod
+    def suffixes_zip() -> List[str]:
+        pass
+
     @property
     def columns(self) -> Dict[str, str]:
-        if self._columns is None:
-            types = ['TEXT', 'INTEGER', 'REAL']
-            columns = self._provide_columns()
-            for k, v in columns.items():
-                if v not in types:
-                    raise ValueError(f'Column `{k}` contains an invalid sqlite datatype: {v}')
-            self._columns = columns
-        return self._columns
+        types = ['TEXT', 'INTEGER', 'REAL']
+        columns = self._provide_columns()
+        for k, v in columns.items():
+            if v not in types:
+                raise ValueError(f'Column `{k}` contains an invalid sqlite datatype: {v}')
+        return columns
 
     @abstractmethod
     def _provide_columns(self) -> Dict[str, str]:
@@ -61,6 +68,7 @@ class Reader(ABC):
             assert isinstance(key, str), TypeError(f"Expected key to be str, got {type(key).__name__}")
             assert isinstance(val, str), TypeError(f"Expected value to be str, got {type(val).__name__}")
         self._metadata = value
+        self.columns  # check if value is valid wrt column info
 
     @abstractmethod
     def _get_metadata(self) -> Dict[str, str]:

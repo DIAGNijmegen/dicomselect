@@ -1,5 +1,6 @@
 import os
-from typing import Iterable, List, Optional, Union
+from pathlib import Path
+from typing import Iterable, List, Union
 
 import SimpleITK as sitk
 import numpy as np
@@ -87,15 +88,14 @@ def filter_localizer_slices(dicom_slice_paths: List[str]) -> List[str]:
     return filtered_dicom_slice_paths
 
 
-def verify_dicom_filenames(self, filenames: Optional[List[os.PathLike]] = None) -> bool:
+def verify_dicom_filenames(filenames: list[Path]):
     """
     Verify DICOM filenames have increasing numbers, with no gaps
 
     Common prefixes are removed from the filenames before checking the numbers,
     this allows to verify filenames like "1.2.86.1.dcm", ..., "1.2.86.12.dcm".
     """
-    if filenames is None:
-        filenames = [os.path.basename(dcm) for dcm in self._dicom_slice_paths]
+    filenames = [os.path.basename(dcm) for dcm in filenames]
 
     # remove common prefixes
     common_prefix = os.path.commonprefix(filenames)
@@ -109,8 +109,8 @@ def verify_dicom_filenames(self, filenames: Optional[List[os.PathLike]] = None) 
     filename_digits = [(''.join(c for c in str(fn) if c.isdigit())) for fn in filenames]
     filename_digits = [int(d) for d in filename_digits if d]
     if len(filename_digits) < 2:
+        return
         # either no numbers in the filenames, or only one file
-        return True
 
     missing_slices = False
     for num in range(min(filename_digits), max(filename_digits) + 1):
@@ -118,5 +118,4 @@ def verify_dicom_filenames(self, filenames: Optional[List[os.PathLike]] = None) 
             missing_slices = True
             break
     if missing_slices:
-        raise MissingDICOMFilesError(self._path)
-    return True
+        raise MissingDICOMFilesError(Path(filenames[-1]).parent)

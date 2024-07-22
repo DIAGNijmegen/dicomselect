@@ -1,11 +1,13 @@
 import os
 import sqlite3
 from pathlib import Path
+from typing import Dict
 
 import pytest
 
 import dicomselect
-from dicomselect import Database, DICOMImageReader
+from dicomselect import Database
+from dicomselect.readers import DICOMImageReader
 
 
 def prepare(db_path: Path):
@@ -15,15 +17,22 @@ def prepare(db_path: Path):
     db_path.parent.mkdir(exist_ok=True)
 
 
+class TestDICOMImageReader(DICOMImageReader):
+    def __init__(self, file: os.PathLike, is_zip: bool):
+        super().__init__(file, is_zip, verify_dicom_filenames=True)
+
+    def _provide_columns(self) -> Dict[str, str]:
+        return super()._provide_columns() | {'custom_header': 'TEXT', 'custom_header_int': 'INTEGER'}
+
+    def _get_metadata(self) -> Dict[str, str]:
+        return super()._get_metadata() | {'custom_header': 'text', 'custom_header_int': '23'}
+
+
 def test_input():
     prepare(db_path := Path('tests/output/test.db'))
 
-    def custom_header_func(reader: DICOMImageReader):
-        pass
-        # return {'custom_header': 'text', 'custom_header_int': 23}
-
     db = Database(db_path)
-    db.create('tests/input/ProstateX', max_workers=2, header_func=custom_header_func)
+    db.create('tests/input/ProstateX', max_workers=2, reader_cls=TestDICOMImageReader)
 
     with sqlite3.connect(db_path) as conn:
         count = conn.execute('SELECT COUNT(*) FROM DATA;').fetchone()[0]
@@ -35,7 +44,7 @@ def test_input_existing():
     prepare(db_path := Path('tests/output/test_existing.db'))
 
     db = Database(db_path)
-    db.create('tests/input/ProstateX', max_workers=2)
+    db.create('tests/input/ProstateX', max_workers=2, reader_cls=TestDICOMImageReader)
 
     to_delete = 30
     count = lambda: conn.execute('SELECT COUNT(*) FROM DATA;').fetchone()[0]
@@ -47,10 +56,7 @@ def test_input_existing():
         count_after = count()
         assert count_after == count_before - to_delete
 
-    def custom_header_func(reader: DICOMImageReader):
-        return {'custom_header': 'text', 'custom_header_int': 23}
-
-    db.create('tests/input/ProstateX', max_workers=2, custom_header_func=custom_header_func, update=True)
+    db.create('tests/input/ProstateX', max_workers=2, reader_cls=TestDICOMImageReader, update=True)
 
     with sqlite3.connect(db_path) as conn:
         count_after = count()
@@ -70,7 +76,7 @@ def test_input_flat():
     prepare(db_path := Path('tests/output/test_flat.db'))
 
     db = Database(db_path)
-    db.create('tests/input/ProstateX-flat', max_workers=1)
+    db.create('tests/input/ProstateX-flat', max_workers=1, reader_cls=TestDICOMImageReader)
 
     with sqlite3.connect(db_path) as conn:
         count = conn.execute('SELECT COUNT(*) FROM DATA;').fetchone()[0]
@@ -84,7 +90,7 @@ def test_input_duplicates():
 
         db = Database(db_path)
         db.prefer_mode = flag
-        db.create('tests/input/ProstateX-duplicates', max_workers=1)
+        db.create('tests/input/ProstateX-duplicates', max_workers=1, reader_cls=TestDICOMImageReader)
 
         with sqlite3.connect(db_path) as conn:
             count = conn.execute('SELECT COUNT(*) FROM DATA;').fetchone()[0]

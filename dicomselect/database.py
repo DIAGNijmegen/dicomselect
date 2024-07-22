@@ -51,16 +51,9 @@ class Database(Logger):
         self._conn: sqlite3.Connection = None
         self._query_factory: QueryFactory = None
         self._db_dir: Path = None
-        self._is_warned_outdated_db = False
-
         self._prefer_mode: int = Database.PreferMode.PreferZipFile
-        self._verify_dcm_filenames = False
-
-        self._stop_scan = False
+        self._is_warned_outdated_db = False
         self._headers: List[str] = None
-        self._custom_header_func: CustomHeaderFunction = None
-        self._custom_headers: Dict[str, type] = None
-        self._additional_dicom_tags: List[str] = None
 
     class PreferMode:
         """
@@ -111,18 +104,6 @@ class Database(Logger):
     def prefer_mode(self, value: int):
         self._prefer_mode = value
         assert self._prefer_mode > 0, ValueError('Must have a filetype preference')
-
-    @property
-    def verify_dcm_filenames(self) -> bool:
-        """
-        Verify whether .dcm files in a directory are named logically (e.g. 01.dcm, 02.dcm, ..., 11.dcm with none missing)
-        Default is False.
-        """
-        return self._verify_dcm_filenames
-
-    @verify_dcm_filenames.setter
-    def verify_dcm_filenames(self, value: bool):
-        self._verify_dcm_filenames = value
 
     def __enter__(self) -> Query:
         return self.open()
@@ -209,10 +190,7 @@ class Database(Logger):
                max_rows: int = -1,
                max_init: int = 5,
                reader_cls: Type[Reader] = DICOMImageReader,
-               reader_kwargs: Optional[dict] = None,
-               header_func: Optional[CustomHeaderFunction] = None,
-               skip_func: Optional[CustomSkipFunction] = None,
-               additional_dicom_tags: list[str] = None):
+               skip_func: Optional[CustomSkipFunction] = None):
         """
         Build a database from DICOMs in data_dir.
 
@@ -256,8 +234,6 @@ class Database(Logger):
 
         self.init_logger(self.path.with_suffix('.log'))
         self._headers = None
-        self._custom_header_func = header_func
-        self._additional_dicom_tags = additional_dicom_tags
 
         if db_path.exists():
             with sqlite3.connect(db_path) as cursor:
@@ -293,7 +269,7 @@ class Database(Logger):
             def submit_readers_as_future(*readers: Reader) -> dict[Future, list[Reader]]:
                 if not self._headers:
                     progress.set_description_str('(initializing)')
-                    self._initialize_db(db_pending_path, reader_max_init, header_func, *readers)
+                    self._initialize_db(db_pending_path, reader_max_init, *readers)
                     progress.set_description_str()
                 return {executor.submit(self._thread_execute, db_pending_path, data_dir, readers): readers}
 
@@ -331,7 +307,7 @@ class Database(Logger):
                             continue
 
                         scanner_empty = object()
-                        scanner = self._scan_for_readers(root, reader_cls, *filenames, **reader_kwargs if reader_kwargs else {})
+                        scanner = self._scan_for_readers(root, reader_cls, *filenames)
                         while (reader := next(scanner, scanner_empty)) is not scanner_empty:
                             readers = list(islice(scanner, reader_batch_size - len(readers_to_submit) - 1)) + [reader]
                             for reader in readers:
@@ -400,8 +376,8 @@ class Database(Logger):
                 self.print(f"{self.errors} errors during database {db_action['n']}: "
                            f"See {self.log_path} for details", level=self.WARN)
 
-    def _scan_for_readers(self, root: Path, reader_cls: Type[Reader], *filenames: str, **kwargs) -> Iterator[Reader]:
-        files_zip, files = (['zip'], []), (reader_cls.suffixes(), [])
+    def _scan_for_readers(self, root: Path, reader_cls: Type[Reader], *filenames: str) -> Iterator[Reader]:
+        files_zip, files = (reader_cls.suffixes_zip(), []), (reader_cls.suffixes(), [])
         for file in filenames:
             suffix = Path(file).suffix
             if suffix in files_zip[0]:
@@ -412,51 +388,34 @@ class Database(Logger):
 
         if len(files) > 0 and len(files_zip) <= 1:
             if len(files_zip) == 1 and self.prefer_mode & Database.PreferMode.PreferZipFile:
-                yield reader_cls(root / files_zip.pop(), **kwargs)
+                yield reader_cls(root / files_zip.pop(), True)
             else:
-                yield reader_cls(root, **kwargs)
+                yield reader_cls(root, False)
 
         if len(files_zip) > 0:
             for zipfile in files_zip:
-                yield reader_cls(root / zipfile, **kwargs)
+                yield reader_cls(root / zipfile, True)
 
-    def _initialize_db(self, db_path: Path, max_init: int, header_func: CustomHeaderFunction, *readers: Reader):
-        column_sets = []
+    def _initialize_db(self, db_path: Path, max_init: int, *readers: Reader):
+        columns = {}
         create_column_error: Exception | None = None
         for reader in readers[:max_init]:
             try:
-                header_func(reader)
-                metadata = reader.metadata
+                metadata = reader.metadata | {'id': '', 'path': ''}
+                cols = reader.columns | {'id': 'INTEGER', 'path': 'TEXT'}
 
-                dicom_columns, custom_columns = [], []
-
-                # confirm these do not break
-                dicom_metadata = reader.metadata | {'path': ''}
-                custom_metadata = self._header_func_runner(reader, dicom_metadata)
-
-                # populate SQL columns
-                self._custom_headers = {}
-                dicom_columns = [f'{name} {dtype}' for name, dtype in reader.column_info().items()]
-                for key, value in custom_metadata.items():  # split custom values into SQL datatypes
-                    for T, dtype in [(str, 'TEXT'), (int, 'INTEGER'), (float, 'REAL')]:
-                        if isinstance(value, T):
-                            self._custom_headers[key] = T  # apply contract that this key must be of type T
-                            custom_columns.append(f'{key} {dtype}')  # SQL column header
-                            break
-
-                if dicom_metadata is None or len(dicom_columns) == 0:
+                if metadata is None or len(cols) == 0:
                     raise sqlite3.DataError('No DICOM data found')
 
-                column_sets.append(set(dicom_columns + custom_columns))
+                columns |= cols
             except Exception as e:
                 create_column_error = e
                 continue
         if create_column_error:
             raise create_column_error
 
-        columns_set = {column for column_set in column_sets for column in column_set}
-        columns = list(sorted(columns_set))
-        self._headers = {c.split(' ')[0] for c in columns} | {'path'}
+        self._headers = set(columns.keys())
+        columns = {f'{k} {v}' for k, v in columns.items() if k not in ['path', 'id']}
 
         if db_path.exists():
             with sqlite3.connect(db_path) as cursor:
@@ -466,39 +425,20 @@ class Database(Logger):
                     f'{db_path} is corrupt, first column is not "id INTEGER PRIMARY KEY"'
                 assert path[1] == 'path' and path[2] == 'TEXT', \
                     f'{db_path} is corrupt, second column is not "path TEXT"'
-                missing_columns = columns_set.difference({f'{c[1]} {c[2]}' for c in columns_existing[2:]})
+                missing_columns = columns.difference({f'{c[1]} {c[2]}' for c in columns_existing[2:]})
                 for sql in [f'ALTER TABLE data ADD COLUMN {c}' for c in missing_columns]:
                     cursor.execute(sql)
         else:
             with sqlite3.connect(db_path) as cursor:
-                sql_columns = ', '.join(columns)
-                cursor.execute(f'CREATE TABLE data (id INTEGER PRIMARY KEY AUTOINCREMENT, path TEXT, {sql_columns});')
+                columns = ', '.join(sorted(list(columns)))
+                cursor.execute(f'CREATE TABLE data (id INTEGER PRIMARY KEY AUTOINCREMENT, path TEXT, {columns});')
 
-    def _header_func_runner(self, reader: Reader, existing_metadata: dict):
-        if self._custom_header_func:
-            custom_metadata = self._custom_header_func(reader)
-            for key, value in custom_metadata.items():
-                assert key not in existing_metadata, KeyError(f"'{key}' already exists in metadata")
-                assert isinstance(key, str), KeyError("Custom headers must be of type 'str'")
-
-                if self._custom_headers:
-                    # during database creation, we check if the header maintains expected type as per the prior example
-                    expected_type = self._custom_headers[key]
-                    assert isinstance(value, expected_type), ValueError(
-                        f"Value in custom header '{key}' must be of type '{expected_type.__name__}'")
-                else:
-                    assert isinstance(value, (str, int, float)), \
-                        ValueError(f"Values in custom header '{key}' must be one of types 'str', 'int', 'float'")
-            return custom_metadata
-        return {}
-
-    def _thread_execute(self, db: Path, data_dir: Path, readers: List[DICOMImageReader]):
+    def _thread_execute(self, db: Path, data_dir: Path, readers: List[Reader]):
         metadata: dict | list = []
         for reader in readers:
             try:
                 meta = reader.metadata.copy()
-                meta["path"] = str(reader.path.relative_to(data_dir))
-                meta |= self._header_func_runner(reader, meta)
+                meta['path'] = str(reader.path.relative_to(data_dir))
                 reader.clear()
             except BaseException as e:
                 self.log(e, name='metadata', DICOMImageReaders=reader)

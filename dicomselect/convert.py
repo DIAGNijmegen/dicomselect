@@ -9,7 +9,7 @@ from tqdm import tqdm
 from treelib import Tree
 
 from dicomselect.logger import LOG_FILENAME, Logger, progress_duration
-from dicomselect.reader import DICOMImageReader
+from dicomselect.readers import DICOMImageReader
 
 CustomPostprocessFunction = Callable[[DICOMImageReader], Union[sitk.Image, Dict[str, sitk.Image]]]
 

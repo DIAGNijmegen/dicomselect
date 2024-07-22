@@ -13,7 +13,7 @@ import pydicom.multival
 import pydicom.tag
 
 from .tags import DEFAULT_DICOM_TAGS, DICOMTag, InvalidTagError
-from .utils import UnreadableDICOMError, MissingDICOMFilesError, get_pydicom_value, filter_localizer_slices, get_orientation, get_orientation_matrix
+from .utils import UnreadableDICOMError, MissingDICOMFilesError, get_pydicom_value, filter_localizer_slices, get_orientation, get_orientation_matrix, verify_dicom_filenames
 from dicomselect.reader import Reader
 
 
@@ -27,12 +27,13 @@ class DICOMImageReader(Reader):
         PreferITKImage = 4
         PreferPydicomImage = 8
 
-    def __init__(self, file: os.PathLike, prefer_mode: int = None, allow_raw_tags: bool = True, additional_tags: list[str] = None):
-        super().__init__(file)
+    def __init__(self, file: os.PathLike, is_zip: bool, prefer_mode: int = None, verify_dicom_filenames: bool = False, allow_raw_tags: bool = True, additional_tags: list[str] = None):
+        super().__init__(file, is_zip)
 
         self._dcm_tags_str = additional_tags if additional_tags else []
         self._dcm_tags: List[DICOMTag] = []
         self._prefer_mode = prefer_mode if prefer_mode else self.PreferMode.PreferITKImage | self.PreferMode.PreferITKMetadata
+        self._verify_dicom_filenames = verify_dicom_filenames
 
         self._allow_raw_tags = allow_raw_tags
         self._isr = sitk.ImageSeriesReader()
@@ -41,6 +42,10 @@ class DICOMImageReader(Reader):
     @staticmethod
     def suffixes() -> List[str]:
         return ['.dcm']
+
+    @staticmethod
+    def suffixes_zip() -> List[str]:
+        return ['.zip']
 
     @property
     def prefer_mode(self) -> int:
@@ -54,12 +59,14 @@ class DICOMImageReader(Reader):
         return columns
 
     def _get_metadata(self) -> Dict[str, str]:
+        self._dcm_tags = DEFAULT_DICOM_TAGS + [DICOMTag(tag) for tag in self._dcm_tags_str]
+
         pref_pydicom = (self.prefer_mode & self.PreferMode.PreferPydicomMetadata) == self.PreferMode.PreferPydicomMetadata
-        try:
+        if self.is_zip:
             with zipfile.ZipFile(self._path) as zf:
-                target = zf.extract(member=self._path.relative_to(self.subpaths[self.index]).as_posix(), path=self._tempdir.name)
+                target = zf.extract(member=self.subpaths[self.index].relative_to(self._path).as_posix(), path=self._tempdir.name)
                 metadata = self._read_metadata_from_file(target, pref_pydicom)
-        except zipfile.BadZipFile:
+        else:
             metadata = self._read_metadata_from_file(self.subpaths[self.index], pref_pydicom)
 
         uid_str = '_'.join([str(metadata[tag.name]) for tag in DEFAULT_DICOM_TAGS])
@@ -155,11 +162,11 @@ class DICOMImageReader(Reader):
 
     def _get_data(self):
         pref_pydicom = (self.prefer_mode & self.PreferMode.PreferPydicomMetadata) == self.PreferMode.PreferPydicomMetadata
-        try:
+        if self.is_zip:
             with zipfile.ZipFile(self._path) as zf:
                 zf.extractall(path=self._tempdir.name)
                 targets = list(Path(self._tempdir.name).iterdir())
-        except zipfile.BadZipFile:
+        else:
             targets = self.subpaths
 
         primary_reader = self._read_image_pydicom if pref_pydicom else self._read_image_sitk
@@ -252,7 +259,7 @@ class DICOMImageReader(Reader):
 
     def _get_subpaths(self, file: Path = None) -> List[Path]:
         subpaths = []
-        try:
+        if self.is_zip:
             with zipfile.ZipFile(self._path, 'r') as zf:
                 if not (namelist := zf.namelist()):
                     raise RuntimeError('zip file is empty')
@@ -260,8 +267,12 @@ class DICOMImageReader(Reader):
                     if any(name.endswith(_) for _ in ['.dcm']):
                         subpaths.append(self._path / name)
             return subpaths
-        except zipfile.BadZipFile:
+        else:
             subpaths = self._isr.GetGDCMSeriesFileNames(self._path.as_posix())
             if len(subpaths) == 0:
                 raise MissingDICOMFilesError(self._path)
+
+        if self._verify_dicom_filenames:
+            verify_dicom_filenames(subpaths)
+
         return subpaths
