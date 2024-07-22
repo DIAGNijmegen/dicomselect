@@ -1,8 +1,8 @@
 import re
 from typing import Callable
 
-from dicomselect.constants import DEFAULT_DICOM_TAGS
-from dicomselect.tags_generated import tags_generated, version
+from .constants import DEFAULT_DICOM_TAGS
+from .tags_generated import tags_generated, version
 
 
 class InvalidTagError(ValueError):

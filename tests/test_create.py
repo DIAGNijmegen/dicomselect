@@ -19,10 +19,11 @@ def test_input():
     prepare(db_path := Path('tests/output/test.db'))
 
     def custom_header_func(reader: DICOMImageReader):
-        return {'custom_header': 'text', 'custom_header_int': 23}
+        pass
+        # return {'custom_header': 'text', 'custom_header_int': 23}
 
     db = Database(db_path)
-    db.create('tests/input/ProstateX', max_workers=2, custom_header_func=custom_header_func)
+    db.create('tests/input/ProstateX', max_workers=2, header_func=custom_header_func)
 
     with sqlite3.connect(db_path) as conn:
         count = conn.execute('SELECT COUNT(*) FROM DATA;').fetchone()[0]

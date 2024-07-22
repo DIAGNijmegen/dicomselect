@@ -35,5 +35,5 @@ if __name__ == '__main__':
             print(f'{e}: line {i}: {line}')
     output.append('}\n')
 
-    with open('../dicomselect/tags_generated.py', 'w') as f:
+    with open('../dicomselect/readers/dicom/tags_generated.py', 'w') as f:
         f.write('\n'.join(output))

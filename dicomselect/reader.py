@@ -1,17 +1,17 @@
+import os
 from abc import ABC, abstractmethod
 from pathlib import Path
-from typing import Dict, List, Union
-
-PathLike = Union[Path, str]
+from typing import Dict, List
 
 
 class Reader(ABC):
-    def __init__(self, file: PathLike):
+    def __init__(self, file: os.PathLike, **kwargs):
         self._path: Path = Path(file)
         self._data = None
         self._index = 0
-        self._metadata: Dict[str, str] | None = None
+        self._metadata: dict[str, str] | None = None
         self._subpaths: List[Path] | None = None
+        self._columns: dict[str, str] = None
 
     def __repr__(self):
         return f'{self.__class__.__name__}({self._path})'
@@ -19,6 +19,26 @@ class Reader(ABC):
     @property
     def path(self) -> Path:
         return self._path
+
+    @staticmethod
+    @abstractmethod
+    def suffixes() -> List[str]:
+        pass
+
+    @property
+    def columns(self) -> Dict[str, str]:
+        if self._columns is None:
+            types = ['TEXT', 'INTEGER', 'REAL']
+            columns = self._provide_columns()
+            for k, v in columns.items():
+                if v not in types:
+                    raise ValueError(f'Column `{k}` contains an invalid sqlite datatype: {v}')
+            self._columns = columns
+        return self._columns
+
+    @abstractmethod
+    def _provide_columns(self) -> Dict[str, str]:
+        pass
 
     @property
     def index(self) -> int:
