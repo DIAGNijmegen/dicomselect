@@ -45,7 +45,8 @@ class Convert:
     def __call__(self, *args, **kwargs):
         reader_cls, source_dir, target_dir, extension, overwrite = args
 
-        reader = reader_cls(source_dir / self.source)
+        path = source_dir / self.source
+        reader = reader_cls(path, not path.is_dir() and path in reader_cls.suffixes_zip())
         for suffix, image in reader.convert(reader.data).items():
             name = str(self.target) + suffix + extension
             target = target_dir / name

@@ -20,10 +20,7 @@ def output_expected_test_db():
     db_path.parent.mkdir(exist_ok=True)
     db = Database(db_path)
 
-    def custom_header_func(reader: DICOMImageReader):
-        return {'custom_header': 'text', 'custom_header_int': 23}
-
-    db.create('tests/input/ProstateX', max_workers=4, custom_header_func=custom_header_func)
+    db.create('tests/input/ProstateX', max_workers=4)
 
     with sqlite3.connect(db_path) as conn:
         count = conn.execute('SELECT COUNT(*) FROM DATA;').fetchone()[0]
@@ -50,14 +47,14 @@ def execute(output_expected_test_db: Database):
     plan.source_dir = Path('tests/input/ProstateX').absolute()
     plan.target_dir = (output / 'convert').absolute()
 
-    def execute(dirname: str, postprocessfunc=None):
+    def execute(dirname: str, reader_cls: type[Reader] = DICOMImageReader):
         plan.target_dir = (output / dirname).absolute()
         plan_str = plan.to_string()
         with open(output_expected / f'{dirname}.to_string.txt', encoding='utf-8', mode='r') as f:
             expected_str = f.read()
             assert len(expected_str[expected_str.find('├──'):]) == len(plan_str[plan_str.find('├──'):]), 'to_string'
 
-        plan.execute(postprocess_func=postprocessfunc)
+        plan.execute(reader_cls=reader_cls)
         assert filecmp.dircmp(output_expected / dirname, output / dirname, ignore=[LOG_FILENAME]).diff_files == [], 'dircmp'
 
         output_log = output_expected / dirname / LOG_FILENAME
@@ -115,7 +112,7 @@ def test_convert_existing(execute):
 
 def test_convert_missing(execute):
     plan, execute_func = execute
-    plan.source_dir =  Path('tests/input/ProstateX-missing').absolute()
+    plan.source_dir = Path('tests/input/ProstateX-missing').absolute()
 
     with pytest.raises(RuntimeError):
         execute_func('convert_missing')
@@ -151,4 +148,3 @@ def test_convert_temp():
 
         plan.to_string()
         plan.execute()
-

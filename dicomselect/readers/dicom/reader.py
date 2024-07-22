@@ -200,13 +200,13 @@ class DICOMImageReader(Reader[sitk.Image]):
             data: sitk.Image = self._isr.Execute()
 
         # read metadata from the last DICOM slice
-        reader = sitk.ImageFileReader()
-        reader.SetFileName(self.subpaths[self.index].as_posix())
-        reader.LoadPrivateTagsOn()
-        reader.ReadImageInformation()
+        ifr = sitk.ImageFileReader()
+        ifr.SetFileName(self.subpaths[self.index].as_posix())
+        ifr.LoadPrivateTagsOn()
+        ifr.ReadImageInformation()
 
         # set metadata
-        metadata = {key: reader.GetMetaData(key).strip() for key in reader.GetMetaDataKeys()}
+        metadata = {key: ifr.GetMetaData(key).strip() for key in ifr.GetMetaDataKeys()}
         for key, value in metadata.items():
             if len(value) > 0:
                 value = value.encode("utf-8", "ignore").decode("utf-8")
@@ -268,7 +268,7 @@ class DICOMImageReader(Reader[sitk.Image]):
                         subpaths.append(self._path / name)
             return subpaths
         else:
-            subpaths = self._isr.GetGDCMSeriesFileNames(self._path.as_posix())
+            subpaths = [Path(_) for _ in self._isr.GetGDCMSeriesFileNames(self._path.as_posix())]
             if len(subpaths) == 0:
                 raise MissingDICOMFilesError(self._path)
 
