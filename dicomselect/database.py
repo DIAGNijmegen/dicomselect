@@ -10,17 +10,17 @@ from datetime import datetime
 from itertools import islice
 from os import PathLike
 from pathlib import Path
-from typing import Callable, Dict, Iterator, List, Optional, Type
+from typing import Callable, Iterator, List, Optional, Type
 
 import pandas as pd
 from tqdm import tqdm
 
 from dicomselect.__version__ import __version__
+from dicomselect.reader import Reader
 from dicomselect.convert import Convert, Plan
 from dicomselect.logger import Logger, progress_duration
 from dicomselect.query import Query
 from dicomselect.queryfactory import QueryFactory
-from dicomselect.reader import Reader
 from dicomselect.readers import DICOMImageReader
 
 CustomHeaderFunction = Callable[[Reader], None]
@@ -153,6 +153,7 @@ class Database(Logger):
                 The combined results of the query object will be converted to MHA.
 
         Examples:
+            TODO: improve this example
             >>> plan = db.plan('{patient_id}/prostateX_{series_description}_{instance_creation_time}.mha', query_0000)
             >>> plan.target_dir = 'tests/output/example'
             >>> plan.extension = '.mha'  # this is automatic if you provide a suffix to filepath_template as in this example

@@ -2,16 +2,15 @@ import os
 import re
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
-from typing import Callable, Dict, List, Optional, Union
+from typing import Callable, Dict, List, Optional, Union, Type
 
 import SimpleITK as sitk
 from tqdm import tqdm
 from treelib import Tree
 
 from dicomselect.logger import LOG_FILENAME, Logger, progress_duration
+from dicomselect.reader import Reader
 from dicomselect.readers import DICOMImageReader
-
-CustomPostprocessFunction = Callable[[DICOMImageReader], Union[sitk.Image, Dict[str, sitk.Image]]]
 
 
 class Convert:
@@ -44,35 +43,11 @@ class Convert:
     def __str__(self):
         return f'{self.source} -> {self.target}'
 
-    def convert(self, extension: str, source_dir: Path, target_dir: Path,
-                prefer_mode: int = None,
-                postprocess_func: Optional[CustomPostprocessFunction] = None,
-                overwrite: bool = False) -> str:
-        reader = DICOMImageReader(source_dir / self.source, prefer_mode=prefer_mode)
-        _ = reader.dicom_slice_paths  # force initialize
+    def __call__(self, *args, **kwargs):
+        reader_cls, source_dir, target_dir, extension, overwrite = args
 
-        if postprocess_func:
-            try:
-                return_value = postprocess_func(reader)
-                msg = f'PostProcessFunction did not return an Image or a Dict[str, Image] ({str(self)})'
-
-                if return_value is None or not return_value:
-                    return
-                elif isinstance(return_value, sitk.Image):
-                    convert_dict: Dict[str, sitk.Image] = {'': return_value}
-                elif isinstance(return_value, dict):
-                    for key, image in return_value.items():
-                        assert isinstance(key, str), ValueError(msg)
-                        assert isinstance(image, sitk.Image), ValueError(msg)
-                    convert_dict: Dict[str, sitk.Image] = return_value
-                else:
-                    raise ValueError(msg)
-            except Exception as e:
-                raise e
-        else:
-            convert_dict: Dict[str, sitk.Image] = {'': reader.image}
-
-        for suffix, image in convert_dict.items():
+        reader = reader_cls(source_dir / self.source)
+        for suffix, image in reader.convert(reader.data).items():
             name = str(self.target) + suffix + extension
             target = target_dir / name
             if target.exists() and not overwrite:
@@ -224,26 +199,19 @@ class Plan(Logger):
             text += '\n' + f'{param:<20}{getattr(self, param)}'
         return text + '\n\n' + tree.show(stdout=False)
 
-    def execute(self, max_workers: int = 4, reader_prefer_mode: int = None, postprocess_func: Optional[CustomPostprocessFunction] = None, overwrite=False):
+    def execute(self, reader_cls: Type[Reader] = DICOMImageReader, max_workers: int = 4, overwrite=False):
         """
         Execute the conversion plan.
 
         Args:
             max_workers:
                 Max number of workers for parallel execution of this conversion.
-            reader_prefer_mode:
-                By default, DICOM metadata and image data is read using SimpleITK.
-                Set preference for which one to use during database creation, see DICOMImageReader.PreferMode.
-            postprocess_func:
-                Postprocess function, providing a DICOMImageReader. If it returns False, the conversion is skipped. If it
-                returns a SimpleITK.Image, the conversion is executed using the returned image. If it returns a dict of
-                [str, SimpleITK.Image], it converts each entry, where key is attached to the end of the name template.
             overwrite:
                 If overwrite is true, conversion will overwrite existing files.
 
         Examples:
             >>> plan = Database(db_path).plan(template_str, query_000)
-            >>>
+            >>> TODO: update this example
             >>> def my_postprocess_func(reader: DICOMImageReader) -> DICOMImageReader:
             >>>     dicom_slice_paths_per_bvalue = {}
             >>>     for path in reader.dicom_slice_paths:
@@ -271,7 +239,7 @@ class Plan(Logger):
             >>>
             >>>     return diffusion_images
             >>>
-            >>> plan.execute(postprocess_func=my_postprocess_func)
+            >>> plan.execute()
         """
         self._validate()
         self.init_logger(self.target_dir / LOG_FILENAME)
@@ -279,26 +247,17 @@ class Plan(Logger):
         converts_len = len(self._converts)
 
         try:
-            convert_kwargs = {
-                "extension": self.extension,
-                "source_dir": self.source_dir,
-                "target_dir": self.target_dir,
-                "postprocess_func": postprocess_func,
-                "prefer_mode": reader_prefer_mode,
-                "overwrite": overwrite,
-            }
-
             if not self.target_dir.exists():
                 self.target_dir.mkdir(parents=True, exist_ok=True)
 
-            def _execute(convert: Convert) -> Optional[str]:
-                return convert.convert(**convert_kwargs)
+            def call(convert: Convert):
+                convert(reader_cls, self.source_dir, self.target_dir, self.extension, overwrite)
 
-            self.print(f"Converting {converts_len} DICOM series from {self.source_dir} to {self.target_dir}")
+            self.print(f"Converting {converts_len} data from {self.source_dir} to {self.target_dir}")
             with tqdm(total=converts_len, desc=f"Converting to {self.extension}") as progress, ThreadPoolExecutor(max_workers=max_workers) as pool:
                 chunk_size = 5000
                 for i in range(0, converts_len, chunk_size):
-                    futures = {pool.submit(_execute, convert): convert for convert in self._converts[i:i+chunk_size]}
+                    futures = {pool.submit(call, convert): convert for convert in self._converts[i:i+chunk_size]}
                     for future in as_completed(futures):
                         if exc := future.exception():
                             self.log(exc, Convert=futures[future])

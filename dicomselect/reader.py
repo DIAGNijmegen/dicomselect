@@ -1,10 +1,13 @@
 import os
 from abc import ABC, abstractmethod
 from pathlib import Path
-from typing import Dict, List
+from typing import Dict, List, Generic, TypeVar
 
 
-class Reader(ABC):
+Data = TypeVar('Data')
+
+
+class Reader(ABC, Generic[Data]):
     def __init__(self, file: os.PathLike, is_zip: bool, **kwargs):
         self._path: Path = Path(file)
         self._is_zip = is_zip
@@ -75,18 +78,21 @@ class Reader(ABC):
         pass
 
     @property
-    def data(self):
+    def data(self) -> Data:
         if self._data is None:
             self._data = self._get_data()
         return self._data
 
     @data.setter
-    def data(self, value):
+    def data(self, value: Data):
         self._data = value
 
     @abstractmethod
-    def _get_data(self):
+    def _get_data(self) -> Data:
         pass
+
+    def convert(self, data: Data) -> dict[str, Data]:
+        return {'': data}
 
     @property
     def subpaths(self) -> List[Path]:

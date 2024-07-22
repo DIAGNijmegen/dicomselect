@@ -8,7 +8,8 @@ from typing import Callable
 
 import pytest
 
-from dicomselect import Database, DICOMImageReader
+from dicomselect import Database, Reader
+from dicomselect.readers import DICOMImageReader
 from dicomselect.convert import LOG_FILENAME, Plan
 
 

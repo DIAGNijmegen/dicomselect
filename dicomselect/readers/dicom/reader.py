@@ -17,7 +17,7 @@ from .utils import UnreadableDICOMError, MissingDICOMFilesError, get_pydicom_val
 from dicomselect.reader import Reader
 
 
-class DICOMImageReader(Reader):
+class DICOMImageReader(Reader[sitk.Image]):
     class PreferMode:
         """
         See :func:`DICOMImageReader.prefer_mode`.
@@ -160,7 +160,7 @@ class DICOMImageReader(Reader):
 
         return metadata
 
-    def _get_data(self):
+    def _get_data(self) -> sitk.Image:
         pref_pydicom = (self.prefer_mode & self.PreferMode.PreferPydicomMetadata) == self.PreferMode.PreferPydicomMetadata
         if self.is_zip:
             with zipfile.ZipFile(self._path) as zf:

@@ -1,6 +1,5 @@
 from dicomselect.__version__ import __version__
-from dicomselect.convert import CustomPostprocessFunction
-from dicomselect.database import CustomHeaderFunction, Database
+from dicomselect.database import Database
 from dicomselect.reader import Reader
 from dicomselect import readers
 

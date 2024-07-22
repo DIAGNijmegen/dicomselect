@@ -98,7 +98,6 @@ def test_input_duplicates():
             assert count == expected, f'{db_path} contains an unexpected amount of data ({count} != {expected})'
 
 
-
 @pytest.mark.skipif(not os.path.exists('tests/input/temp') or len(os.listdir('tests/input/temp')) == 0,
                     reason='gitignored tests/input/temp directory is empty')
 def test_input_temp():
