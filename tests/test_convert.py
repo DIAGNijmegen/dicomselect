@@ -10,6 +10,7 @@ import pytest
 from dicomselect import Database, Reader
 from dicomselect.convert import LOG_FILENAME, Plan
 from dicomselect.readers import DICOMImageReader
+from dicomselect.readers.reader import Data
 
 
 @pytest.fixture(scope='session')
@@ -69,34 +70,32 @@ def test_convert(plan_execute):
     execute_func('convert')
 
 
-def test_convert_skip(plan_execute):
-    plan, execute_func = execute
+def test_convert_skip(plan_execute, reader_cls):
+    class SkipDICOMImageReader(reader_cls):
+        def convert(self, data: Data) -> dict[str, Data]:
+            return {}
 
-    def postprocessfunc_skip(reader: DICOMImageReader):
-        return False
-
-    execute_func('convert_skip', postprocessfunc_skip)
-
-
-def test_convert_split(execute):
-    plan, execute_func = execute
-
-    def postprocessfunc_split(reader: DICOMImageReader):
-        return {'_a': reader.image, '_b': reader.image, '_c': reader.image}
-
-    execute_func('convert_split', postprocessfunc_split)
+    plan, execute_func = plan_execute
+    execute_func('convert_skip', reader_cls=SkipDICOMImageReader)
 
 
-def test_convert_existing(execute):
-    plan, execute_func = execute
+def test_convert_split(plan_execute, reader_cls):
+    class SplitDICOMImageReader(reader_cls):
+        def convert(self, data: Data) -> dict[str, Data]:
+            return {'_a': data, '_b': data, '_c': data}
 
+    plan, execute_func = plan_execute
+    execute_func('convert_split', reader_cls=SplitDICOMImageReader)
+
+
+def test_convert_existing(plan_execute):
+    plan, execute_func = plan_execute
     execute_func('convert_existing')
 
 
-def test_convert_missing(execute):
-    plan, execute_func = execute
-    plan.source_dir = Path('tests/input/ProstateX-missing').absolute()
-
+def test_convert_missing(plan_execute):
+    plan, execute_func = plan_execute
+    plan.source_dir = 'tests/input/ProstateX-missing'
     with pytest.raises(RuntimeError):
         execute_func('convert_missing')
 

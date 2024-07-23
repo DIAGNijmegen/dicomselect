@@ -22,7 +22,7 @@ def database(request) -> Database:
 
 
 @pytest.fixture()
-def reader_cls() -> type[Reader]:
+def reader_cls() -> type[DICOMImageReader]:
     class TestDICOMImageReader(DICOMImageReader):
         def __init__(self, file: os.PathLike, is_zip: bool):
             super().__init__(file, is_zip, verify_dicom_filenames=True)

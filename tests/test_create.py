@@ -28,7 +28,7 @@ def test_input_existing(database, reader_cls):
         count_after = count()
         assert count_after == count_before - to_delete
 
-    database.create('tests/input/ProstateX', max_workers=2, reader_cls=TestDICOMImageReader, update=True)
+    database.create('tests/input/ProstateX', max_workers=2, reader_cls=reader_cls, update=True)
 
     with sqlite3.connect(database.path) as conn:
         count_after = count()
