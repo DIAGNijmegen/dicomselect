@@ -53,7 +53,7 @@ class DICOMTag:
         return f'{self.key} {self.name} {self.column_type}'
 
 
-def convert_AS(value: str):
+def convert_AS(value: str) -> str:
     t = value[3]
     value = int(value[:3])
     if t == 'D':
@@ -62,7 +62,7 @@ def convert_AS(value: str):
         value /= 12
     elif t == 'W':
         value /= 52
-    return value
+    return str(value)
 
 
 def convert_DT(value: str):

@@ -34,6 +34,7 @@ class DICOMImageReader(Reader[sitk.Image]):
         self._dcm_tags: List[DICOMTag] = []
         self._prefer_mode = prefer_mode if prefer_mode else self.PreferMode.PreferITKImage | self.PreferMode.PreferITKMetadata
         self._verify_dicom_filenames = verify_dicom_filenames
+        self._index = 0
 
         self._allow_raw_tags = allow_raw_tags
         self._isr = sitk.ImageSeriesReader()
@@ -51,7 +52,17 @@ class DICOMImageReader(Reader[sitk.Image]):
     def prefer_mode(self) -> int:
         return self._prefer_mode
 
-    def _provide_columns(self) -> Dict[str, str]:
+    @property
+    def index(self) -> int:
+        return self._index
+
+    @index.setter
+    def index(self, value: int):
+        self._index = value
+        if self._subpaths is not None:
+            assert self.subpaths[value], ValueError(f'subpaths[{value}] does not exist')
+
+    def _provide_sql_columns(self) -> Dict[str, str]:
         columns = {tag.name: tag.column_type for tag in self._dcm_tags} | {'series_length': 'INTEGER'}
         for key in self.metadata.keys():
             if key not in columns:
@@ -94,7 +105,7 @@ class DICOMImageReader(Reader[sitk.Image]):
     def _collect_metadata_sitk(self, ref: Union[sitk.Image, sitk.ImageFileReader]) -> Dict[str, str]:
         metadata = {}
         for tag in self._dcm_tags:
-            # collect metadata with DICOM names, e.g. patientsage, as keys)
+            # collect metadata with DICOM names, e.g. patients_age, as keys)
             metadata[tag.name] = tag.convert(ref.GetMetaData(tag.key.lower()).strip() if ref.HasMetaDataKey(tag.key) else '')
         if self._allow_raw_tags:
             for key in ref.GetMetaDataKeys():

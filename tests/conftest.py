@@ -27,8 +27,8 @@ def reader_cls() -> type[DICOMImageReader]:
         def __init__(self, file: os.PathLike, is_zip: bool):
             super().__init__(file, is_zip, verify_dicom_filenames=True)
 
-        def _provide_columns(self) -> dict[str, str]:
-            return super()._provide_columns() | {'custom_header': 'TEXT', 'custom_header_int': 'INTEGER'}
+        def _provide_sql_columns(self) -> dict[str, str]:
+            return super()._provide_sql_columns() | {'custom_header': 'TEXT', 'custom_header_int': 'INTEGER'}
 
         def _get_metadata(self) -> dict[str, str]:
             return super()._get_metadata() | {'custom_header': 'text', 'custom_header_int': '23'}
