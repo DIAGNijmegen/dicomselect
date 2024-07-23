@@ -121,9 +121,9 @@ class Database(Logger):
         db_version = __version__.split('.')
         this_db_version = self.version.split('.')
         if db_version[0] != this_db_version[0]:
-            raise RuntimeError(f'Error: this database ({this_db_version}) is outdated by a major revision {db_version}')
+            raise RuntimeError(f'Error: this database ({self.version}) is outdated by a major revision {__version__}')
         if db_version[1] > this_db_version[1] and not self._is_warned_outdated_db:
-            print(f'Warning: this database ({this_db_version}) is outdated by a minor revision {db_version}')
+            print(f'Warning: this database ({self.version}) is outdated by a minor revision {__version__}')
             self._is_warned_outdated_db = True
 
         self._conn = sqlite3.connect(self.path)

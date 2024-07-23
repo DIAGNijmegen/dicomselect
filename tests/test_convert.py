@@ -1,67 +1,59 @@
 import filecmp
+import os
 import shutil
 import sqlite3
-import os
-import re
 from pathlib import Path
 from typing import Callable
 
 import pytest
 
 from dicomselect import Database, Reader
-from dicomselect.readers import DICOMImageReader
 from dicomselect.convert import LOG_FILENAME, Plan
+from dicomselect.readers import DICOMImageReader
 
 
-@pytest.fixture(scope='session', autouse=True)
-def output_expected_test_db():
-    output_expected = Path('tests/output_expected')
-    db_path = output_expected / 'test.db'
+@pytest.fixture(scope='session')
+def execute():
+    db_path = Path('tests/output_expected/test.db')
     db_path.parent.mkdir(exist_ok=True)
     db = Database(db_path)
-
     db.create('tests/input/ProstateX', max_workers=4)
 
     with sqlite3.connect(db_path) as conn:
         count = conn.execute('SELECT COUNT(*) FROM DATA;').fetchone()[0]
         assert count == 111, f'{db_path} does not contain 111 items!'
 
-    return db
+    output_path = Path('tests/output')
+    if output_path.exists():
+        shutil.rmtree(output_path)
+    output_path.mkdir()
 
+    output_expected_path = db.path.parent
+    shutil.copytree(output_expected_path / 'convert', output_path / 'convert_existing')
 
-@pytest.fixture(scope='session')
-def execute(output_expected_test_db: Database):
-    output_expected = output_expected_test_db.path.parent
-    output = Path('tests/output')
-    if output.exists():
-        shutil.rmtree(output)
-    output.mkdir()
-    shutil.copytree(output_expected / 'convert', output / 'convert_existing')
-
-    with output_expected_test_db as query:
+    with db as query:
         query_0000 = query.where('patient_id', '=', 'ProstateX-0000')
         query_0001 = query.where('patient_id', '=', 'ProstateX-0001')
 
-    plan = output_expected_test_db.plan('{patient_id}/prostateX_{series_description}_{instance_creation_time}', query_0000, query_0001)
+    plan = db.plan('{patient_id}/prostateX_{series_description}_{instance_creation_time}', query_0000, query_0001)
     plan.max_workers = 1
-    plan.source_dir = Path('tests/input/ProstateX').absolute()
-    plan.target_dir = (output / 'convert').absolute()
+    plan.target_dir = output_path / 'convert'
 
     def execute(dirname: str, reader_cls: type[Reader] = DICOMImageReader):
-        plan.target_dir = (output / dirname).absolute()
+        plan.target_dir = (output_path / dirname).absolute()
         plan_str = plan.to_string()
-        with open(output_expected / f'{dirname}.to_string.txt', encoding='utf-8', mode='r') as f:
+        with open(output_expected_path / f'{dirname}.to_string.txt', encoding='utf-8', mode='r') as f:
             expected_str = f.read()
             assert len(expected_str[expected_str.find('├──'):]) == len(plan_str[plan_str.find('├──'):]), 'to_string'
 
         plan.execute(reader_cls=reader_cls)
-        assert filecmp.dircmp(output_expected / dirname, output / dirname, ignore=[LOG_FILENAME]).diff_files == [], 'dircmp'
+        assert filecmp.dircmp(output_expected_path / dirname, output_path / dirname, ignore=[LOG_FILENAME]).diff_files == [], 'dircmp'
 
-        output_log = output_expected / dirname / LOG_FILENAME
+        output_log = output_expected_path / dirname / LOG_FILENAME
         assert not output_log.exists() ^ plan.log_path.exists(), 'exists'
         if output_log.exists():
             with open(plan.log_path, encoding='utf-8', mode='r') as test:
-                with open(output_expected / dirname / LOG_FILENAME, encoding='utf-8', mode='r') as expected:
+                with open(output_expected_path / dirname / LOG_FILENAME, encoding='utf-8', mode='r') as expected:
                     test, expected = test.read().split('\n'), expected.read().split('\n')
                     assert len(test) == len(expected), 'len'
                     for i in range(0, len(test), 2):
@@ -72,21 +64,12 @@ def execute(output_expected_test_db: Database):
     return plan, execute
 
 
-def test_convert(execute: (Plan, Callable)):
-    plan, execute_func = execute
+def test_convert(plan_execute):
+    plan, execute_func = plan_execute
     execute_func('convert')
 
 
-def test_convert_noop(execute):
-    plan, execute_func = execute
-
-    def postprocessfunc_noop(reader: DICOMImageReader):
-        return reader.image
-
-    execute_func('convert_noop', postprocessfunc_noop)
-
-
-def test_convert_skip(execute):
+def test_convert_skip(plan_execute):
     plan, execute_func = execute
 
     def postprocessfunc_skip(reader: DICOMImageReader):

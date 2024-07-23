@@ -69,4 +69,4 @@ def test_input_duplicates(database, reader_cls):
 @pytest.mark.skipif(not os.path.exists('tests/input/temp') or len(os.listdir('tests/input/temp')) == 0,
                     reason='gitignored tests/input/temp directory is empty')
 def test_input_temp(database):
-    pass
+    pytest.skip()
