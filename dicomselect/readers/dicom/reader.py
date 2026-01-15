@@ -130,6 +130,35 @@ class DICOMImageReader(Reader[sitk.Image]):
         return metadata
 
     def _collect_metadata_pydicom(self, ds: "pydicom.dataset.Dataset") -> Dict[str, str]:
+        """
+        TODO: REFACTOR IMPROVEMENT PLAN (Recursive Metadata Extraction)
+        
+        The current implementation below flattens the dataset ('stack' approach), which causes issues
+        when the same Tag ID appears at multiple levels (e.g., in a Sequence vs at Root).
+        The last seen value overwrites previous ones.
+        
+        Proposed Future Implementation (Recursive):
+        -------------------------------------------
+        def _collect_recurse(self, dataset, prefix=""):
+            collected = {}
+            for elem in dataset:
+                if elem.VR == 'SQ':
+                    # Recurse into sequences using a delimited naming convention
+                    # e.g. "SequenceName::0::TagName"
+                    for i, item in enumerate(elem):
+                        new_prefix = f"{prefix}{elem.keyword or elem.tag}::{i}::"
+                        collected.update(self._collect_recurse(item, prefix=new_prefix))
+                else:
+                    # Leaf Element
+                    # Key format: "Parent::Index::0010|0020"
+                    key = f"{elem.tag.group:04x}|{elem.tag.elem:04x}".upper()
+                    full_key = f"{prefix}{key}"
+                    collected[full_key] = str(elem.value)
+            return collected
+            
+        Note: We must ensure backward compatibility for 'self._dcm_tags' (simple named lookups)
+        either by keeping a flat copy or by searching the recursive dictionary intelligently.
+        """
         metadata = {}
 
         fds = pydicom.Dataset()
