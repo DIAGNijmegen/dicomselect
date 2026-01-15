@@ -130,62 +130,56 @@ class DICOMImageReader(Reader[sitk.Image]):
         return metadata
 
     def _collect_metadata_pydicom(self, ds: "pydicom.dataset.Dataset") -> Dict[str, str]:
-        """
-        TODO: REFACTOR IMPROVEMENT PLAN (Recursive Metadata Extraction)
-        
-        The current implementation below flattens the dataset ('stack' approach), which causes issues
-        when the same Tag ID appears at multiple levels (e.g., in a Sequence vs at Root).
-        The last seen value overwrites previous ones.
-        
-        Proposed Future Implementation (Recursive):
-        -------------------------------------------
-        def _collect_recurse(self, dataset, prefix=""):
+        def _collect_recurse(dataset, prefix=""):
             collected = {}
             for elem in dataset:
                 if elem.VR == 'SQ':
-                    # Recurse into sequences using a delimited naming convention
-                    # e.g. "SequenceName::0::TagName"
                     for i, item in enumerate(elem):
-                        new_prefix = f"{prefix}{elem.keyword or elem.tag}::{i}::"
-                        collected.update(self._collect_recurse(item, prefix=new_prefix))
+                        # Always use the Tag ID for consistency, we resolve to name later
+                        seq_tag = f"{elem.tag.group:04x}|{elem.tag.elem:04x}".upper()
+                        new_prefix = f"{prefix}{seq_tag}__{i}__"
+                        collected.update(_collect_recurse(item, prefix=new_prefix))
                 else:
-                    # Leaf Element
-                    # Key format: "Parent::Index::0010|0020"
                     key = f"{elem.tag.group:04x}|{elem.tag.elem:04x}".upper()
                     full_key = f"{prefix}{key}"
-                    collected[full_key] = str(elem.value)
+                    
+                    val = elem.value
+                    if isinstance(val, (list, pydicom.multival.MultiValue)):
+                        val = "\\".join([str(v) for v in val])
+                    
+                    collected[full_key] = str(val) if val is not None else ''
             return collected
-            
-        Note: We must ensure backward compatibility for 'self._dcm_tags' (simple named lookups)
-        either by keeping a flat copy or by searching the recursive dictionary intelligently.
-        """
-        metadata = {}
 
-        fds = pydicom.Dataset()
-        stack = [ds]
-        while stack:
-            sds = stack.pop()
-            for elem in sds:
-                if elem.VR == 'SQ':
-                    fds.add_new(elem.tag, elem.VR, '')
-                    stack.extend(elem.value)
-                else:
-                    fds.add_new(elem.tag, elem.VR, elem.value)
-        ds = fds
+        metadata = {}
+        collected = _collect_recurse(ds)
 
         for tag in self._dcm_tags:
             # collect metadata with DICOM names, e.g. patients_age, as keys)
-            value = get_pydicom_value(ds, tag.key)
+            value = collected.get(tag.key.upper())
             metadata[tag.name] = tag.convert(value if value is not None else '')
+
         if self._allow_raw_tags:
-            for key in ds.keys():
-                # collect all available metadata (with DICOM tags, e.g. 0010|1010, as keys)
+            for key, val in collected.items():
+                parts = key.split('__')
+                
                 try:
-                    tag = DICOMTag('|'.join([str(x).zfill(4) for x in [key.group, key.elem]]))
-                    if tag not in self._dcm_tags:
-                        value = get_pydicom_value(ds, tag.key)
-                        if value is not None:
-                            metadata[tag.name] = tag.convert(value)
+                    translated_parts = []
+                    for part in parts:
+                        if '|' in part:
+                            part_tag = DICOMTag(part)
+                            translated_parts.append(part_tag.name)
+                        else:
+                            translated_parts.append(part)
+                    
+                    full_name = "__".join(translated_parts)
+                    raw_tag_str = parts[-1]
+                    root_tag_obj = DICOMTag(raw_tag_str)
+                    
+                    if len(parts) > 1:
+                        metadata[full_name] = root_tag_obj.convert(val)
+                    elif root_tag_obj not in self._dcm_tags:
+                        metadata[full_name] = root_tag_obj.convert(val)
+                            
                 except InvalidTagError:
                     continue
 
