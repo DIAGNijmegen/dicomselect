@@ -86,3 +86,13 @@ def plan_execute():
                         assert test[i + 1] == expected[i + 1], 'i+1'
 
     return plan, execute
+
+@pytest.fixture()
+def reader_cls_pydicom(reader_cls) -> type[DICOMImageReader]:
+    class TestDICOMImageReaderPydicom(reader_cls):
+        def __init__(self, file: os.PathLike, is_zip: bool):
+            super().__init__(file, is_zip)
+            # Force prefer_mode to PreferPydicomMetadata (2)
+            self._prefer_mode = 2
+
+    return TestDICOMImageReaderPydicom
