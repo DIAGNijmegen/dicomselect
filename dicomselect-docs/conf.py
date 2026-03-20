@@ -25,7 +25,6 @@ release = "0.12.0"
 extensions = [
     "sphinx.ext.autodoc",
     "sphinx.ext.napoleon",
-    "sphinx.ext.autodoc.typehints",
 ]
 
 pygments_style = "sphinx"
