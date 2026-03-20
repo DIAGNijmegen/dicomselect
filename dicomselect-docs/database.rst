@@ -24,8 +24,27 @@ Custom reader
 By default, ``db.create()`` uses :class:`~dicomselect.readers.dicom.reader.DICOMImageReader` to read DICOM files.
 You can customise the behaviour by subclassing it and passing the result as ``reader_cls``.
 
-The example below enables pydicom for both metadata and image reading, which allows collecting nested dicom tags. It collects all raw DICOM tags,
-and the additional (``RadiopharmaceuticalInformationSequence``):
+**SimpleITK vs pydicom metadata**
+
+The default metadata backend is SimpleITK, which does not support DICOM tags nested inside sequences.
+To collect nested tags, switch to pydicom by setting ``PreferPydicomMetadata`` in the ``prefer_mode``.
+
+Pydicom flattens nested sequences into column names using double underscores and the sequence index:
+
+.. code-block:: text
+
+    # flat tag
+    series_description
+
+    # tag nested one level deep (sequence index 0)
+    radiopharmaceutical_information_sequence__0__radiopharmaceutical
+
+    # tag nested two levels deep
+    sequence1__0__sequence2__0__tag
+
+The example below enables pydicom for both metadata and image reading, and requests one additional
+top-level tag (``RadiopharmaceuticalInformationSequence``) whose nested contents will be expanded
+automatically:
 
 .. code-block:: python
 
