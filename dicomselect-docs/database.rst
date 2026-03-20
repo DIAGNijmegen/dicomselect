@@ -18,6 +18,37 @@ The create function initializes the database using DICOM data from a specified d
     # Create the .db file using DICOM data from the provided dataset directory
     db.create('path/to/dataset/')
 
+Custom reader
+-------------
+
+By default, ``db.create()`` uses :class:`~dicomselect.readers.dicom.reader.DICOMImageReader` to read DICOM files.
+You can customise the behaviour by subclassing it and passing the result as ``reader_cls``.
+
+The example below enables pydicom for both metadata and image reading, which allows collecting nested dicom tags. It collects all raw DICOM tags,
+and the additional (``RadiopharmaceuticalInformationSequence``):
+
+.. code-block:: python
+
+    from dicomselect import Database, ReaderPreferMode, DICOMImageReader
+    from pathlib import Path
+
+    class MyDICOMReader(DICOMImageReader):
+        def __init__(self, file, is_zip=False):
+            super().__init__(
+                file,
+                is_zip=is_zip,
+                allow_raw_tags=True,
+                additional_tags=['0054|0016'],  # RadiopharmaceuticalInformationSequence
+                prefer_mode=(
+                    DICOMImageReader.PreferMode.PreferPydicomImage
+                    | DICOMImageReader.PreferMode.PreferPydicomMetadata
+                ),
+            )
+
+    db_path = Path('path/to/example.db')
+    db = Database(db_path)
+    db.create('path/to/dataset/', reader_cls=MyDICOMReader)
+
 Database API
 ------------
 
@@ -25,6 +56,10 @@ Database API
    :members:
    :undoc-members:
 
-.. automodule:: dicomselect.reader
+.. automodule:: dicomselect.readers.reader
+   :members:
+   :undoc-members:
+
+.. automodule:: dicomselect.readers.dicom.reader
    :members:
    :undoc-members:
