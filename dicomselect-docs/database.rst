@@ -75,10 +75,10 @@ Database API
    :members:
    :undoc-members:
 
-.. automodule:: dicomselect.readers.reader
+.. automodule:: dicomselect.readers.dicom.reader
    :members:
    :undoc-members:
 
-.. automodule:: dicomselect.readers.dicom.reader
+.. automodule:: dicomselect.readers.reader
    :members:
    :undoc-members:

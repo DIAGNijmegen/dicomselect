@@ -8,6 +8,17 @@ Data = TypeVar('Data')
 
 
 class Reader(ABC, Generic[Data]):
+    """
+    Abstract base class for file readers used during database creation and conversion.
+
+    A Reader is responsible for reading a single file or directory and providing its metadata
+    (for database creation) and data (for conversion). Subclass this to support custom file formats,
+    or subclass :class:`~dicomselect.readers.dicom.reader.DICOMImageReader` to customise DICOM reading behaviour.
+
+    Args:
+        file: Path to the file or directory to read.
+        is_zip: Whether the file is a zip archive.
+    """
     def __init__(self, file: os.PathLike, is_zip: bool, **kwargs):
         self._path: Path = Path(file)
         self._is_zip = is_zip
@@ -62,22 +73,39 @@ class Reader(ABC, Generic[Data]):
         return self._data
 
     def clear(self):
+        """Release cached metadata, data, columns, and subpaths."""
         self._columns = None
         self._data = None
         self._metadata = None
         self._subpaths = None
 
     def convert(self, data: Data) -> dict[str, Data]:
+        """
+        Convert loaded data into one or more output files.
+
+        Returns a dict mapping filename suffix to data. The default implementation returns
+        ``{'': data}``, producing a single output file with no extra suffix. Override this
+        to split or skip output — return an empty dict to skip conversion entirely, or
+        multiple entries to produce multiple output files per series.
+
+        Args:
+            data: The data returned by :attr:`data`.
+
+        Returns:
+            A dict mapping filename suffix (str) to output data.
+        """
         return {'': data}
 
     @staticmethod
     @abstractmethod
     def suffixes() -> List[str]:
+        """File suffixes this reader handles (e.g. ``['.dcm']``)."""
         pass
 
     @staticmethod
     @abstractmethod
     def suffixes_zip() -> List[str]:
+        """Zip file suffixes this reader handles (e.g. ``['.zip']``)."""
         pass
 
     @abstractmethod

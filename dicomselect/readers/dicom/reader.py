@@ -18,6 +18,53 @@ from ..reader import Reader
 
 
 class DICOMImageReader(Reader[sitk.Image]):
+    """
+    Reads a folder of DICOM slices (or a zip archive containing them) into a SimpleITK image.
+
+    By default, metadata and image data are read using SimpleITK. SimpleITK does not support
+    DICOM tags nested inside sequences — to collect nested tags, set ``PreferPydicomMetadata``
+    in ``prefer_mode``. See :class:`PreferMode` for all options.
+
+    Args:
+        file:
+            Path to the folder containing the DICOM slices, or to a zip archive containing them.
+        is_zip:
+            Whether ``file`` is a zip archive.
+        prefer_mode:
+            Combination of :class:`PreferMode` flags controlling whether SimpleITK or pydicom
+            is used for metadata and image reading. Defaults to
+            ``PreferITKImage | PreferITKMetadata``.
+        verify_dicom_filenames:
+            Verify that DICOM filenames contain increasing numbers with no gaps.
+        allow_raw_tags:
+            Collect all DICOM tags present in the file, in addition to the default set.
+            When using pydicom, nested sequence tags are expanded automatically.
+        additional_tags:
+            Extra DICOM tags to collect, specified as ``'GGGG|EEEE'`` strings
+            (e.g. ``['0054|0016']``). A full list of available tags can be found in
+            :mod:`dicomselect.readers.dicom.constants`.
+
+    Examples:
+
+        Basic usage::
+
+            reader = DICOMImageReader('path/to/dicom/folder', is_zip=False)
+            image = reader.data
+            metadata = reader.metadata
+
+        Custom subclass with pydicom and nested tag support::
+
+            class MyReader(DICOMImageReader):
+                def __init__(self, file, is_zip=False):
+                    super().__init__(
+                        file, is_zip=is_zip,
+                        allow_raw_tags=True,
+                        prefer_mode=(
+                            DICOMImageReader.PreferMode.PreferPydicomImage
+                            | DICOMImageReader.PreferMode.PreferPydicomMetadata
+                        ),
+                    )
+    """
     class PreferMode:
         """
         See :func:`DICOMImageReader.prefer_mode`.
@@ -42,10 +89,12 @@ class DICOMImageReader(Reader[sitk.Image]):
 
     @staticmethod
     def suffixes() -> List[str]:
+        """Returns ``['.dcm']``."""
         return ['.dcm']
 
     @staticmethod
     def suffixes_zip() -> List[str]:
+        """Returns ``['.zip']``."""
         return ['.zip']
 
     @property
