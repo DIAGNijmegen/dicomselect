@@ -6,9 +6,9 @@ from pathlib import Path
 
 import pytest
 
-from dicomselect import Database, Reader
+from dicomselect import Database
 from dicomselect.convert import LOG_FILENAME
-from dicomselect.readers import DICOMImageReader
+from dicomselect.readers import DICOMImageReader, Reader
 
 
 @pytest.fixture()
@@ -60,7 +60,6 @@ def plan_execute():
         query_0001 = query.where('patient_id', '=', 'ProstateX-0001')
 
     plan = db.plan('{patient_id}/prostateX_{series_description}_{instance_creation_time}', query_0000, query_0001)
-    plan.max_workers = 1
     plan.target_dir = output_path / 'convert'
 
     def execute(dirname: str, reader_cls: type[Reader] = DICOMImageReader):
@@ -70,7 +69,7 @@ def plan_execute():
             expected_str = f.read()
             assert len(expected_str[expected_str.find('├──'):]) == len(plan_str[plan_str.find('├──'):]), 'to_string'
 
-        plan.execute(reader_cls=reader_cls)
+        plan.execute(reader_cls=reader_cls, max_workers=1)
         assert filecmp.dircmp(output_expected_path / dirname, output_path / dirname, ignore=[LOG_FILENAME]).diff_files == [], 'dircmp'
 
         output_log = output_expected_path / dirname / LOG_FILENAME
