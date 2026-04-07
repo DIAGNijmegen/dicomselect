@@ -204,6 +204,9 @@ class Plan(Logger):
         Execute the conversion plan.
 
         Args:
+            reader_cls:
+                File reader to use during conversion. Defaults to DICOMImageReader. You can pass a custom
+                subclass here independently of the reader used during database creation.
             max_workers:
                 Max number of workers for parallel execution of this conversion.
             overwrite:

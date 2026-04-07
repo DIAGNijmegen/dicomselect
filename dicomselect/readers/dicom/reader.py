@@ -18,6 +18,53 @@ from ..reader import Reader
 
 
 class DICOMImageReader(Reader[sitk.Image]):
+    """
+    Reads a folder of DICOM slices (or a zip archive containing them) into a SimpleITK image.
+
+    By default, metadata and image data are read using SimpleITK. SimpleITK does not support
+    DICOM tags nested inside sequences — to collect nested tags, set ``PreferPydicomMetadata``
+    in ``prefer_mode``. See :class:`PreferMode` for all options.
+
+    Args:
+        file:
+            Path to the folder containing the DICOM slices, or to a zip archive containing them.
+        is_zip:
+            Whether ``file`` is a zip archive.
+        prefer_mode:
+            Combination of :class:`PreferMode` flags controlling whether SimpleITK or pydicom
+            is used for metadata and image reading. Defaults to
+            ``PreferITKImage | PreferITKMetadata``.
+        verify_dicom_filenames:
+            Verify that DICOM filenames contain increasing numbers with no gaps.
+        allow_raw_tags:
+            Collect all DICOM tags present in the file, in addition to the default set.
+            When using pydicom, nested sequence tags are expanded automatically.
+        additional_tags:
+            Extra DICOM tags to collect, specified as ``'GGGG|EEEE'`` strings
+            (e.g. ``['0054|0016']``). A full list of available tags can be found in
+            :mod:`dicomselect.readers.dicom.constants`.
+
+    Examples:
+
+        Basic usage::
+
+            reader = DICOMImageReader('path/to/dicom/folder', is_zip=False)
+            image = reader.data
+            metadata = reader.metadata
+
+        Custom subclass with pydicom and nested tag support::
+
+            class MyReader(DICOMImageReader):
+                def __init__(self, file, is_zip=False):
+                    super().__init__(
+                        file, is_zip=is_zip,
+                        allow_raw_tags=True,
+                        prefer_mode=(
+                            DICOMImageReader.PreferMode.PreferPydicomImage
+                            | DICOMImageReader.PreferMode.PreferPydicomMetadata
+                        ),
+                    )
+    """
     class PreferMode:
         """
         See :func:`DICOMImageReader.prefer_mode`.
@@ -42,10 +89,12 @@ class DICOMImageReader(Reader[sitk.Image]):
 
     @staticmethod
     def suffixes() -> List[str]:
+        """Returns ``['.dcm']``."""
         return ['.dcm']
 
     @staticmethod
     def suffixes_zip() -> List[str]:
+        """Returns ``['.zip']``."""
         return ['.zip']
 
     @property
@@ -130,33 +179,56 @@ class DICOMImageReader(Reader[sitk.Image]):
         return metadata
 
     def _collect_metadata_pydicom(self, ds: "pydicom.dataset.Dataset") -> Dict[str, str]:
-        metadata = {}
-
-        fds = pydicom.Dataset()
-        stack = [ds]
-        while stack:
-            sds = stack.pop()
-            for elem in sds:
+        def _collect_recurse(dataset, prefix=""):
+            collected = {}
+            for elem in dataset:
                 if elem.VR == 'SQ':
-                    fds.add_new(elem.tag, elem.VR, '')
-                    stack.extend(elem.value)
+                    for i, item in enumerate(elem):
+                        # Always use the Tag ID for consistency, we resolve to name later
+                        seq_tag = f"{elem.tag.group:04x}|{elem.tag.elem:04x}".upper()
+                        new_prefix = f"{prefix}{seq_tag}__{i}__"
+                        collected.update(_collect_recurse(item, prefix=new_prefix))
                 else:
-                    fds.add_new(elem.tag, elem.VR, elem.value)
-        ds = fds
+                    key = f"{elem.tag.group:04x}|{elem.tag.elem:04x}".upper()
+                    full_key = f"{prefix}{key}"
+                    
+                    val = elem.value
+                    if isinstance(val, (list, pydicom.multival.MultiValue)):
+                        val = "\\".join([str(v) for v in val])
+                    
+                    collected[full_key] = str(val) if val is not None else ''
+            return collected
+
+        metadata = {}
+        collected = _collect_recurse(ds)
 
         for tag in self._dcm_tags:
             # collect metadata with DICOM names, e.g. patients_age, as keys)
-            value = get_pydicom_value(ds, tag.key)
+            value = collected.get(tag.key.upper())
             metadata[tag.name] = tag.convert(value if value is not None else '')
+
         if self._allow_raw_tags:
-            for key in ds.keys():
-                # collect all available metadata (with DICOM tags, e.g. 0010|1010, as keys)
+            for key, val in collected.items():
+                parts = key.split('__')
+                
                 try:
-                    tag = DICOMTag('|'.join([str(x).zfill(4) for x in [key.group, key.elem]]))
-                    if tag not in self._dcm_tags:
-                        value = get_pydicom_value(ds, tag.key)
-                        if value is not None:
-                            metadata[tag.name] = tag.convert(value)
+                    translated_parts = []
+                    for part in parts:
+                        if '|' in part:
+                            part_tag = DICOMTag(part)
+                            translated_parts.append(part_tag.name)
+                        else:
+                            translated_parts.append(part)
+                    
+                    full_name = "__".join(translated_parts)
+                    raw_tag_str = parts[-1]
+                    root_tag_obj = DICOMTag(raw_tag_str)
+                    
+                    if len(parts) > 1:
+                        metadata[full_name] = root_tag_obj.convert(val)
+                    elif root_tag_obj not in self._dcm_tags:
+                        metadata[full_name] = root_tag_obj.convert(val)
+                            
                 except InvalidTagError:
                     continue
 

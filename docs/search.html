@@ -4,20 +4,22 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Search &#8212; dicomselect 0.10.0 documentation</title>
+    <title>Search &#8212; dicomselect 0.12.0 documentation</title>
     <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=fa44fd50" />
-    <link rel="stylesheet" type="text/css" href="_static/alabaster.css?v=12dfc556" />
+    <link rel="stylesheet" type="text/css" href="_static/basic.css?v=b08954a9" />
+    <link rel="stylesheet" type="text/css" href="_static/alabaster.css?v=27fed22d" />
     <link rel="stylesheet" type="text/css" href="_static/custom.css?v=bb3ec0af" />
     
-    <script src="_static/documentation_options.js?v=82662543"></script>
-    <script src="_static/doctools.js?v=888ff710"></script>
-    <script src="_static/sphinx_highlight.js?v=dc90522c"></script>
+    <script src="_static/documentation_options.js?v=61ccb1f1"></script>
+    <script src="_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="_static/searchtools.js"></script>
     <script src="_static/language_data.js"></script>
     <link rel="index" title="Index" href="genindex.html" />
     <link rel="search" title="Search" href="#" />
-  <script src="searchindex.js" defer></script>
-  
+    <script src="searchindex.js" defer="defer"></script>
+    <meta name="robots" content="noindex" />
+    
    
   <link rel="stylesheet" href="_static/custom.css" type="text/css" />
   
@@ -61,17 +63,14 @@
   </form>
   
   
-  
-  <div id="search-results">
-  
-  </div>
+  <div id="search-results"></div>
   
 
           </div>
           
         </div>
       </div>
-      <div class="sphinxsidebar" role="navigation" aria-label="main navigation">
+      <div class="sphinxsidebar" role="navigation" aria-label="Main">
         <div class="sphinxsidebarwrapper">
 <h3><a href="index.html">Table of Contents</a></h3>
 <ul>
@@ -80,6 +79,7 @@
 </ul>
 </li>
 <li class="toctree-l1"><a class="reference internal" href="database.html">Creating your database</a></li>
+<li class="toctree-l1"><a class="reference internal" href="database.html#custom-reader">Custom reader</a></li>
 <li class="toctree-l1"><a class="reference internal" href="database.html#module-dicomselect.database">Database API</a><ul>
 <li class="toctree-l2"><a class="reference internal" href="database.html#dicomselect.database.Database"><code class="docutils literal notranslate"><span class="pre">Database</span></code></a><ul>
 <li class="toctree-l3"><a class="reference internal" href="database.html#dicomselect.database.Database.PreferMode"><code class="docutils literal notranslate"><span class="pre">Database.PreferMode</span></code></a><ul>
@@ -92,28 +92,36 @@
 <li class="toctree-l3"><a class="reference internal" href="database.html#dicomselect.database.Database.path"><code class="docutils literal notranslate"><span class="pre">Database.path</span></code></a></li>
 <li class="toctree-l3"><a class="reference internal" href="database.html#dicomselect.database.Database.plan"><code class="docutils literal notranslate"><span class="pre">Database.plan()</span></code></a></li>
 <li class="toctree-l3"><a class="reference internal" href="database.html#dicomselect.database.Database.prefer_mode"><code class="docutils literal notranslate"><span class="pre">Database.prefer_mode</span></code></a></li>
-<li class="toctree-l3"><a class="reference internal" href="database.html#dicomselect.database.Database.verify_dcm_filenames"><code class="docutils literal notranslate"><span class="pre">Database.verify_dcm_filenames</span></code></a></li>
 <li class="toctree-l3"><a class="reference internal" href="database.html#dicomselect.database.Database.version"><code class="docutils literal notranslate"><span class="pre">Database.version</span></code></a></li>
 </ul>
 </li>
-<li class="toctree-l2"><a class="reference internal" href="database.html#dicomselect.reader.DICOMImageReader"><code class="docutils literal notranslate"><span class="pre">DICOMImageReader</span></code></a><ul>
-<li class="toctree-l3"><a class="reference internal" href="database.html#dicomselect.reader.DICOMImageReader.PreferMode"><code class="docutils literal notranslate"><span class="pre">DICOMImageReader.PreferMode</span></code></a><ul>
-<li class="toctree-l4"><a class="reference internal" href="database.html#dicomselect.reader.DICOMImageReader.PreferMode.PreferITKImage"><code class="docutils literal notranslate"><span class="pre">DICOMImageReader.PreferMode.PreferITKImage</span></code></a></li>
-<li class="toctree-l4"><a class="reference internal" href="database.html#dicomselect.reader.DICOMImageReader.PreferMode.PreferITKMetadata"><code class="docutils literal notranslate"><span class="pre">DICOMImageReader.PreferMode.PreferITKMetadata</span></code></a></li>
-<li class="toctree-l4"><a class="reference internal" href="database.html#dicomselect.reader.DICOMImageReader.PreferMode.PreferPydicomImage"><code class="docutils literal notranslate"><span class="pre">DICOMImageReader.PreferMode.PreferPydicomImage</span></code></a></li>
-<li class="toctree-l4"><a class="reference internal" href="database.html#dicomselect.reader.DICOMImageReader.PreferMode.PreferPydicomMetadata"><code class="docutils literal notranslate"><span class="pre">DICOMImageReader.PreferMode.PreferPydicomMetadata</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="database.html#dicomselect.readers.dicom.reader.DICOMImageReader"><code class="docutils literal notranslate"><span class="pre">DICOMImageReader</span></code></a><ul>
+<li class="toctree-l3"><a class="reference internal" href="database.html#dicomselect.readers.dicom.reader.DICOMImageReader.PreferMode"><code class="docutils literal notranslate"><span class="pre">DICOMImageReader.PreferMode</span></code></a><ul>
+<li class="toctree-l4"><a class="reference internal" href="database.html#dicomselect.readers.dicom.reader.DICOMImageReader.PreferMode.PreferITKImage"><code class="docutils literal notranslate"><span class="pre">DICOMImageReader.PreferMode.PreferITKImage</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="database.html#dicomselect.readers.dicom.reader.DICOMImageReader.PreferMode.PreferITKMetadata"><code class="docutils literal notranslate"><span class="pre">DICOMImageReader.PreferMode.PreferITKMetadata</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="database.html#dicomselect.readers.dicom.reader.DICOMImageReader.PreferMode.PreferPydicomImage"><code class="docutils literal notranslate"><span class="pre">DICOMImageReader.PreferMode.PreferPydicomImage</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="database.html#dicomselect.readers.dicom.reader.DICOMImageReader.PreferMode.PreferPydicomMetadata"><code class="docutils literal notranslate"><span class="pre">DICOMImageReader.PreferMode.PreferPydicomMetadata</span></code></a></li>
 </ul>
 </li>
-<li class="toctree-l3"><a class="reference internal" href="database.html#dicomselect.reader.DICOMImageReader.dicom_slice_paths"><code class="docutils literal notranslate"><span class="pre">DICOMImageReader.dicom_slice_paths</span></code></a></li>
-<li class="toctree-l3"><a class="reference internal" href="database.html#dicomselect.reader.DICOMImageReader.image"><code class="docutils literal notranslate"><span class="pre">DICOMImageReader.image</span></code></a></li>
-<li class="toctree-l3"><a class="reference internal" href="database.html#dicomselect.reader.DICOMImageReader.is_zipfile"><code class="docutils literal notranslate"><span class="pre">DICOMImageReader.is_zipfile</span></code></a></li>
-<li class="toctree-l3"><a class="reference internal" href="database.html#dicomselect.reader.DICOMImageReader.metadata"><code class="docutils literal notranslate"><span class="pre">DICOMImageReader.metadata</span></code></a></li>
-<li class="toctree-l3"><a class="reference internal" href="database.html#dicomselect.reader.DICOMImageReader.path"><code class="docutils literal notranslate"><span class="pre">DICOMImageReader.path</span></code></a></li>
-<li class="toctree-l3"><a class="reference internal" href="database.html#dicomselect.reader.DICOMImageReader.prefer_mode"><code class="docutils literal notranslate"><span class="pre">DICOMImageReader.prefer_mode</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="database.html#dicomselect.readers.dicom.reader.DICOMImageReader.index"><code class="docutils literal notranslate"><span class="pre">DICOMImageReader.index</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="database.html#dicomselect.readers.dicom.reader.DICOMImageReader.prefer_mode"><code class="docutils literal notranslate"><span class="pre">DICOMImageReader.prefer_mode</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="database.html#dicomselect.readers.dicom.reader.DICOMImageReader.suffixes"><code class="docutils literal notranslate"><span class="pre">DICOMImageReader.suffixes()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="database.html#dicomselect.readers.dicom.reader.DICOMImageReader.suffixes_zip"><code class="docutils literal notranslate"><span class="pre">DICOMImageReader.suffixes_zip()</span></code></a></li>
 </ul>
 </li>
-<li class="toctree-l2"><a class="reference internal" href="database.html#dicomselect.reader.MissingDICOMFilesError"><code class="docutils literal notranslate"><span class="pre">MissingDICOMFilesError</span></code></a></li>
-<li class="toctree-l2"><a class="reference internal" href="database.html#dicomselect.reader.UnreadableDICOMError"><code class="docutils literal notranslate"><span class="pre">UnreadableDICOMError</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="database.html#dicomselect.readers.reader.Reader"><code class="docutils literal notranslate"><span class="pre">Reader</span></code></a><ul>
+<li class="toctree-l3"><a class="reference internal" href="database.html#dicomselect.readers.reader.Reader.clear"><code class="docutils literal notranslate"><span class="pre">Reader.clear()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="database.html#dicomselect.readers.reader.Reader.columns"><code class="docutils literal notranslate"><span class="pre">Reader.columns</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="database.html#dicomselect.readers.reader.Reader.convert"><code class="docutils literal notranslate"><span class="pre">Reader.convert()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="database.html#dicomselect.readers.reader.Reader.data"><code class="docutils literal notranslate"><span class="pre">Reader.data</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="database.html#dicomselect.readers.reader.Reader.is_zip"><code class="docutils literal notranslate"><span class="pre">Reader.is_zip</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="database.html#dicomselect.readers.reader.Reader.metadata"><code class="docutils literal notranslate"><span class="pre">Reader.metadata</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="database.html#dicomselect.readers.reader.Reader.path"><code class="docutils literal notranslate"><span class="pre">Reader.path</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="database.html#dicomselect.readers.reader.Reader.subpaths"><code class="docutils literal notranslate"><span class="pre">Reader.subpaths</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="database.html#dicomselect.readers.reader.Reader.suffixes"><code class="docutils literal notranslate"><span class="pre">Reader.suffixes()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="database.html#dicomselect.readers.reader.Reader.suffixes_zip"><code class="docutils literal notranslate"><span class="pre">Reader.suffixes_zip()</span></code></a></li>
+</ul>
+</li>
 </ul>
 </li>
 <li class="toctree-l1"><a class="reference internal" href="query.html">Querying your database</a></li>
@@ -168,8 +176,8 @@
       &#169;2024, C.R. Noordman.
       
       |
-      Powered by <a href="https://www.sphinx-doc.org/">Sphinx 7.2.6</a>
-      &amp; <a href="https://alabaster.readthedocs.io">Alabaster 0.7.16</a>
+      Powered by <a href="https://www.sphinx-doc.org/">Sphinx 9.1.0</a>
+      &amp; <a href="https://alabaster.readthedocs.io">Alabaster 1.0.0</a>
       
     </div>
 

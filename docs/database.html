@@ -5,13 +5,14 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Creating your database &#8212; dicomselect 0.10.0 documentation</title>
+    <title>Creating your database &#8212; dicomselect 0.12.0 documentation</title>
     <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=fa44fd50" />
-    <link rel="stylesheet" type="text/css" href="_static/alabaster.css?v=12dfc556" />
+    <link rel="stylesheet" type="text/css" href="_static/basic.css?v=b08954a9" />
+    <link rel="stylesheet" type="text/css" href="_static/alabaster.css?v=27fed22d" />
     <link rel="stylesheet" type="text/css" href="_static/custom.css?v=bb3ec0af" />
-    <script src="_static/documentation_options.js?v=82662543"></script>
-    <script src="_static/doctools.js?v=888ff710"></script>
-    <script src="_static/sphinx_highlight.js?v=dc90522c"></script>
+    <script src="_static/documentation_options.js?v=61ccb1f1"></script>
+    <script src="_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <link rel="index" title="Index" href="genindex.html" />
     <link rel="search" title="Search" href="search.html" />
     <link rel="next" title="Querying your database" href="query.html" />
@@ -51,11 +52,54 @@ The create function initializes the database using DICOM data from a specified d
 </pre></div>
 </div>
 </section>
+<section id="custom-reader">
+<h1>Custom reader<a class="headerlink" href="#custom-reader" title="Link to this heading">¶</a></h1>
+<p>By default, <code class="docutils literal notranslate"><span class="pre">db.create()</span></code> uses <a class="reference internal" href="#dicomselect.readers.dicom.reader.DICOMImageReader" title="dicomselect.readers.dicom.reader.DICOMImageReader"><code class="xref py py-class docutils literal notranslate"><span class="pre">DICOMImageReader</span></code></a> to read DICOM files.
+You can customise the behaviour by subclassing it and passing the result as <code class="docutils literal notranslate"><span class="pre">reader_cls</span></code>.</p>
+<p><strong>SimpleITK vs pydicom metadata</strong></p>
+<p>The default metadata backend is SimpleITK, which does not support DICOM tags nested inside sequences.
+To collect nested tags, switch to pydicom by setting <code class="docutils literal notranslate"><span class="pre">PreferPydicomMetadata</span></code> in the <code class="docutils literal notranslate"><span class="pre">prefer_mode</span></code>.</p>
+<p>Pydicom flattens nested sequences into column names using double underscores and the sequence index:</p>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span># flat tag
+series_description
+
+# tag nested one level deep (sequence index 0)
+radiopharmaceutical_information_sequence__0__radiopharmaceutical
+
+# tag nested two levels deep
+sequence1__0__sequence2__0__tag
+</pre></div>
+</div>
+<p>The example below enables pydicom for both metadata and image reading, and requests one additional
+top-level tag (<code class="docutils literal notranslate"><span class="pre">RadiopharmaceuticalInformationSequence</span></code>) whose nested contents will be expanded
+automatically:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span> <span class="nn">dicomselect</span> <span class="kn">import</span> <span class="n">Database</span><span class="p">,</span> <span class="n">ReaderPreferMode</span><span class="p">,</span> <span class="n">DICOMImageReader</span>
+<span class="kn">from</span> <span class="nn">pathlib</span> <span class="kn">import</span> <span class="n">Path</span>
+
+<span class="k">class</span> <span class="nc">MyDICOMReader</span><span class="p">(</span><span class="n">DICOMImageReader</span><span class="p">):</span>
+    <span class="k">def</span> <span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">file</span><span class="p">,</span> <span class="n">is_zip</span><span class="o">=</span><span class="kc">False</span><span class="p">):</span>
+        <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">(</span>
+            <span class="n">file</span><span class="p">,</span>
+            <span class="n">is_zip</span><span class="o">=</span><span class="n">is_zip</span><span class="p">,</span>
+            <span class="n">allow_raw_tags</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+            <span class="n">additional_tags</span><span class="o">=</span><span class="p">[</span><span class="s1">&#39;0054|0016&#39;</span><span class="p">],</span>  <span class="c1"># RadiopharmaceuticalInformationSequence</span>
+            <span class="n">prefer_mode</span><span class="o">=</span><span class="p">(</span>
+                <span class="n">DICOMImageReader</span><span class="o">.</span><span class="n">PreferMode</span><span class="o">.</span><span class="n">PreferPydicomImage</span>
+                <span class="o">|</span> <span class="n">DICOMImageReader</span><span class="o">.</span><span class="n">PreferMode</span><span class="o">.</span><span class="n">PreferPydicomMetadata</span>
+            <span class="p">),</span>
+        <span class="p">)</span>
+
+<span class="n">db_path</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="s1">&#39;path/to/example.db&#39;</span><span class="p">)</span>
+<span class="n">db</span> <span class="o">=</span> <span class="n">Database</span><span class="p">(</span><span class="n">db_path</span><span class="p">)</span>
+<span class="n">db</span><span class="o">.</span><span class="n">create</span><span class="p">(</span><span class="s1">&#39;path/to/dataset/&#39;</span><span class="p">,</span> <span class="n">reader_cls</span><span class="o">=</span><span class="n">MyDICOMReader</span><span class="p">)</span>
+</pre></div>
+</div>
+</section>
 <section id="module-dicomselect.database">
 <span id="database-api"></span><h1>Database API<a class="headerlink" href="#module-dicomselect.database" title="Link to this heading">¶</a></h1>
 <dl class="py class">
 <dt class="sig sig-object py" id="dicomselect.database.Database">
-<em class="property"><span class="pre">class</span><span class="w"> </span></em><span class="sig-prename descclassname"><span class="pre">dicomselect.database.</span></span><span class="sig-name descname"><span class="pre">Database</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">db_path</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">PathLike</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#dicomselect.database.Database" title="Link to this definition">¶</a></dt>
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">dicomselect.database.</span></span><span class="sig-name descname"><span class="pre">Database</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">db_path</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">PathLike</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#dicomselect.database.Database" title="Link to this definition">¶</a></dt>
 <dd><p>Bases: <code class="xref py py-class docutils literal notranslate"><span class="pre">Logger</span></code></p>
 <p>A class for creating and interacting with a database of DICOM data header information.</p>
 <p>This class allows for the creation of a database file (.db) which stores DICOM data header information.
@@ -71,24 +115,24 @@ database. These can be used to specify the parameters for a data conversion.</p>
 </dl>
 <dl class="py class">
 <dt class="sig sig-object py" id="dicomselect.database.Database.PreferMode">
-<em class="property"><span class="pre">class</span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">PreferMode</span></span><a class="headerlink" href="#dicomselect.database.Database.PreferMode" title="Link to this definition">¶</a></dt>
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">PreferMode</span></span><a class="headerlink" href="#dicomselect.database.Database.PreferMode" title="Link to this definition">¶</a></dt>
 <dd><p>Bases: <code class="xref py py-class docutils literal notranslate"><span class="pre">object</span></code></p>
 <p>See <a class="reference internal" href="#dicomselect.database.Database.prefer_mode" title="dicomselect.database.Database.prefer_mode"><code class="xref py py-func docutils literal notranslate"><span class="pre">Database.prefer_mode()</span></code></a>.</p>
 <dl class="py attribute">
 <dt class="sig sig-object py" id="dicomselect.database.Database.PreferMode.PreferDcmFile">
-<span class="sig-name descname"><span class="pre">PreferDcmFile</span></span><em class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">2</span></em><a class="headerlink" href="#dicomselect.database.Database.PreferMode.PreferDcmFile" title="Link to this definition">¶</a></dt>
+<span class="sig-name descname"><span class="pre">PreferDcmFile</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">2</span></span><a class="headerlink" href="#dicomselect.database.Database.PreferMode.PreferDcmFile" title="Link to this definition">¶</a></dt>
 <dd></dd></dl>
 
 <dl class="py attribute">
 <dt class="sig sig-object py" id="dicomselect.database.Database.PreferMode.PreferZipFile">
-<span class="sig-name descname"><span class="pre">PreferZipFile</span></span><em class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">1</span></em><a class="headerlink" href="#dicomselect.database.Database.PreferMode.PreferZipFile" title="Link to this definition">¶</a></dt>
+<span class="sig-name descname"><span class="pre">PreferZipFile</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">1</span></span><a class="headerlink" href="#dicomselect.database.Database.PreferMode.PreferZipFile" title="Link to this definition">¶</a></dt>
 <dd></dd></dl>
 
 </dd></dl>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="dicomselect.database.Database.create">
-<span class="sig-name descname"><span class="pre">create</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">data_dir</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">PathLike</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">update</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">bool</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">batch_size</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">int</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">10</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">max_workers</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">int</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">4</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">max_rows</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">int</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">-1</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">max_init</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">int</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">5</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">reader_prefer_mode</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">int</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">custom_header_func</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Callable</span><span class="p"><span class="pre">[</span></span><span class="p"><span class="pre">[</span></span><a class="reference internal" href="#dicomselect.reader.DICOMImageReader" title="dicomselect.reader.DICOMImageReader"><span class="pre">DICOMImageReader</span></a><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">Dict</span><span class="p"><span class="pre">[</span></span><span class="pre">str</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">str</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">int</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">float</span><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">]</span></span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">skip_func</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Callable</span><span class="p"><span class="pre">[</span></span><span class="p"><span class="pre">[</span></span><span class="pre">Path</span><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">bool</span><span class="p"><span class="pre">]</span></span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">additional_dicom_tags</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">list</span><span class="p"><span class="pre">[</span></span><span class="pre">str</span><span class="p"><span class="pre">]</span></span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#dicomselect.database.Database.create" title="Link to this definition">¶</a></dt>
+<span class="sig-name descname"><span class="pre">create</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="pre">data_dir:</span> <span class="pre">~os.PathLike,</span> <span class="pre">update:</span> <span class="pre">bool</span> <span class="pre">=</span> <span class="pre">False,</span> <span class="pre">batch_size:</span> <span class="pre">int</span> <span class="pre">=</span> <span class="pre">10,</span> <span class="pre">max_workers:</span> <span class="pre">int</span> <span class="pre">=</span> <span class="pre">4,</span> <span class="pre">max_rows:</span> <span class="pre">int</span> <span class="pre">=</span> <span class="pre">-1,</span> <span class="pre">max_init:</span> <span class="pre">int</span> <span class="pre">=</span> <span class="pre">5,</span> <span class="pre">reader_cls:</span> <span class="pre">~typing.Type[~dicomselect.readers.reader.Reader]</span> <span class="pre">=</span> <span class="pre">&lt;class</span> <span class="pre">'dicomselect.readers.dicom.reader.DICOMImageReader'&gt;,</span> <span class="pre">skip_func:</span> <span class="pre">~typing.Callable[[~pathlib.Path],</span> <span class="pre">bool]</span> <span class="pre">|</span> <span class="pre">None</span> <span class="pre">=</span> <span class="pre">None</span></em><span class="sig-paren">)</span><a class="headerlink" href="#dicomselect.database.Database.create" title="Link to this definition">¶</a></dt>
 <dd><p>Build a database from DICOMs in data_dir.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
@@ -99,16 +143,12 @@ database. These can be used to specify the parameters for a data conversion.</p>
 <li><p><strong>max_workers</strong> (<em>int</em>) – Max number of workers for parallel execution of database creation.</p></li>
 <li><p><strong>max_rows</strong> (<em>int</em>) – Max rows sets the maximum number of rows in the database. Useful when doing a test run. -1 to disable.</p></li>
 <li><p><strong>max_init</strong> (<em>int</em>) – Max number of items to scout, in order to define the columns for the database. Minimum 1.</p></li>
-<li><p><strong>reader_prefer_mode</strong> (<em>int</em><em> | </em><em>None</em>) – By default, DICOM metadata and image data is read using SimpleITK.
-Set preference for which one to use during database creation, see DICOMImageReader.PreferMode.</p></li>
-<li><p><strong>custom_header_func</strong> (<em>Callable</em><em>[</em><em>[</em><a class="reference internal" href="#dicomselect.reader.DICOMImageReader" title="dicomselect.reader.DICOMImageReader"><em>DICOMImageReader</em></a><em>]</em><em>, </em><em>Dict</em><em>[</em><em>str</em><em>, </em><em>str</em><em> | </em><em>int</em><em> | </em><em>float</em><em>]</em><em>] </em><em>| </em><em>None</em>) – Create custom headers by returning a dict of [str, str | int | float] using DICOMImageReader.
-Note that using DICOMImageReader.image is a heavy operation and will significantly slow down database
-creation speed</p></li>
-<li><p><strong>skip_func</strong> (<em>Callable</em><em>[</em><em>[</em><em>Path</em><em>]</em><em>, </em><em>bool</em><em>] </em><em>| </em><em>None</em>) – Filter out certain directories. This function performs an os.walk, directories are skipped for which True is
-returned in this function.</p></li>
-<li><p><strong>additional_dicom_tags</strong> (<em>list</em><em>[</em><em>str</em><em>]</em>) – See <a class="reference external" href="https://www.dicomlibrary.com/dicom/dicom-tags/">https://www.dicomlibrary.com/dicom/dicom-tags/</a>, input any additional tags that are not included by default
-Each tag should be formatted as shown in the DICOM tag library, eg. ‘(0002,0000)’.
-Non-existent tags will result in errors.</p></li>
+<li><p><strong>reader_cls</strong> (<em>Type</em><em>[</em><a class="reference internal" href="#dicomselect.readers.reader.Reader" title="dicomselect.readers.reader.Reader"><em>Reader</em></a><em>]</em>) – File reader to use to create this database. You can create custom file readers using <cite>dicomselect.Reader</cite>. Default: DICOMImageReader.</p></li>
+<li><p><strong>reader_kwargs</strong> – Additional keyword arguments to pass to the <cite>__init__</cite> of <cite>reader_cls</cite>.</p></li>
+<li><p><strong>header_func</strong> – Inject a function prior to adding a file to the database. The function provides <cite>reader_cls</cite> instances,
+where you can edit the <cite>Reader.metadata</cite> value (a dict[str, str]).
+Note that using Reader.image is usually a heavy operation and will significantly slow down database creation speed</p></li>
+<li><p><strong>skip_func</strong> (<em>Callable</em><em>[</em><em>[</em><em>Path</em><em>]</em><em>, </em><em>bool</em><em>] </em><em>| </em><em>None</em>) – Filter out certain directories. This function performs an os.walk, passing directory Path objects. This Path is skipped if true is returned.</p></li>
 <li><p><strong>Examples</strong> – <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="k">def</span> <span class="nf">custom_skip_func</span><span class="p">(</span><span class="n">path</span><span class="p">:</span> <span class="n">Path</span><span class="p">):</span>
 <span class="gp">&gt;&gt;&gt; </span>    <span class="k">return</span> <span class="s1">&#39;/incomplete_dicoms/&#39;</span> <span class="ow">in</span> <span class="n">path</span><span class="o">.</span><span class="n">as_posix</span><span class="p">()</span>
 <span class="gp">&gt;&gt;&gt;</span>
@@ -124,7 +164,7 @@ Non-existent tags will result in errors.</p></li>
 
 <dl class="py property">
 <dt class="sig sig-object py" id="dicomselect.database.Database.data_dir">
-<em class="property"><span class="pre">property</span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">data_dir</span></span><em class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">Path</span></em><a class="headerlink" href="#dicomselect.database.Database.data_dir" title="Link to this definition">¶</a></dt>
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">data_dir</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">Path</span></span><a class="headerlink" href="#dicomselect.database.Database.data_dir" title="Link to this definition">¶</a></dt>
 <dd><p>Path to the dataset directory this database is linked to.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Raises<span class="colon">:</span></dt>
@@ -135,7 +175,7 @@ Non-existent tags will result in errors.</p></li>
 
 <dl class="py property">
 <dt class="sig sig-object py" id="dicomselect.database.Database.path">
-<em class="property"><span class="pre">property</span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">path</span></span><em class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">Path</span></em><a class="headerlink" href="#dicomselect.database.Database.path" title="Link to this definition">¶</a></dt>
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">path</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">Path</span></span><a class="headerlink" href="#dicomselect.database.Database.path" title="Link to this definition">¶</a></dt>
 <dd></dd></dl>
 
 <dl class="py method">
@@ -161,156 +201,229 @@ Blank column values will be replaced with ‘(column_name)=blank’</p>
 </dd>
 </dl>
 <p class="rubric">Examples</p>
-<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">plan</span> <span class="o">=</span> <span class="n">db</span><span class="o">.</span><span class="n">plan</span><span class="p">(</span><span class="s1">&#39;</span><span class="si">{patient_id}</span><span class="s1">/prostateX_</span><span class="si">{series_description}</span><span class="s1">_</span><span class="si">{instance_creation_time}</span><span class="s1">.mha&#39;</span><span class="p">,</span> <span class="n">query_0000</span><span class="p">)</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">plan</span><span class="o">.</span><span class="n">target_dir</span> <span class="o">=</span> <span class="s1">&#39;tests/output/example&#39;</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">plan</span><span class="o">.</span><span class="n">extension</span> <span class="o">=</span> <span class="s1">&#39;.mha&#39;</span>  <span class="c1"># this is automatic if you provide a suffix to filepath_template as in this example</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">plan</span><span class="o">.</span><span class="n">execute</span><span class="p">()</span>
-</pre></div>
-</div>
+<p>TODO: improve this example
+&gt;&gt;&gt; plan = db.plan(‘{patient_id}/prostateX_{series_description}_{instance_creation_time}.mha’, query_0000)
+&gt;&gt;&gt; plan.target_dir = ‘tests/output/example’
+&gt;&gt;&gt; plan.extension = ‘.mha’  # this is automatic if you provide a suffix to filepath_template as in this example
+&gt;&gt;&gt; plan.execute()</p>
 </dd></dl>
 
 <dl class="py property">
 <dt class="sig sig-object py" id="dicomselect.database.Database.prefer_mode">
-<em class="property"><span class="pre">property</span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">prefer_mode</span></span><em class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">int</span></em><a class="headerlink" href="#dicomselect.database.Database.prefer_mode" title="Link to this definition">¶</a></dt>
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">prefer_mode</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">int</span></span><a class="headerlink" href="#dicomselect.database.Database.prefer_mode" title="Link to this definition">¶</a></dt>
 <dd><p>Sometimes, a directory may contain both .dcm files and a .zip file containing the same dicom files.
 Set preference for which one to use during database creation using <a class="reference internal" href="#dicomselect.database.Database.PreferMode" title="dicomselect.database.Database.PreferMode"><code class="xref py py-class docutils literal notranslate"><span class="pre">PreferMode</span></code></a>.</p>
 </dd></dl>
 
 <dl class="py property">
-<dt class="sig sig-object py" id="dicomselect.database.Database.verify_dcm_filenames">
-<em class="property"><span class="pre">property</span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">verify_dcm_filenames</span></span><em class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">bool</span></em><a class="headerlink" href="#dicomselect.database.Database.verify_dcm_filenames" title="Link to this definition">¶</a></dt>
-<dd><p>Verify whether .dcm files in a directory are named logically (e.g. 01.dcm, 02.dcm, …, 11.dcm with none missing)
-Default is False.</p>
-</dd></dl>
-
-<dl class="py property">
 <dt class="sig sig-object py" id="dicomselect.database.Database.version">
-<em class="property"><span class="pre">property</span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">version</span></span><em class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">str</span></em><a class="headerlink" href="#dicomselect.database.Database.version" title="Link to this definition">¶</a></dt>
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">version</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">str</span></span><a class="headerlink" href="#dicomselect.database.Database.version" title="Link to this definition">¶</a></dt>
 <dd><p>dicomselect version this database is created with.</p>
 </dd></dl>
 
 </dd></dl>
 
-<dl class="py class" id="module-dicomselect.reader">
-<dt class="sig sig-object py" id="dicomselect.reader.DICOMImageReader">
-<em class="property"><span class="pre">class</span><span class="w"> </span></em><span class="sig-prename descclassname"><span class="pre">dicomselect.reader.</span></span><span class="sig-name descname"><span class="pre">DICOMImageReader</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">path</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Path</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">str</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">prefer_mode</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">int</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">verify_dicom_filenames</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">bool</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">allow_raw_tags</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">bool</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">True</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">additional_tags</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">list</span><span class="p"><span class="pre">[</span></span><span class="pre">str</span><span class="p"><span class="pre">]</span></span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#dicomselect.reader.DICOMImageReader" title="Link to this definition">¶</a></dt>
-<dd><p>Bases: <code class="xref py py-class docutils literal notranslate"><span class="pre">object</span></code></p>
-<p>Reads a folder containing DICOM slices (possibly enclosed in a zip file).
-Will only read items which end with .dcm.</p>
+<dl class="py class" id="module-dicomselect.readers.dicom.reader">
+<dt class="sig sig-object py" id="dicomselect.readers.dicom.reader.DICOMImageReader">
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">dicomselect.readers.dicom.reader.</span></span><span class="sig-name descname"><span class="pre">DICOMImageReader</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">file</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">PathLike</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">is_zip</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">bool</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">prefer_mode</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">int</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">verify_dicom_filenames</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">bool</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">allow_raw_tags</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">bool</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">True</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">additional_tags</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">list</span><span class="p"><span class="pre">[</span></span><span class="pre">str</span><span class="p"><span class="pre">]</span></span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#dicomselect.readers.dicom.reader.DICOMImageReader" title="Link to this definition">¶</a></dt>
+<dd><p>Bases: <a class="reference internal" href="#dicomselect.readers.reader.Reader" title="dicomselect.readers.reader.Reader"><code class="xref py py-class docutils literal notranslate"><span class="pre">Reader</span></code></a>[<code class="xref py py-class docutils literal notranslate"><span class="pre">Image</span></code>]</p>
+<p>Reads a folder of DICOM slices (or a zip archive containing them) into a SimpleITK image.</p>
+<p>By default, metadata and image data are read using SimpleITK. SimpleITK does not support
+DICOM tags nested inside sequences — to collect nested tags, set <code class="docutils literal notranslate"><span class="pre">PreferPydicomMetadata</span></code>
+in <code class="docutils literal notranslate"><span class="pre">prefer_mode</span></code>. See <a class="reference internal" href="#dicomselect.readers.dicom.reader.DICOMImageReader.PreferMode" title="dicomselect.readers.dicom.reader.DICOMImageReader.PreferMode"><code class="xref py py-class docutils literal notranslate"><span class="pre">PreferMode</span></code></a> for all options.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>path</strong> (<em>Path</em><em> | </em><em>str</em>) – Path to the folder containing the DICOM slices. The folder should contain the DICOM slices,
-or a zip file named “dicom.zip” containing the DICOM slices.</p></li>
-<li><p><strong>verify_dicom_filenames</strong> (<em>bool</em>) – Verify DICOM filenames have increasing numbers, with no gaps.
-Common prefixes are removed from the filenames before checking the numbers,
-this allows to verify filenames like “1.2.86.1.dcm”, …, “1.2.86.12.dcm”.</p></li>
-<li><p><strong>allow_raw_tags</strong> (<em>bool</em>) – Allow loading of any tags contained in the DICOM, irrelevant of whether they are valid</p></li>
-<li><p><strong>additional_tags</strong> (<em>list</em><em>[</em><em>str</em><em>]</em>) – Load more strings than is defined in dicomselect.constants.
-A full list of all DICOM tags is available in dicomselect.tags_generated</p></li>
-<li><p><strong>prefer_mode</strong> (<em>int</em>) – </p></li>
+<li><p><strong>file</strong> (<em>PathLike</em>) – Path to the folder containing the DICOM slices, or to a zip archive containing them.</p></li>
+<li><p><strong>is_zip</strong> (<em>bool</em>) – Whether <code class="docutils literal notranslate"><span class="pre">file</span></code> is a zip archive.</p></li>
+<li><p><strong>prefer_mode</strong> (<em>int</em>) – Combination of <a class="reference internal" href="#dicomselect.readers.dicom.reader.DICOMImageReader.PreferMode" title="dicomselect.readers.dicom.reader.DICOMImageReader.PreferMode"><code class="xref py py-class docutils literal notranslate"><span class="pre">PreferMode</span></code></a> flags controlling whether SimpleITK or pydicom
+is used for metadata and image reading. Defaults to
+<code class="docutils literal notranslate"><span class="pre">PreferITKImage</span> <span class="pre">|</span> <span class="pre">PreferITKMetadata</span></code>.</p></li>
+<li><p><strong>verify_dicom_filenames</strong> (<em>bool</em>) – Verify that DICOM filenames contain increasing numbers with no gaps.</p></li>
+<li><p><strong>allow_raw_tags</strong> (<em>bool</em>) – Collect all DICOM tags present in the file, in addition to the default set.
+When using pydicom, nested sequence tags are expanded automatically.</p></li>
+<li><p><strong>additional_tags</strong> (<em>list</em><em>[</em><em>str</em><em>]</em>) – Extra DICOM tags to collect, specified as <code class="docutils literal notranslate"><span class="pre">'GGGG|EEEE'</span></code> strings
+(e.g. <code class="docutils literal notranslate"><span class="pre">['0054|0016']</span></code>). A full list of available tags can be found in
+<a class="reference internal" href="tags.html#module-dicomselect.readers.dicom.constants" title="dicomselect.readers.dicom.constants"><code class="xref py py-mod docutils literal notranslate"><span class="pre">dicomselect.readers.dicom.constants</span></code></a>.</p></li>
 </ul>
 </dd>
 </dl>
 <p class="rubric">Examples</p>
-<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">reader</span> <span class="o">=</span> <span class="n">DICOMImageReader</span><span class="p">(</span><span class="s1">&#39;path/to/dicom/folder&#39;</span><span class="p">)</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">image</span> <span class="o">=</span> <span class="n">reader</span><span class="o">.</span><span class="n">image</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">metadata</span> <span class="o">=</span> <span class="n">reader</span><span class="o">.</span><span class="n">metadata</span>
+<p>Basic usage:</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">reader</span> <span class="o">=</span> <span class="n">DICOMImageReader</span><span class="p">(</span><span class="s1">&#39;path/to/dicom/folder&#39;</span><span class="p">,</span> <span class="n">is_zip</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+<span class="n">image</span> <span class="o">=</span> <span class="n">reader</span><span class="o">.</span><span class="n">data</span>
+<span class="n">metadata</span> <span class="o">=</span> <span class="n">reader</span><span class="o">.</span><span class="n">metadata</span>
+</pre></div>
+</div>
+<p>Custom subclass with pydicom and nested tag support:</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="k">class</span> <span class="nc">MyReader</span><span class="p">(</span><span class="n">DICOMImageReader</span><span class="p">):</span>
+    <span class="k">def</span> <span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">file</span><span class="p">,</span> <span class="n">is_zip</span><span class="o">=</span><span class="kc">False</span><span class="p">):</span>
+        <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">(</span>
+            <span class="n">file</span><span class="p">,</span> <span class="n">is_zip</span><span class="o">=</span><span class="n">is_zip</span><span class="p">,</span>
+            <span class="n">allow_raw_tags</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+            <span class="n">prefer_mode</span><span class="o">=</span><span class="p">(</span>
+                <span class="n">DICOMImageReader</span><span class="o">.</span><span class="n">PreferMode</span><span class="o">.</span><span class="n">PreferPydicomImage</span>
+                <span class="o">|</span> <span class="n">DICOMImageReader</span><span class="o">.</span><span class="n">PreferMode</span><span class="o">.</span><span class="n">PreferPydicomMetadata</span>
+            <span class="p">),</span>
+        <span class="p">)</span>
 </pre></div>
 </div>
 <dl class="py class">
-<dt class="sig sig-object py" id="dicomselect.reader.DICOMImageReader.PreferMode">
-<em class="property"><span class="pre">class</span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">PreferMode</span></span><a class="headerlink" href="#dicomselect.reader.DICOMImageReader.PreferMode" title="Link to this definition">¶</a></dt>
+<dt class="sig sig-object py" id="dicomselect.readers.dicom.reader.DICOMImageReader.PreferMode">
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">PreferMode</span></span><a class="headerlink" href="#dicomselect.readers.dicom.reader.DICOMImageReader.PreferMode" title="Link to this definition">¶</a></dt>
 <dd><p>Bases: <code class="xref py py-class docutils literal notranslate"><span class="pre">object</span></code></p>
-<p>See <a class="reference internal" href="#dicomselect.reader.DICOMImageReader.prefer_mode" title="dicomselect.reader.DICOMImageReader.prefer_mode"><code class="xref py py-func docutils literal notranslate"><span class="pre">DICOMImageReader.prefer_mode()</span></code></a>.</p>
+<p>See <a class="reference internal" href="#dicomselect.readers.dicom.reader.DICOMImageReader.prefer_mode" title="dicomselect.readers.dicom.reader.DICOMImageReader.prefer_mode"><code class="xref py py-func docutils literal notranslate"><span class="pre">DICOMImageReader.prefer_mode()</span></code></a>.</p>
 <dl class="py attribute">
-<dt class="sig sig-object py" id="dicomselect.reader.DICOMImageReader.PreferMode.PreferITKImage">
-<span class="sig-name descname"><span class="pre">PreferITKImage</span></span><em class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">4</span></em><a class="headerlink" href="#dicomselect.reader.DICOMImageReader.PreferMode.PreferITKImage" title="Link to this definition">¶</a></dt>
+<dt class="sig sig-object py" id="dicomselect.readers.dicom.reader.DICOMImageReader.PreferMode.PreferITKImage">
+<span class="sig-name descname"><span class="pre">PreferITKImage</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">4</span></span><a class="headerlink" href="#dicomselect.readers.dicom.reader.DICOMImageReader.PreferMode.PreferITKImage" title="Link to this definition">¶</a></dt>
 <dd></dd></dl>
 
 <dl class="py attribute">
-<dt class="sig sig-object py" id="dicomselect.reader.DICOMImageReader.PreferMode.PreferITKMetadata">
-<span class="sig-name descname"><span class="pre">PreferITKMetadata</span></span><em class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">1</span></em><a class="headerlink" href="#dicomselect.reader.DICOMImageReader.PreferMode.PreferITKMetadata" title="Link to this definition">¶</a></dt>
+<dt class="sig sig-object py" id="dicomselect.readers.dicom.reader.DICOMImageReader.PreferMode.PreferITKMetadata">
+<span class="sig-name descname"><span class="pre">PreferITKMetadata</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">1</span></span><a class="headerlink" href="#dicomselect.readers.dicom.reader.DICOMImageReader.PreferMode.PreferITKMetadata" title="Link to this definition">¶</a></dt>
 <dd></dd></dl>
 
 <dl class="py attribute">
-<dt class="sig sig-object py" id="dicomselect.reader.DICOMImageReader.PreferMode.PreferPydicomImage">
-<span class="sig-name descname"><span class="pre">PreferPydicomImage</span></span><em class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">8</span></em><a class="headerlink" href="#dicomselect.reader.DICOMImageReader.PreferMode.PreferPydicomImage" title="Link to this definition">¶</a></dt>
+<dt class="sig sig-object py" id="dicomselect.readers.dicom.reader.DICOMImageReader.PreferMode.PreferPydicomImage">
+<span class="sig-name descname"><span class="pre">PreferPydicomImage</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">8</span></span><a class="headerlink" href="#dicomselect.readers.dicom.reader.DICOMImageReader.PreferMode.PreferPydicomImage" title="Link to this definition">¶</a></dt>
 <dd></dd></dl>
 
 <dl class="py attribute">
-<dt class="sig sig-object py" id="dicomselect.reader.DICOMImageReader.PreferMode.PreferPydicomMetadata">
-<span class="sig-name descname"><span class="pre">PreferPydicomMetadata</span></span><em class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">2</span></em><a class="headerlink" href="#dicomselect.reader.DICOMImageReader.PreferMode.PreferPydicomMetadata" title="Link to this definition">¶</a></dt>
+<dt class="sig sig-object py" id="dicomselect.readers.dicom.reader.DICOMImageReader.PreferMode.PreferPydicomMetadata">
+<span class="sig-name descname"><span class="pre">PreferPydicomMetadata</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">2</span></span><a class="headerlink" href="#dicomselect.readers.dicom.reader.DICOMImageReader.PreferMode.PreferPydicomMetadata" title="Link to this definition">¶</a></dt>
 <dd></dd></dl>
 
 </dd></dl>
 
 <dl class="py property">
-<dt class="sig sig-object py" id="dicomselect.reader.DICOMImageReader.dicom_slice_paths">
-<em class="property"><span class="pre">property</span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">dicom_slice_paths</span></span><em class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">list</span><span class="p"><span class="pre">[</span></span><span class="pre">str</span><span class="p"><span class="pre">]</span></span></em><a class="headerlink" href="#dicomselect.reader.DICOMImageReader.dicom_slice_paths" title="Link to this definition">¶</a></dt>
-<dd><p>Usually, a DICOM image is built from a multiple of smaller .dcm files. This returns a list of those .dcm files.</p>
-</dd></dl>
-
-<dl class="py property">
-<dt class="sig sig-object py" id="dicomselect.reader.DICOMImageReader.image">
-<em class="property"><span class="pre">property</span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">image</span></span><em class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">Image</span></em><a class="headerlink" href="#dicomselect.reader.DICOMImageReader.image" title="Link to this definition">¶</a></dt>
-<dd><p>This is a slow operation. More information on <code class="xref py py-class docutils literal notranslate"><span class="pre">sitk.Image</span></code> can be found in the
-<a class="reference external" href="https://simpleitk.readthedocs.io/en/master/fundamentalConcepts.html#images">documentation</a>.
-:returns: A SimpleITK image</p>
-</dd></dl>
-
-<dl class="py property">
-<dt class="sig sig-object py" id="dicomselect.reader.DICOMImageReader.is_zipfile">
-<em class="property"><span class="pre">property</span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">is_zipfile</span></span><em class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">bool</span></em><a class="headerlink" href="#dicomselect.reader.DICOMImageReader.is_zipfile" title="Link to this definition">¶</a></dt>
+<dt class="sig sig-object py" id="dicomselect.readers.dicom.reader.DICOMImageReader.index">
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">index</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">int</span></span><a class="headerlink" href="#dicomselect.readers.dicom.reader.DICOMImageReader.index" title="Link to this definition">¶</a></dt>
 <dd></dd></dl>
 
 <dl class="py property">
-<dt class="sig sig-object py" id="dicomselect.reader.DICOMImageReader.metadata">
-<em class="property"><span class="pre">property</span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">metadata</span></span><em class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">Dict</span><span class="p"><span class="pre">[</span></span><span class="pre">str</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">str</span><span class="p"><span class="pre">]</span></span></em><a class="headerlink" href="#dicomselect.reader.DICOMImageReader.metadata" title="Link to this definition">¶</a></dt>
-<dd><p>Native DICOM metadata.</p>
+<dt class="sig sig-object py" id="dicomselect.readers.dicom.reader.DICOMImageReader.prefer_mode">
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">prefer_mode</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">int</span></span><a class="headerlink" href="#dicomselect.readers.dicom.reader.DICOMImageReader.prefer_mode" title="Link to this definition">¶</a></dt>
+<dd></dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="dicomselect.readers.dicom.reader.DICOMImageReader.suffixes">
+<span class="property"><span class="k"><span class="pre">static</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">suffixes</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">List</span><span class="p"><span class="pre">[</span></span><span class="pre">str</span><span class="p"><span class="pre">]</span></span></span></span><a class="headerlink" href="#dicomselect.readers.dicom.reader.DICOMImageReader.suffixes" title="Link to this definition">¶</a></dt>
+<dd><p>Returns <code class="docutils literal notranslate"><span class="pre">['.dcm']</span></code>.</p>
 <dl class="field-list simple">
-<dt class="field-odd">Returns<span class="colon">:</span></dt>
-<dd class="field-odd"><p>A dictionary of <cite>str -&gt; str</cite>, where keys and values are native DICOM headers and their values.</p>
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><em>List</em>[str]</p>
 </dd>
 </dl>
 </dd></dl>
 
-<dl class="py property">
-<dt class="sig sig-object py" id="dicomselect.reader.DICOMImageReader.path">
-<em class="property"><span class="pre">property</span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">path</span></span><em class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">Path</span></em><a class="headerlink" href="#dicomselect.reader.DICOMImageReader.path" title="Link to this definition">¶</a></dt>
-<dd></dd></dl>
-
-<dl class="py property">
-<dt class="sig sig-object py" id="dicomselect.reader.DICOMImageReader.prefer_mode">
-<em class="property"><span class="pre">property</span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">prefer_mode</span></span><em class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">int</span></em><a class="headerlink" href="#dicomselect.reader.DICOMImageReader.prefer_mode" title="Link to this definition">¶</a></dt>
-<dd><p>By default, DICOM metadata and image data is read using SimpleITK.
-Set preference for which one to use during database creation using <a class="reference internal" href="#dicomselect.reader.DICOMImageReader.PreferMode" title="dicomselect.reader.DICOMImageReader.PreferMode"><code class="xref py py-class docutils literal notranslate"><span class="pre">PreferMode</span></code></a>.</p>
+<dl class="py method">
+<dt class="sig sig-object py" id="dicomselect.readers.dicom.reader.DICOMImageReader.suffixes_zip">
+<span class="property"><span class="k"><span class="pre">static</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">suffixes_zip</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">List</span><span class="p"><span class="pre">[</span></span><span class="pre">str</span><span class="p"><span class="pre">]</span></span></span></span><a class="headerlink" href="#dicomselect.readers.dicom.reader.DICOMImageReader.suffixes_zip" title="Link to this definition">¶</a></dt>
+<dd><p>Returns <code class="docutils literal notranslate"><span class="pre">['.zip']</span></code>.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><em>List</em>[str]</p>
+</dd>
+</dl>
 </dd></dl>
 
 </dd></dl>
 
-<dl class="py exception">
-<dt class="sig sig-object py" id="dicomselect.reader.MissingDICOMFilesError">
-<em class="property"><span class="pre">exception</span><span class="w"> </span></em><span class="sig-prename descclassname"><span class="pre">dicomselect.reader.</span></span><span class="sig-name descname"><span class="pre">MissingDICOMFilesError</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">path</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Path</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">str</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#dicomselect.reader.MissingDICOMFilesError" title="Link to this definition">¶</a></dt>
-<dd><p>Bases: <code class="xref py py-class docutils literal notranslate"><span class="pre">BaseException</span></code></p>
-<p>Exception raised when a DICOM series has missing DICOM slices.</p>
+<dl class="py class" id="module-dicomselect.readers.reader">
+<dt class="sig sig-object py" id="dicomselect.readers.reader.Reader">
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">dicomselect.readers.reader.</span></span><span class="sig-name descname"><span class="pre">Reader</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">file</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">PathLike</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">is_zip</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">bool</span></span></em>, <em class="sig-param"><span class="o"><span class="pre">**</span></span><span class="n"><span class="pre">kwargs</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#dicomselect.readers.reader.Reader" title="Link to this definition">¶</a></dt>
+<dd><p>Bases: <code class="xref py py-class docutils literal notranslate"><span class="pre">ABC</span></code>, <code class="xref py py-class docutils literal notranslate"><span class="pre">Generic</span></code>[<code class="xref py py-obj docutils literal notranslate"><span class="pre">Data</span></code>]</p>
+<p>Abstract base class for file readers used during database creation and conversion.</p>
+<p>A Reader is responsible for reading a single file or directory and providing its metadata
+(for database creation) and data (for conversion). Subclass this to support custom file formats,
+or subclass <a class="reference internal" href="#dicomselect.readers.dicom.reader.DICOMImageReader" title="dicomselect.readers.dicom.reader.DICOMImageReader"><code class="xref py py-class docutils literal notranslate"><span class="pre">DICOMImageReader</span></code></a> to customise DICOM reading behaviour.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
-<dd class="field-odd"><p><strong>path</strong> (<em>Path</em><em> | </em><em>str</em>) – </p>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>file</strong> (<em>PathLike</em>) – Path to the file or directory to read.</p></li>
+<li><p><strong>is_zip</strong> (<em>bool</em>) – Whether the file is a zip archive.</p></li>
+</ul>
+</dd>
+</dl>
+<dl class="py method">
+<dt class="sig sig-object py" id="dicomselect.readers.reader.Reader.clear">
+<span class="sig-name descname"><span class="pre">clear</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#dicomselect.readers.reader.Reader.clear" title="Link to this definition">¶</a></dt>
+<dd><p>Release cached metadata, data, columns, and subpaths.</p>
+</dd></dl>
+
+<dl class="py property">
+<dt class="sig sig-object py" id="dicomselect.readers.reader.Reader.columns">
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">columns</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">Dict</span><span class="p"><span class="pre">[</span></span><span class="pre">str</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">str</span><span class="p"><span class="pre">]</span></span></span><a class="headerlink" href="#dicomselect.readers.reader.Reader.columns" title="Link to this definition">¶</a></dt>
+<dd></dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="dicomselect.readers.reader.Reader.convert">
+<span class="sig-name descname"><span class="pre">convert</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">data</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Data</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">dict</span><span class="p"><span class="pre">[</span></span><span class="pre">str</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">Data</span><span class="p"><span class="pre">]</span></span></span></span><a class="headerlink" href="#dicomselect.readers.reader.Reader.convert" title="Link to this definition">¶</a></dt>
+<dd><p>Convert loaded data into one or more output files.</p>
+<p>Returns a dict mapping filename suffix to data. The default implementation returns
+<code class="docutils literal notranslate"><span class="pre">{'':</span> <span class="pre">data}</span></code>, producing a single output file with no extra suffix. Override this
+to split or skip output — return an empty dict to skip conversion entirely, or
+multiple entries to produce multiple output files per series.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>data</strong> (<em>Data</em>) – The data returned by <a class="reference internal" href="#dicomselect.readers.reader.Reader.data" title="dicomselect.readers.reader.Reader.data"><code class="xref py py-attr docutils literal notranslate"><span class="pre">data</span></code></a>.</p>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p>A dict mapping filename suffix (str) to output data.</p>
+</dd>
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>dict[str, <em>Data</em>]</p>
 </dd>
 </dl>
 </dd></dl>
 
-<dl class="py exception">
-<dt class="sig sig-object py" id="dicomselect.reader.UnreadableDICOMError">
-<em class="property"><span class="pre">exception</span><span class="w"> </span></em><span class="sig-prename descclassname"><span class="pre">dicomselect.reader.</span></span><span class="sig-name descname"><span class="pre">UnreadableDICOMError</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">path</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Path</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">str</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#dicomselect.reader.UnreadableDICOMError" title="Link to this definition">¶</a></dt>
-<dd><p>Bases: <code class="xref py py-class docutils literal notranslate"><span class="pre">BaseException</span></code></p>
-<p>Exception raised when a DICOM series could not be loaded.</p>
+<dl class="py property">
+<dt class="sig sig-object py" id="dicomselect.readers.reader.Reader.data">
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">data</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">Data</span></span><a class="headerlink" href="#dicomselect.readers.reader.Reader.data" title="Link to this definition">¶</a></dt>
+<dd></dd></dl>
+
+<dl class="py property">
+<dt class="sig sig-object py" id="dicomselect.readers.reader.Reader.is_zip">
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">is_zip</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">bool</span></span><a class="headerlink" href="#dicomselect.readers.reader.Reader.is_zip" title="Link to this definition">¶</a></dt>
+<dd></dd></dl>
+
+<dl class="py property">
+<dt class="sig sig-object py" id="dicomselect.readers.reader.Reader.metadata">
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">metadata</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">Dict</span><span class="p"><span class="pre">[</span></span><span class="pre">str</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">str</span><span class="p"><span class="pre">]</span></span></span><a class="headerlink" href="#dicomselect.readers.reader.Reader.metadata" title="Link to this definition">¶</a></dt>
+<dd></dd></dl>
+
+<dl class="py property">
+<dt class="sig sig-object py" id="dicomselect.readers.reader.Reader.path">
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">path</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">Path</span></span><a class="headerlink" href="#dicomselect.readers.reader.Reader.path" title="Link to this definition">¶</a></dt>
+<dd></dd></dl>
+
+<dl class="py property">
+<dt class="sig sig-object py" id="dicomselect.readers.reader.Reader.subpaths">
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">subpaths</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">List</span><span class="p"><span class="pre">[</span></span><span class="pre">Path</span><span class="p"><span class="pre">]</span></span></span><a class="headerlink" href="#dicomselect.readers.reader.Reader.subpaths" title="Link to this definition">¶</a></dt>
+<dd></dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="dicomselect.readers.reader.Reader.suffixes">
+<span class="property"><span class="k"><span class="pre">abstractmethod</span></span><span class="w"> </span><span class="k"><span class="pre">static</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">suffixes</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">List</span><span class="p"><span class="pre">[</span></span><span class="pre">str</span><span class="p"><span class="pre">]</span></span></span></span><a class="headerlink" href="#dicomselect.readers.reader.Reader.suffixes" title="Link to this definition">¶</a></dt>
+<dd><p>File suffixes this reader handles (e.g. <code class="docutils literal notranslate"><span class="pre">['.dcm']</span></code>).</p>
 <dl class="field-list simple">
-<dt class="field-odd">Parameters<span class="colon">:</span></dt>
-<dd class="field-odd"><p><strong>path</strong> (<em>Path</em><em> | </em><em>str</em>) – </p>
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><em>List</em>[str]</p>
 </dd>
 </dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="dicomselect.readers.reader.Reader.suffixes_zip">
+<span class="property"><span class="k"><span class="pre">abstractmethod</span></span><span class="w"> </span><span class="k"><span class="pre">static</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">suffixes_zip</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">List</span><span class="p"><span class="pre">[</span></span><span class="pre">str</span><span class="p"><span class="pre">]</span></span></span></span><a class="headerlink" href="#dicomselect.readers.reader.Reader.suffixes_zip" title="Link to this definition">¶</a></dt>
+<dd><p>Zip file suffixes this reader handles (e.g. <code class="docutils literal notranslate"><span class="pre">['.zip']</span></code>).</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><em>List</em>[str]</p>
+</dd>
+</dl>
+</dd></dl>
+
 </dd></dl>
 
 </section>
@@ -320,7 +433,7 @@ Set preference for which one to use during database creation using <a class="ref
           
         </div>
       </div>
-      <div class="sphinxsidebar" role="navigation" aria-label="main navigation">
+      <div class="sphinxsidebar" role="navigation" aria-label="Main">
         <div class="sphinxsidebarwrapper">
 <h3><a href="index.html">Table of Contents</a></h3>
 <ul class="current">
@@ -329,6 +442,7 @@ Set preference for which one to use during database creation using <a class="ref
 </ul>
 </li>
 <li class="toctree-l1 current"><a class="current reference internal" href="#">Creating your database</a></li>
+<li class="toctree-l1"><a class="reference internal" href="#custom-reader">Custom reader</a></li>
 <li class="toctree-l1"><a class="reference internal" href="#module-dicomselect.database">Database API</a><ul>
 <li class="toctree-l2"><a class="reference internal" href="#dicomselect.database.Database"><code class="docutils literal notranslate"><span class="pre">Database</span></code></a><ul>
 <li class="toctree-l3"><a class="reference internal" href="#dicomselect.database.Database.PreferMode"><code class="docutils literal notranslate"><span class="pre">Database.PreferMode</span></code></a><ul>
@@ -341,28 +455,36 @@ Set preference for which one to use during database creation using <a class="ref
 <li class="toctree-l3"><a class="reference internal" href="#dicomselect.database.Database.path"><code class="docutils literal notranslate"><span class="pre">Database.path</span></code></a></li>
 <li class="toctree-l3"><a class="reference internal" href="#dicomselect.database.Database.plan"><code class="docutils literal notranslate"><span class="pre">Database.plan()</span></code></a></li>
 <li class="toctree-l3"><a class="reference internal" href="#dicomselect.database.Database.prefer_mode"><code class="docutils literal notranslate"><span class="pre">Database.prefer_mode</span></code></a></li>
-<li class="toctree-l3"><a class="reference internal" href="#dicomselect.database.Database.verify_dcm_filenames"><code class="docutils literal notranslate"><span class="pre">Database.verify_dcm_filenames</span></code></a></li>
 <li class="toctree-l3"><a class="reference internal" href="#dicomselect.database.Database.version"><code class="docutils literal notranslate"><span class="pre">Database.version</span></code></a></li>
 </ul>
 </li>
-<li class="toctree-l2"><a class="reference internal" href="#dicomselect.reader.DICOMImageReader"><code class="docutils literal notranslate"><span class="pre">DICOMImageReader</span></code></a><ul>
-<li class="toctree-l3"><a class="reference internal" href="#dicomselect.reader.DICOMImageReader.PreferMode"><code class="docutils literal notranslate"><span class="pre">DICOMImageReader.PreferMode</span></code></a><ul>
-<li class="toctree-l4"><a class="reference internal" href="#dicomselect.reader.DICOMImageReader.PreferMode.PreferITKImage"><code class="docutils literal notranslate"><span class="pre">DICOMImageReader.PreferMode.PreferITKImage</span></code></a></li>
-<li class="toctree-l4"><a class="reference internal" href="#dicomselect.reader.DICOMImageReader.PreferMode.PreferITKMetadata"><code class="docutils literal notranslate"><span class="pre">DICOMImageReader.PreferMode.PreferITKMetadata</span></code></a></li>
-<li class="toctree-l4"><a class="reference internal" href="#dicomselect.reader.DICOMImageReader.PreferMode.PreferPydicomImage"><code class="docutils literal notranslate"><span class="pre">DICOMImageReader.PreferMode.PreferPydicomImage</span></code></a></li>
-<li class="toctree-l4"><a class="reference internal" href="#dicomselect.reader.DICOMImageReader.PreferMode.PreferPydicomMetadata"><code class="docutils literal notranslate"><span class="pre">DICOMImageReader.PreferMode.PreferPydicomMetadata</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="#dicomselect.readers.dicom.reader.DICOMImageReader"><code class="docutils literal notranslate"><span class="pre">DICOMImageReader</span></code></a><ul>
+<li class="toctree-l3"><a class="reference internal" href="#dicomselect.readers.dicom.reader.DICOMImageReader.PreferMode"><code class="docutils literal notranslate"><span class="pre">DICOMImageReader.PreferMode</span></code></a><ul>
+<li class="toctree-l4"><a class="reference internal" href="#dicomselect.readers.dicom.reader.DICOMImageReader.PreferMode.PreferITKImage"><code class="docutils literal notranslate"><span class="pre">DICOMImageReader.PreferMode.PreferITKImage</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="#dicomselect.readers.dicom.reader.DICOMImageReader.PreferMode.PreferITKMetadata"><code class="docutils literal notranslate"><span class="pre">DICOMImageReader.PreferMode.PreferITKMetadata</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="#dicomselect.readers.dicom.reader.DICOMImageReader.PreferMode.PreferPydicomImage"><code class="docutils literal notranslate"><span class="pre">DICOMImageReader.PreferMode.PreferPydicomImage</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="#dicomselect.readers.dicom.reader.DICOMImageReader.PreferMode.PreferPydicomMetadata"><code class="docutils literal notranslate"><span class="pre">DICOMImageReader.PreferMode.PreferPydicomMetadata</span></code></a></li>
 </ul>
 </li>
-<li class="toctree-l3"><a class="reference internal" href="#dicomselect.reader.DICOMImageReader.dicom_slice_paths"><code class="docutils literal notranslate"><span class="pre">DICOMImageReader.dicom_slice_paths</span></code></a></li>
-<li class="toctree-l3"><a class="reference internal" href="#dicomselect.reader.DICOMImageReader.image"><code class="docutils literal notranslate"><span class="pre">DICOMImageReader.image</span></code></a></li>
-<li class="toctree-l3"><a class="reference internal" href="#dicomselect.reader.DICOMImageReader.is_zipfile"><code class="docutils literal notranslate"><span class="pre">DICOMImageReader.is_zipfile</span></code></a></li>
-<li class="toctree-l3"><a class="reference internal" href="#dicomselect.reader.DICOMImageReader.metadata"><code class="docutils literal notranslate"><span class="pre">DICOMImageReader.metadata</span></code></a></li>
-<li class="toctree-l3"><a class="reference internal" href="#dicomselect.reader.DICOMImageReader.path"><code class="docutils literal notranslate"><span class="pre">DICOMImageReader.path</span></code></a></li>
-<li class="toctree-l3"><a class="reference internal" href="#dicomselect.reader.DICOMImageReader.prefer_mode"><code class="docutils literal notranslate"><span class="pre">DICOMImageReader.prefer_mode</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="#dicomselect.readers.dicom.reader.DICOMImageReader.index"><code class="docutils literal notranslate"><span class="pre">DICOMImageReader.index</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="#dicomselect.readers.dicom.reader.DICOMImageReader.prefer_mode"><code class="docutils literal notranslate"><span class="pre">DICOMImageReader.prefer_mode</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="#dicomselect.readers.dicom.reader.DICOMImageReader.suffixes"><code class="docutils literal notranslate"><span class="pre">DICOMImageReader.suffixes()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="#dicomselect.readers.dicom.reader.DICOMImageReader.suffixes_zip"><code class="docutils literal notranslate"><span class="pre">DICOMImageReader.suffixes_zip()</span></code></a></li>
 </ul>
 </li>
-<li class="toctree-l2"><a class="reference internal" href="#dicomselect.reader.MissingDICOMFilesError"><code class="docutils literal notranslate"><span class="pre">MissingDICOMFilesError</span></code></a></li>
-<li class="toctree-l2"><a class="reference internal" href="#dicomselect.reader.UnreadableDICOMError"><code class="docutils literal notranslate"><span class="pre">UnreadableDICOMError</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="#dicomselect.readers.reader.Reader"><code class="docutils literal notranslate"><span class="pre">Reader</span></code></a><ul>
+<li class="toctree-l3"><a class="reference internal" href="#dicomselect.readers.reader.Reader.clear"><code class="docutils literal notranslate"><span class="pre">Reader.clear()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="#dicomselect.readers.reader.Reader.columns"><code class="docutils literal notranslate"><span class="pre">Reader.columns</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="#dicomselect.readers.reader.Reader.convert"><code class="docutils literal notranslate"><span class="pre">Reader.convert()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="#dicomselect.readers.reader.Reader.data"><code class="docutils literal notranslate"><span class="pre">Reader.data</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="#dicomselect.readers.reader.Reader.is_zip"><code class="docutils literal notranslate"><span class="pre">Reader.is_zip</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="#dicomselect.readers.reader.Reader.metadata"><code class="docutils literal notranslate"><span class="pre">Reader.metadata</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="#dicomselect.readers.reader.Reader.path"><code class="docutils literal notranslate"><span class="pre">Reader.path</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="#dicomselect.readers.reader.Reader.subpaths"><code class="docutils literal notranslate"><span class="pre">Reader.subpaths</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="#dicomselect.readers.reader.Reader.suffixes"><code class="docutils literal notranslate"><span class="pre">Reader.suffixes()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="#dicomselect.readers.reader.Reader.suffixes_zip"><code class="docutils literal notranslate"><span class="pre">Reader.suffixes_zip()</span></code></a></li>
+</ul>
+</li>
 </ul>
 </li>
 <li class="toctree-l1"><a class="reference internal" href="query.html">Querying your database</a></li>
@@ -402,7 +524,7 @@ Set preference for which one to use during database creation using <a class="ref
 <li class="toctree-l1"><a class="reference internal" href="tags.html">DICOM tags reference</a></li>
 </ul>
 
-<div id="searchbox" style="display: none" role="search">
+<search id="searchbox" style="display: none" role="search">
   <h3 id="searchlabel">Quick search</h3>
     <div class="searchformwrapper">
     <form class="search" action="search.html" method="get">
@@ -410,7 +532,7 @@ Set preference for which one to use during database creation using <a class="ref
       <input type="submit" value="Go" />
     </form>
     </div>
-</div>
+</search>
 <script>document.getElementById('searchbox').style.display = "block"</script><div class="sidebar-extras">
     <h3>External Links</h3>
     <ul>
@@ -427,8 +549,8 @@ Set preference for which one to use during database creation using <a class="ref
       &#169;2024, C.R. Noordman.
       
       |
-      Powered by <a href="https://www.sphinx-doc.org/">Sphinx 7.2.6</a>
-      &amp; <a href="https://alabaster.readthedocs.io">Alabaster 0.7.16</a>
+      Powered by <a href="https://www.sphinx-doc.org/">Sphinx 9.1.0</a>
+      &amp; <a href="https://alabaster.readthedocs.io">Alabaster 1.0.0</a>
       
       |
       <a href="_sources/database.rst.txt"

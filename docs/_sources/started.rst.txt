@@ -39,12 +39,11 @@ Clone `this repo`_, install **dicomselect**, then run this example in the repo.
     # ensure these properties are set
     plan.target_dir = 'tests/output/example'
     plan.extension = '.mha'
-    plan.max_workers = 4
 
     # print out a detailed structure of our intended conversion
     print(plan)
 
-    plan.execute()
+    plan.execute(max_workers=4)
     # check out the result in 'tests/output/example'!
 
 More samples
@@ -130,11 +129,11 @@ More samples
 
     # for more fine-grained control of the reporting, use the Info object
     # print a summary of series_description given the query
-    print(query.info().include("series_description"))
+    print(query.info.include("series_description"))
 
     # print a summary of everything but series_description given the query
     # note: some recommended columns are excluded, such as columns referring to some UID.
-    print(query.info().exclude("series_description", recommended=True))
+    print(query.info.exclude("series_description", recommended=True))
 
 **Convert**
 
