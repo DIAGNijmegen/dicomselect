@@ -159,5 +159,5 @@ tests/output_expected/test.log
 scripts/test.py
 
 # pypi
-./.pypirc
+.pypirc
 ./build
