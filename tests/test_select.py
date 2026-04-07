@@ -6,7 +6,7 @@ import pytest
 from dicomselect.database import Database
 
 
-def test_select_simple():
+def test_select_simple(plan_execute):
     db = Database('tests/output_expected/test.db')
     vals = ['75', '80', '97', '100']
     col = 'percent_sampling'
@@ -41,7 +41,7 @@ def test_select_simple():
         assert_query('in', vals, 111)
 
 
-def test_select_complex():
+def test_select_complex(plan_execute):
     db = Database('tests/output_expected/test.db')
     with db as query:
         chained = query.where('percent_sampling', '>', '75').where('percent_sampling', '=', '80')
