@@ -1,7 +1,7 @@
 #!/bin/bash
 
-python -m pip install --upgrade build
-python -m build
-python -m pip install --upgrade twine
-python -m twine upload --repository pypi dist/*
+cp ./.pypirc $HOME/.pypirc
+uv venv
+uv build
+uvx twine upload --repository pypi dist/*
 read -n 1 -s -r -p ""
