@@ -1,4 +1,4 @@
 DICOM tags reference
 ----------------------------
 
-.. automodule:: dicomselect.constants
+.. automodule:: dicomselect.readers.dicom.constants

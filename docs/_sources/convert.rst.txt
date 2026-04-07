@@ -10,12 +10,14 @@ See :doc:`query` on how to create a query used to plan out a conversion.
     # ensure these properties are set
     plan.target_dir = 'path/to/output_directory'
     plan.extension = '.mha'
-    plan.max_workers = 4
 
     # print out a detailed structure of our intended conversion
     print(plan)
 
-    plan.execute()
+    plan.execute(max_workers=4)
+
+    # optionally pass a custom reader, independently of the one used during database creation
+    # plan.execute(max_workers=4, reader_cls=MyDICOMReader)
 
 The `print` gives:
 

@@ -1,5 +1,5 @@
 # Generated on 2024-02-19T10:12:30.271960
-version = "DICOM PS3 2023b" 
+version = "DICOM PS3 2023b"
 tags_generated = {
     "0002|0000": ("File Meta Information Group Length", "UL"),
     "0002|0001": ("File Meta Information Version", "OB"),

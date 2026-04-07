@@ -1,28 +1,28 @@
 import binascii
 import os
 import re
-import time
 import shutil
 import sqlite3
+import time
 import traceback
 from concurrent.futures import Future, ThreadPoolExecutor, as_completed
 from datetime import datetime
 from itertools import islice
 from os import PathLike
 from pathlib import Path
-from typing import Callable, Dict, Iterator, List, Optional, Union
+from typing import Callable, Iterator, List, Optional, Type
 
 import pandas as pd
 from tqdm import tqdm
 
-from dicomselect.__version__ import __version__
-from dicomselect.convert import Convert, Plan
-from dicomselect.logger import Logger, progress_duration
-from dicomselect.query import Query
-from dicomselect.queryfactory import QueryFactory
-from dicomselect.reader import DICOMImageReader
+from .__version__ import __version__
+from .readers import Reader, DICOMImageReader
+from .convert import Convert, Plan
+from .logger import Logger, progress_duration
+from .query import Query
+from .queryfactory import QueryFactory
 
-CustomHeaderFunction = Callable[[DICOMImageReader], Dict[str, Union[str, int, float]]]
+CustomHeaderFunction = Callable[[Reader], None]
 CustomSkipFunction = Callable[[Path], bool]
 
 
@@ -50,16 +50,9 @@ class Database(Logger):
         self._conn: sqlite3.Connection = None
         self._query_factory: QueryFactory = None
         self._db_dir: Path = None
-        self._is_warned_outdated_db = False
-
         self._prefer_mode: int = Database.PreferMode.PreferZipFile
-        self._verify_dcm_filenames = False
-
-        self._stop_scan = False
+        self._is_warned_outdated_db = False
         self._headers: List[str] = None
-        self._custom_header_func: CustomHeaderFunction = None
-        self._custom_headers: Dict[str, type] = None
-        self._additional_dicom_tags: List[str] = None
 
     class PreferMode:
         """
@@ -111,18 +104,6 @@ class Database(Logger):
         self._prefer_mode = value
         assert self._prefer_mode > 0, ValueError('Must have a filetype preference')
 
-    @property
-    def verify_dcm_filenames(self) -> bool:
-        """
-        Verify whether .dcm files in a directory are named logically (e.g. 01.dcm, 02.dcm, ..., 11.dcm with none missing)
-        Default is False.
-        """
-        return self._verify_dcm_filenames
-
-    @verify_dcm_filenames.setter
-    def verify_dcm_filenames(self, value: bool):
-        self._verify_dcm_filenames = value
-
     def __enter__(self) -> Query:
         return self.open()
 
@@ -140,9 +121,9 @@ class Database(Logger):
         db_version = __version__.split('.')
         this_db_version = self.version.split('.')
         if db_version[0] != this_db_version[0]:
-            raise RuntimeError(f'Error: this database ({this_db_version}) is outdated by a major revision {db_version}')
+            raise RuntimeError(f'Error: this database ({self.version}) is outdated by a major revision of dicomselect ({__version__})')
         if db_version[1] > this_db_version[1] and not self._is_warned_outdated_db:
-            print(f'Warning: this database ({this_db_version}) is outdated by a minor revision {db_version}')
+            print(f'Warning: this database ({self.version}) is outdated by a minor revision of dicomselect ({__version__})')
             self._is_warned_outdated_db = True
 
         self._conn = sqlite3.connect(self.path)
@@ -171,6 +152,7 @@ class Database(Logger):
                 The combined results of the query object will be converted to MHA.
 
         Examples:
+            TODO: improve this example
             >>> plan = db.plan('{patient_id}/prostateX_{series_description}_{instance_creation_time}.mha', query_0000)
             >>> plan.target_dir = 'tests/output/example'
             >>> plan.extension = '.mha'  # this is automatic if you provide a suffix to filepath_template as in this example
@@ -202,12 +184,13 @@ class Database(Logger):
 
         return plan
 
-    def create(self, data_dir: PathLike, update: bool = False, batch_size: int = 10,
-               max_workers: int = 4, max_rows: int = -1, max_init: int = 5,
-               reader_prefer_mode: Optional[int] = None,
-               custom_header_func: Optional[CustomHeaderFunction] = None,
-               skip_func: Optional[CustomSkipFunction] = None,
-               additional_dicom_tags: list[str] = None):
+    def create(self, data_dir: PathLike, update: bool = False,
+               batch_size: int = 10,
+               max_workers: int = 4,
+               max_rows: int = -1,
+               max_init: int = 5,
+               reader_cls: Type[Reader] = DICOMImageReader,
+               skip_func: Optional[CustomSkipFunction] = None):
         """
         Build a database from DICOMs in data_dir.
 
@@ -225,20 +208,16 @@ class Database(Logger):
             Max rows sets the maximum number of rows in the database. Useful when doing a test run. -1 to disable.
         max_init
             Max number of items to scout, in order to define the columns for the database. Minimum 1.
-        reader_prefer_mode
-            By default, DICOM metadata and image data is read using SimpleITK.
-            Set preference for which one to use during database creation, see DICOMImageReader.PreferMode.
-        custom_header_func
-            Create custom headers by returning a dict of [str, str | int | float] using DICOMImageReader.
-            Note that using DICOMImageReader.image is a heavy operation and will significantly slow down database
-            creation speed
+        reader_cls: Type[Reader]
+            File reader to use to create this database. You can create custom file readers using `dicomselect.Reader`. Default: DICOMImageReader.
+        reader_kwargs
+            Additional keyword arguments to pass to the `__init__` of `reader_cls`.
+        header_func
+            Inject a function prior to adding a file to the database. The function provides `reader_cls` instances,
+            where you can edit the `Reader.metadata` value (a dict[str, str]).
+            Note that using Reader.image is usually a heavy operation and will significantly slow down database creation speed
         skip_func
-            Filter out certain directories. This function performs an os.walk, directories are skipped for which True is
-            returned in this function.
-        additional_dicom_tags
-            See https://www.dicomlibrary.com/dicom/dicom-tags/, input any additional tags that are not included by default
-            Each tag should be formatted as shown in the DICOM tag library, eg. '(0002,0000)'.
-            Non-existent tags will result in errors.
+            Filter out certain directories. This function performs an os.walk, passing directory Path objects. This Path is skipped if true is returned.
 
         Examples:
             >>> def custom_skip_func(path: Path):
@@ -255,8 +234,6 @@ class Database(Logger):
 
         self.init_logger(self.path.with_suffix('.log'))
         self._headers = None
-        self._custom_header_func = custom_header_func
-        self._additional_dicom_tags = additional_dicom_tags
 
         if db_path.exists():
             with sqlite3.connect(db_path) as cursor:
@@ -274,7 +251,7 @@ class Database(Logger):
         elif db_pending_path.exists():
             db_action = {'n': 'resume', 'ing': 'resuming'}
 
-        self.print(f"{db_action['ing'].capitalize()} DICOM database at {db_path} from {data_dir}.")
+        self.print(f"{db_action['ing'].capitalize()} database at {db_path} from {data_dir} using {reader_cls}.")
 
         try:
             existing_paths = set()
@@ -284,17 +261,15 @@ class Database(Logger):
 
             readers_to_submit = []
             readers_added, readers_scanned = 0, 0
-            reader_kwargs = {'verify_dicom_filenames': self.verify_dcm_filenames,
-                             'additional_tags': self._additional_dicom_tags,
-                             'prefer_mode': reader_prefer_mode}
-            reader_futures: dict[Future, list[DICOMImageReader]] = {}
+
+            reader_futures: dict[Future, list[Reader]] = {}
             reader_batch_size = max(0, batch_size)
             reader_max_init = max(1, max_init)
 
-            def submit_readers_as_future(*readers: DICOMImageReader) -> dict[Future, list[DICOMImageReader]]:
+            def submit_readers_as_future(*readers: Reader) -> dict[Future, list[Reader]]:
                 if not self._headers:
                     progress.set_description_str('(initializing)')
-                    self._create_or_assert_db(db_pending_path, reader_max_init, *readers)
+                    self._initialize_db(db_pending_path, reader_max_init, *readers)
                     progress.set_description_str()
                 return {executor.submit(self._thread_execute, db_pending_path, data_dir, readers): readers}
 
@@ -304,7 +279,7 @@ class Database(Logger):
                 try:
                     added = future.result()
                 except Exception as e:
-                    self.log(e, name='result', DICOMImageReaders=reader_futures[future])
+                    self.log(e, name='result', Readers=reader_futures[future])
                 readers_added += added
 
                 if progress.total is None:
@@ -332,7 +307,7 @@ class Database(Logger):
                             continue
 
                         scanner_empty = object()
-                        scanner = self._scan_for_readers(root, *filenames, **reader_kwargs)
+                        scanner = self._scan_for_readers(root, reader_cls, *filenames)
                         while (reader := next(scanner, scanner_empty)) is not scanner_empty:
                             readers = list(islice(scanner, reader_batch_size - len(readers_to_submit) - 1)) + [reader]
                             for reader in readers:
@@ -369,7 +344,7 @@ class Database(Logger):
                 pass
 
             if readers_scanned == 0:
-                raise sqlite3.DataError(f'No DICOM data added using {data_dir} '
+                raise sqlite3.DataError(f'No data added using {data_dir} '
                                         f'(0 processed, {self.errors} errors occurred)')
 
             with sqlite3.connect(db_pending_path) as cursor:
@@ -401,59 +376,46 @@ class Database(Logger):
                 self.print(f"{self.errors} errors during database {db_action['n']}: "
                            f"See {self.log_path} for details", level=self.WARN)
 
-    def _scan_for_readers(self, root: Path, *filenames: str, **kwargs) -> Iterator[DICOMImageReader]:
-        files: Dict[str, list[str]] = {'.zip': [], '.dcm': []}
+    def _scan_for_readers(self, root: Path, reader_cls: Type[Reader], *filenames: str) -> Iterator[Reader]:
+        files_zip, files = (reader_cls.suffixes_zip(), []), (reader_cls.suffixes(), [])
         for file in filenames:
-            try:
-                files[Path(file).suffix].append(file)
-            except KeyError:
-                pass
-        files_zip, files_dcm = files['.zip'], files['.dcm']
+            suffix = Path(file).suffix
+            if suffix in files_zip[0]:
+                files_zip[1].append(file)
+            if suffix in files[0]:
+                files[1].append(file)
+        files_zip, files = files_zip[1], files[1]
 
-        if len(files_dcm) > 0 and len(files_zip) <= 1:
+        if len(files) > 0 and len(files_zip) <= 1:
             if len(files_zip) == 1 and self.prefer_mode & Database.PreferMode.PreferZipFile:
-                yield DICOMImageReader(root / files_zip.pop(), **kwargs)
+                yield reader_cls(root / files_zip.pop(), True)
             else:
-                yield DICOMImageReader(root, **kwargs)
+                yield reader_cls(root, False)
 
         if len(files_zip) > 0:
             for zipfile in files_zip:
-                yield DICOMImageReader(root / zipfile, **kwargs)
+                yield reader_cls(root / zipfile, True)
 
-    def _create_or_assert_db(self, db_path: Path, max_init: int, *readers: DICOMImageReader):
-        column_sets = []
+    def _initialize_db(self, db_path: Path, max_init: int, *readers: Reader):
+        columns = {}
         create_column_error: Exception | None = None
         for reader in readers[:max_init]:
             try:
-                dicom_columns, custom_columns = [], []
+                metadata = reader.metadata | {'id': '', 'path': ''}
+                cols = reader.columns | {'id': 'INTEGER', 'path': 'TEXT'}
 
-                # confirm these do not break
-                dicom_metadata = reader.metadata | {'path': ''}
-                custom_metadata = self._custom_header_func_runner(reader, dicom_metadata)
-
-                # populate SQL columns
-                self._custom_headers = {}
-                dicom_columns = [f'{name} {dtype}' for name, dtype in reader.column_info().items()]
-                for key, value in custom_metadata.items():  # split custom values into SQL datatypes
-                    for T, dtype in [(str, 'TEXT'), (int, 'INTEGER'), (float, 'REAL')]:
-                        if isinstance(value, T):
-                            self._custom_headers[key] = T  # apply contract that this key must be of type T
-                            custom_columns.append(f'{key} {dtype}')  # SQL column header
-                            break
-
-                if dicom_metadata is None or len(dicom_columns) == 0:
+                if metadata is None or len(cols) == 0:
                     raise sqlite3.DataError('No DICOM data found')
 
-                column_sets.append(set(dicom_columns + custom_columns))
+                columns |= cols
             except Exception as e:
                 create_column_error = e
                 continue
         if create_column_error:
             raise create_column_error
 
-        columns_set = {column for column_set in column_sets for column in column_set}
-        columns = list(sorted(columns_set))
-        self._headers = {c.split(' ')[0] for c in columns} | {'path'}
+        self._headers = set(columns.keys())
+        columns = {f'{k} {v}' for k, v in columns.items() if k not in ['path', 'id']}
 
         if db_path.exists():
             with sqlite3.connect(db_path) as cursor:
@@ -463,39 +425,20 @@ class Database(Logger):
                     f'{db_path} is corrupt, first column is not "id INTEGER PRIMARY KEY"'
                 assert path[1] == 'path' and path[2] == 'TEXT', \
                     f'{db_path} is corrupt, second column is not "path TEXT"'
-                missing_columns = columns_set.difference({f'{c[1]} {c[2]}' for c in columns_existing[2:]})
+                missing_columns = columns.difference({f'{c[1]} {c[2]}' for c in columns_existing[2:]})
                 for sql in [f'ALTER TABLE data ADD COLUMN {c}' for c in missing_columns]:
                     cursor.execute(sql)
         else:
             with sqlite3.connect(db_path) as cursor:
-                sql_columns = ', '.join(columns)
-                cursor.execute(f'CREATE TABLE data (id INTEGER PRIMARY KEY AUTOINCREMENT, path TEXT, {sql_columns});')
+                columns = ', '.join(sorted(list(columns)))
+                cursor.execute(f'CREATE TABLE data (id INTEGER PRIMARY KEY AUTOINCREMENT, path TEXT, {columns});')
 
-    def _custom_header_func_runner(self, reader: DICOMImageReader, existing_metadata: dict):
-        if self._custom_header_func:
-            custom_metadata = self._custom_header_func(reader)
-            for key, value in custom_metadata.items():
-                assert key not in existing_metadata, KeyError(f"'{key}' already exists in metadata")
-                assert isinstance(key, str), KeyError("Custom headers must be of type 'str'")
-
-                if self._custom_headers:
-                    # during database creation, we check if the header maintains expected type as per the prior example
-                    expected_type = self._custom_headers[key]
-                    assert isinstance(value, expected_type), ValueError(
-                        f"Value in custom header '{key}' must be of type '{expected_type.__name__}'")
-                else:
-                    assert isinstance(value, (str, int, float)), \
-                        ValueError(f"Values in custom header '{key}' must be one of types 'str', 'int', 'float'")
-            return custom_metadata
-        return {}
-
-    def _thread_execute(self, db: Path, data_dir: Path, readers: List[DICOMImageReader]):
+    def _thread_execute(self, db: Path, data_dir: Path, readers: List[Reader]):
         metadata: dict | list = []
         for reader in readers:
             try:
                 meta = reader.metadata.copy()
-                meta["path"] = str(reader.path.relative_to(data_dir))
-                meta |= self._custom_header_func_runner(reader, meta)
+                meta['path'] = str(reader.path.relative_to(data_dir))
                 reader.clear()
             except BaseException as e:
                 self.log(e, name='metadata', DICOMImageReaders=reader)

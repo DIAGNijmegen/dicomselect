@@ -3,9 +3,9 @@ from typing import TYPE_CHECKING, Dict, List, Tuple, Union
 import pandas as pd
 
 if TYPE_CHECKING:
-    from dicomselect.queryfactory import QueryFactory
+    from .queryfactory import QueryFactory
 
-from dicomselect.info import Info
+from .info import Info
 
 
 class Query:
