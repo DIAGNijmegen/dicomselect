@@ -20,7 +20,6 @@ if __name__ == '__main__':
             "GitHub": "https://github.com/DIAGNijmegen/dicomselect"
         },
         license='Apache-2.0',
-        classifiers=['License :: OSI Approved :: Apache Software License'],
         install_requires=[
             'pydicom~=2.3',
             'SimpleITK~=2.3',
