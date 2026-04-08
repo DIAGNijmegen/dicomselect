@@ -1,6 +1,9 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Diagnostic Image Analysis Group, Radboud University Medical Center, Nijmegen, the Netherlands
+
 import setuptools
 
-version = '1.0.0'
+version = '1.0.1'
 
 if __name__ == '__main__':
     with open("README.md", "r", encoding="utf-8") as fh:
@@ -16,7 +19,8 @@ if __name__ == '__main__':
         project_urls={
             "GitHub": "https://github.com/DIAGNijmegen/dicomselect"
         },
-        license='MIT License',
+        license='Apache-2.0',
+        classifiers=['License :: OSI Approved :: Apache Software License'],
         install_requires=[
             'pydicom~=2.3',
             'SimpleITK~=2.3',
@@ -25,7 +29,6 @@ if __name__ == '__main__':
             'pylibjpeg~=2.0',
             'pylibjpeg-libjpeg~=2.2',
             'rapidfuzz~=3.0',
-            'python-Levenshtein~=0.21',
             'treelib~=1.6'
         ],
         extras_require={

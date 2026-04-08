@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Diagnostic Image Analysis Group, Radboud University Medical Center, Nijmegen, the Netherlands
+
 from dicomselect.__version__ import __version__
 from dicomselect.database import Database
 from dicomselect.readers.dicom.reader import DICOMImageReader

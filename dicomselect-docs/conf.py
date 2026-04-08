@@ -15,9 +15,9 @@ print(sys.path[0])
 # https://www.sphinx-doc.org/en/master/usage/configuration.html#project-information
 
 project = "dicomselect"
-copyright = "2024, C.R. Noordman"
+copyright = "2026 Diagnostic Image Analysis Group, Radboud University Medical Center, Nijmegen, the Netherlands"
 author = "C.R. Noordman"
-release = "0.12.0"
+release = "1.0.1"
 
 # -- General configuration ---------------------------------------------------
 # https://www.sphinx-doc.org/en/master/usage/configuration.html#general-configuration

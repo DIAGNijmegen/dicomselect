@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Diagnostic Image Analysis Group, Radboud University Medical Center, Nijmegen, the Netherlands
+
 from .tags_generated import version, tags_generated
 
 DEFAULT_DICOM_TAGS = [

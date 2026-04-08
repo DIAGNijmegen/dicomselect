@@ -1,9 +1,11 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Diagnostic Image Analysis Group, Radboud University Medical Center, Nijmegen, the Netherlands
+
 import filecmp
 import os
 import shutil
 import sqlite3
 from pathlib import Path
-from typing import Callable
 
 import pytest
 

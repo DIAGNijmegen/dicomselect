@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Diagnostic Image Analysis Group, Radboud University Medical Center, Nijmegen, the Netherlands
+
 import os
 import re
 from concurrent.futures import ThreadPoolExecutor, as_completed

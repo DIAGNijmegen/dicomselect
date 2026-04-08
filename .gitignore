@@ -146,7 +146,7 @@ model_weights/
 export/
 
 # pycharms
-.idea/workspace.xml
+.idea/
 .DS_Store
 
 # dicomselect

@@ -38,3 +38,11 @@ Contents
    convert
    tags
 
+License
+-------
+
+This project is licensed under the `Apache License 2.0`_. See the `LICENSE`_ file for the full license text.
+
+.. _Apache License 2.0: https://www.apache.org/licenses/LICENSE-2.0
+.. _LICENSE: https://github.com/DIAGNijmegen/dicomselect/blob/main/LICENSE
+

@@ -1,4 +1,8 @@
-# Generated on 2024-02-19T10:12:30.271960
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Diagnostic Image Analysis Group, Radboud University Medical Center, Nijmegen, the Netherlands
+
+# This file is auto-generated. Do not edit manually.
+# Generated on 2026-04-08T11:33:52.035185
 version = "DICOM PS3 2023b"
 tags_generated = {
     "0002|0000": ("File Meta Information Group Length", "UL"),

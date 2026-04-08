@@ -1,3 +1,4 @@
+Tag	VR	Name	
 (0002,0000)	UL	File Meta Information Group Length	
 (0002,0001)	OB	File Meta Information Version	
 (0002,0002)	UI	Media Storage SOP Class UID	
