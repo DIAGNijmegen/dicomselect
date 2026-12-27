@@ -57,8 +57,11 @@ class DICOMTag:
 
 
 def convert_AS(value: str) -> str:
-    t = value[3]
-    value = int(value[:3])
+    # Some anonymizers omit the leading zeros from the three-digit age.
+    if not re.fullmatch(r'[0-9]{1,3}[DWMY]', value):
+        raise ValueError('Invalid DICOM Age String')
+    t = value[-1]
+    value = int(value[:-1])
     if t == 'D':
         value /= 365
     elif t == 'M':
